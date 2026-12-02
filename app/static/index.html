@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trợ lý Số liệu Tài chính — FinSight VN</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">FS</div>
+        <div>
+          <div class="brand-title">Trợ lý Số liệu Tài chính</div>
+          <div class="brand-sub">Tra cứu báo cáo hợp nhất bằng tiếng Việt · Tính bằng Pandas · Kiểm chứng tận trang nguồn</div>
+        </div>
+      </div>
+
+      <div class="version-control">
+        <label class="version-label" for="versionSelect">Bản dữ liệu:</label>
+        <select class="version-select" id="versionSelect"></select>
+        <span class="version-meta" id="versionMeta">Đang nạp...</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- BƯỚC 1: CHỌN DANH SÁCH THEO DÕI -->
+    <section class="step-card">
+      <div class="step-head">
+        <div>
+          <div class="step-kicker">Bước 1 · Phạm vi doanh nghiệp</div>
+          <h2 class="step-title">Chọn danh sách theo dõi</h2>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="context-badge" id="contextBadge">Chưa có lượt hỏi trước</span>
+          <button type="button" class="btn-ghost" id="selectAllBtn">Chọn tất cả</button>
+          <button type="button" class="btn-secondary" id="resetTurnBtn">↺ Bắt đầu lượt mới</button>
+        </div>
+      </div>
+      <div class="chip-row" id="watchlistRow"></div>
+    </section>
+
+    <!-- BƯỚC 2: NHẬP CÂU HỎI -->
+    <section class="step-card">
+      <div class="step-head">
+        <div>
+          <div class="step-kicker">Bước 2 · Câu hỏi tiếng Việt &amp; Hỏi nối tiếp</div>
+          <h2 class="step-title">Nhập câu hỏi tra cứu, so sánh hoặc sàng lọc</h2>
+        </div>
+      </div>
+
+      <form class="query-form" id="queryForm">
+        <input
+          class="query-input"
+          id="questionInput"
+          type="text"
+          autocomplete="off"
+          placeholder="Ví dụ: Trong MWG, FRT, PNJ, DGW năm 2025, mã nào có LNST dương nhưng tiền kinh doanh âm?"
+        />
+        <button type="submit" class="btn-primary" id="askBtn">Gửi câu hỏi</button>
+      </form>
+
+      <div class="suggest-row" id="suggestRow"></div>
+      <div class="alert-box" id="alertBox" role="alert"></div>
+    </section>
+
+    <!-- BƯỚC 3 & 4: ĐỌC KẾT QUẢ, KIỂM TRA NGUỒN & XUẤT PHIẾU -->
+    <section class="step-card" id="resultSection">
+      <div class="step-head">
+        <div>
+          <div class="step-kicker">Bước 3 &amp; 4 · Kết quả, Đối chiếu số gốc &amp; Xuất phiếu</div>
+          <h2 class="step-title">Đọc kết quả &amp; Kiểm tra nguồn</h2>
+        </div>
+        <button type="button" class="btn-primary" id="exportBtn" disabled>⬇ Xuất phiếu</button>
+      </div>
+
+      <div class="scope-strip" id="scopeStrip">
+        <div class="scope-pills" id="scopePills">
+          <span class="scope-pill">Chọn mã và gửi câu hỏi để xem kết quả</span>
+        </div>
+        <span id="coverageLabel" style="font-weight:600;color:var(--text-muted);"></span>
+      </div>
+
+      <div class="summary-banner" id="summaryBanner">
+        Chưa có kết quả. Hãy chọn gợi ý ở Bước 2 hoặc nhập câu hỏi bất kỳ về 4 chỉ tiêu hợp nhất năm.
+      </div>
+
+      <div class="split-12">
+        <div>
+          <div id="beforeTableNotices"></div>
+          <div id="tableContainer" class="empty-state">
+            Bảng kết quả và các thông tin kiểm chứng sẽ hiển thị tại đây.
+          </div>
+          <div id="afterTableNotices"></div>
+          <details class="pandas-box" id="pandasBox" style="display:none;">
+            <summary>Xem các bước lọc &amp; công thức Pandas đã dùng</summary>
+            <pre id="pandasStepsPre"></pre>
+          </details>
+        </div>
+
+        <aside class="source-panel" id="sourcePanel">
+          <div class="source-panel-title" id="sourcePanelTitle">Số gốc &amp; Nguồn đối chiếu</div>
+          <div id="sourcePanelBody" style="font-size:12.5px;color:var(--text-muted);">
+            Bấm nút <strong>“Xem số gốc”</strong> ở một dòng trong bảng để mở đúng báo cáo, số trang, tên dòng, cột năm và đơn vị.
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
