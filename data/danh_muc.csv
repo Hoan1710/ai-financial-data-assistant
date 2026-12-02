@@ -1,0 +1,9 @@
+﻿loai,ma_chuan,ten_hien_thi,ten_goi_khac,don_vi_chuan,ghi_chu
+cong_ty,MWG,CTCP Đầu tư Thế Giới Di Động,Thế Giới Di Động; TGDĐ; MWG; Mobile World; Bách Hóa Xanh; Điện Máy Xanh,VND,Sàn HOSE; BCTC kiểm toán hợp nhất 2023-2025
+cong_ty,FRT,CTCP Bán lẻ Kỹ thuật số FPT,FPT Retail; Long Châu; FRT; FPT Shop; Bán lẻ FPT,VND,Sàn HOSE; BCTC kiểm toán hợp nhất 2023-2025
+cong_ty,PNJ,CTCP Vàng bạc Đá quý Phú Nhuận,Phú Nhuận Jewelry; PNJ; Vàng bạc Đá quý Phú Nhuận; Vàng Phú Nhuận,VND,Sàn HOSE; BCTC kiểm toán hợp nhất 2023-2025
+cong_ty,DGW,CTCP Thế Giới Số,Digiworld; DGW; Thế Giới Số,VND,Sàn HOSE; BCTC kiểm toán hợp nhất 2023-2025
+chi_tieu,doanh_thu_thuan,Doanh thu thuần,Doanh thu; DTT; Doanh thu thuần; Doanh thu thuần về bán hàng và cung cấp dịch vụ; Doanh thu bán hàng và cung cấp dịch vụ,VND,BCKQKD hợp nhất - Mã số 10
+chi_tieu,loi_nhuan_gop,Lợi nhuận gộp,Lãi gộp; LNG; Lợi nhuận gộp; Lợi nhuận gộp về bán hàng và cung cấp dịch vụ,VND,BCKQKD hợp nhất - Mã số 20 (Mã 10 - Mã 11)
+chi_tieu,loi_nhuan_sau_thue,Lợi nhuận sau thuế,LNST; Lãi sau thuế; Lãi ròng; Lợi nhuận sau thuế TNDN; Lợi nhuận sau thuế thu nhập doanh nghiệp; Tổng lợi nhuận sau thuế,VND,"BCKQKD hợp nhất - Mã số 60 (toàn doanh nghiệp hợp nhất, không lấy mã 61)"
+chi_tieu,tien_thuan_hdkd,Tiền thuần từ hoạt động kinh doanh,Dòng tiền kinh doanh; CFO; Lưu chuyển tiền thuần từ HĐKD; Tiền thuần từ hoạt động kinh doanh; Lưu chuyển tiền thuần từ hoạt động kinh doanh; Lưu chuyển tiền thuần sử dụng vào hoạt động kinh doanh,VND,BCLCTT hợp nhất - Mã số 20 (chú ý giá trị âm nếu đặt trong ngoặc đơn)
