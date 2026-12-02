@@ -21,9 +21,9 @@ def main():
     pdfmetrics.registerFont(TTFont("Arial", str(font_dir / "arial.ttf")))
     pdfmetrics.registerFont(TTFont("ArialBold", str(font_dir / "arialbd.ttf")))
     noi = Path(__file__).resolve().parent
-    slides = json.loads((noi / "slide_noi_dung.json").read_text(encoding="utf-8"))
+    slides = json.loads((noi / "slide_noi_dung.json").read_text(encoding="utf-8-sig"))
     c = canvas.Canvas(str(noi / "slide.pdf"), pagesize=(1280, 720))
-    c.setTitle("AI Financial Data Assistant - Bản diễn tập minh họa")
+    c.setTitle("AI Financial Data Assistant - Dữ liệu thật v1")
     c.setAuthor("Đỗ Duy Hưng - 24022346")
     styles = {
         "title": ParagraphStyle("title", fontName="ArialBold", fontSize=36, leading=46, textColor=HexColor("#133641")),

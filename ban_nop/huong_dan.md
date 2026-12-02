@@ -1,56 +1,82 @@
 # Hướng dẫn bàn giao phần phiếu của Hưng
 
-## Chạy ngay
+Cập nhật 03/12/2026. Dự án đã có CSV thật của Đức, bộ nối câu hỏi của Hoan và giao diện của Đức Anh. Các tệp trong `phieu_mau/` là bộ minh họa cũ; bộ dữ liệu thật nằm riêng ở `phieu_that/`.
 
-Từ thư mục gốc `ai-financial-data-assistant`, dùng Python 3.10 trở lên:
+## 1. Chạy ứng dụng với dữ liệu thật
 
-```powershell
+Mở CMD, chạy lần lượt:
+
+```cmd
+cd /d C:\Users\Acer\Downloads\NLP-BTL\ai-financial-data-assistant
 python -m pip install -r requirements.txt
-python -m src.phieu.chay_thu
-python -m unittest src.phieu.test_phieu -v
+python -m app.man_hinh
 ```
 
-Mở `ban_nop/phieu_mau/danh_muc.json` để tìm năm phiếu vừa xuất: đủ số, thiếu mã B, không có mã phù hợp, tỷ lệ lãi gộp giảm và bản dữ liệu mới. Tên tệp gồm mã, năm, bản dữ liệu, thời điểm và mã riêng của lần xuất. Chạy lại tạo tệp mới, không ghi đè phiếu cũ. Toàn bộ số trong các phiếu này là **minh họa**, lấy bảng công ty A ở AGENTS.md. Các tệp PDF tài chính gốc đã có trong `data/BCTC_raw_pdf/`, nhưng chưa có CSV số liệu/nguồn đã đối chiếu để tạo phiếu thật.
+Ứng dụng mặc định tại http://127.0.0.1:8000. Chọn bản `v1 · Dữ liệu BCTC thật`, chọn MWG, FRT, PNJ, DGW, rồi hỏi:
 
-Đóng ứng dụng rồi mở HTML bằng trình duyệt. Ngắt mạng: câu hỏi, bảng, số gốc, dòng/cột/trang nguồn, bản dữ liệu và ngày xuất vẫn đọc được. Dùng Ctrl+P, chọn A4 ngang để in. Link HTTP(S) báo cáo thật cần mạng; đường dẫn tương đối trong repo được in như văn bản vì phiếu có thể được mang sang máy khác. Nguồn minh họa `AGENTS.md`, trang 1 là vị trí giả lập theo bộ mẫu của Hoan; bảng công ty A trong AGENTS.md mới là chỗ đối chiếu.
+> Trong MWG, FRT, PNJ, DGW năm 2025, mã nào vẫn có LNST dương mà tiền kinh doanh lại âm?
 
-## API bàn giao cho Đức Anh
+Kết quả theo CSV v1: DGW có lãi sau thuế 554,8972 tỷ đồng, tiền kinh doanh -42,3885 tỷ đồng. Đã xét đủ 4/4 mã. Xem nguồn rồi bấm Xuất phiếu. Tiếp tục hỏi “Còn năm 2024 thì sao?” để kiểm giữ mã và điều kiện. Ctrl+C tại cửa sổ CMD để dừng máy chủ.
+
+## 2. Xuất phiếu thật không cần mở ứng dụng
+
+```cmd
+python -m src.phieu.xuat_du_lieu_that
+explorer ban_nop\phieu_that
+```
+
+Mở tệp `index_*.html` theo đường dẫn được in sau khi chạy. Danh mục dẫn đến năm phiếu: so sánh doanh thu MWG/FRT 2025, lãi dương/tiền âm 2025, doanh thu tăng/biên giảm 2023–2024, không có mã thỏa điều kiện 2023, hỏi tiếp sang 2024. Mỗi lần xuất tạo một bộ có tên riêng, không ghi đè phiếu hay danh mục cũ.
+
+Xuất một câu riêng:
+
+```cmd
+python -m src.phieu.xuat_du_lieu_that --cau-hoi "Doanh thu thuần MWG năm 2025?"
+```
+
+`--ma MWG FRT` đặt danh sách đang chọn khi câu không nêu mã. `--du-lieu data/v1` chọn thư mục dữ liệu; `--thu-muc ban_nop/phieu_that` chọn nơi xuất. Tên bản trong CSV phải trùng tên thư mục. CSV được đọc qua bộ chuẩn hóa của Hoan, không chỉnh trực tiếp.
+
+## 3. Phân biệt dữ liệu thật và tình huống giả lập
+
+`data/v1` hiện có 48 ô hợp lệ và 48 dòng nguồn, bao phủ bốn mã × ba năm × bốn chỉ tiêu. CSV chưa có ô thiếu, vì vậy ví dụ thiếu số và thay phiên bản vẫn dùng bộ minh họa riêng:
+
+```cmd
+python -m src.phieu.chay_thu
+```
+
+Không dùng các phiếu công ty A để trình bày như dữ liệu doanh nghiệp. Không tự bỏ số thật hoặc đổi tên bản thành v2 để giả làm dữ liệu mới. Kiểm giữ phiếu cũ khi cập nhật dữ liệu được thực hiện bằng dữ liệu giả lập và kiểm thử snapshot.
+
+## 4. Hợp đồng tích hợp với Đức Anh
 
 ```python
-from src.phieu import tao_html, tao_ten_tep, tao_nhan_xet, xuat_phieu
+from src.phieu import tao_nhan_xet, tao_phieu_html, tao_ten_tep, xuat_phieu
 
-# ket_qua là dict trả nguyên từ src.tinh_so.tra_loi(...).
-nhan_xet_tren_man_hinh = tao_nhan_xet(ket_qua)  # list[str]
-noi_dung = tao_html(ket_qua, cau_hoi="Câu hỏi gốc người dùng")
+nhan_xet = tao_nhan_xet(ket_qua)
+html = tao_phieu_html(ket_qua, cau_hoi="Câu hỏi gốc")
 ten_tep = tao_ten_tep(ket_qua)
-tep_da_luu = xuat_phieu(ket_qua, "ban_nop/phieu_da_xuat", "Câu hỏi gốc")
+path = xuat_phieu(ket_qua, "ban_nop/phieu_da_xuat", "Câu hỏi gốc")
 ```
 
-Nút tải nhận `noi_dung.encode("utf-8")`, tên `ten_tep`, MIME `text/html; charset=utf-8`. Tạo lại nội dung từ **kết quả lượt hiện tại** khi chuẩn bị nút tải. Dùng `tao_nhan_xet` trên màn hình để cùng lời nhận xét với phiếu. Phần này không thêm phụ thuộc ngoài thư viện chuẩn Python; script chạy minh họa dùng Pandas đã có trong requirements.txt.
+`tao_phieu_html` tương đương `tao_html`, là tên `app/phieu_adapter.py` đang dò tìm. Không cần sửa giao diện để gọi phiếu của Hưng. Nút tải trả UTF-8 với MIME `text/html; charset=utf-8`. Phần phiếu đã hỗ trợ tên trường mới `tien_thuan_hdkd`/`tien_thuan_hdkd_dong`, vẫn đọc được snapshot cũ `tien_kinh_doanh_dong`, và các điều kiện lọc đơn lẻ.
 
-`tao_html` không đọc lại dữ liệu, không tính lại tỷ lệ và không truy cập mạng. Tiền nhận bằng đồng và chỉ đổi đơn vị khi trình bày; giá trị tỷ lệ 20 được in là 20%. Số đồng và toàn bộ JSON gốc được lưu trong phiếu để giữ chính xác số. Ngày xuất theo UTC+07:00, thời điểm tính của Hoan vẫn được giữ riêng. Chỉ mở liên kết nguồn HTTP(S); nội dung câu hỏi, nguồn và mã được escape HTML.
+Phiếu giữ số đồng, JSON kết quả, vị trí nguồn, bản dữ liệu, thời điểm tính và thời điểm xuất UTC+07:00. Chỉ đổi đơn vị/làm tròn khi hiển thị, không tính lại tỷ lệ. Trang nguồn là thứ tự trang PDF từ 1; có thể khác số trang in trên giấy. Liên kết HTTP(S) kèm `#page=`. Đường dẫn tương đối được in bằng chữ để không dẫn sai khi chuyển máy.
 
-## Tích hợp còn chờ
+## 5. Kiểm thử và thử trực tiếp
 
-- Đức: CSV số liệu hợp nhất, bảng nguồn có vị trí thật, tên bản dữ liệu, lý do ô thiếu.
-- Hoan: ghép đầu ra bộ hiểu câu của Hưởng với hợp đồng bộ tính. Hiện hai mô-đun dùng các trường khác nhau (`phep`/`ma` và `phep_tinh`/`cac_ma`); chưa có luồng hỏi tự nhiên chạy liền mạch.
-- Đức Anh: giao diện, nút tải, chấm độc lập 24 câu và dùng thử hai người. Chưa kiểm thử nút tải trên ứng dụng vì `app/` hiện chỉ có khung thư mục.
+```cmd
+python -m unittest src.phieu.test_phieu src.phieu.test_phieu_that src.tinh_so.test_tinh_so src.tinh_so.test_ket_noi src.hieu_cau.test_doc_cau_hoi -v
+```
 
-## Kiểm tra trước khi nộp bản cuối
+Ngày 03/12/2026: 40 kiểm thử thành công, gồm kiểm thử HTTP localhost tải lại đúng lượt cũ sau khi hỏi câu tiếp theo. Đây là kiểm thử kỹ thuật, chưa phải chấm độc lập 24 câu hoặc thử với hai người dùng.
 
-1. Dùng CSV đã đối chiếu để xuất lại ba tình huống: đủ số, thiếu số, không mã nào phù hợp; tự mở từng báo cáo và kiểm dòng/cột/trang.
-2. Xuất phiếu từ v1, lưu lại; nạp v2 rồi xuất phiếu mới. Mở lại phiếu cũ, đối chiếu bản dữ liệu và số không đổi. Hai phiếu MINH_HOA_v1/v2 hiện có cho ví dụ lãi 9/10 tỷ.
-3. Đức Anh bấm tải hai câu khác nhau liên tiếp, kiểm không lấy nhầm nội dung câu trước.
-4. Trên máy thứ hai, đóng ứng dụng, ngắt mạng, mở HTML và kiểm bản in. Việc này cần người thực hiện; kiểm thử tự động không thay thế quan sát đó.
-5. Ghi kết quả thực vào `tiep_nhan_ket_qua.csv`, cập nhật báo cáo/slide. Không điền 20/24 như kết quả: đó chỉ là mục tiêu nhóm đề xuất.
+Cần người thực hiện trên máy thứ hai: tải hai phiếu khác nhau, đóng ứng dụng, ngắt mạng, mở lại, kiểm tiếng Việt/âm/đơn vị/nguồn; Ctrl+P chọn A4 ngang. Bảng và vị trí nguồn đọc được ngoại tuyến; link tới báo cáo trực tuyến cần mạng. Chấm 24 câu và dùng thử hai người vẫn do Đức Anh phụ trách. Ghi bằng chứng thật vào `tiep_nhan_ket_qua.csv` rồi cập nhật báo cáo/slide.
 
-## Tạo lại slide PDF
+## 6. Dựng lại slide
 
-Slide PDF nằm trong bộ nộp, mở độc lập để trình chiếu. Nguồn dựng ở `tao_slide.py`; cần `reportlab` ngoài phụ thuộc chạy ứng dụng:
+Nguồn nội dung ở `slide_noi_dung.json`, lời dẫn theo `kich_ban_trinh_bay.md`.
 
-```powershell
+```cmd
 python -m pip install reportlab
 python ban_nop/tao_slide.py
 ```
 
-Script dùng font Arial trên Windows; hệ khác truyền thư mục chứa `arial.ttf` và `arialbd.ttf` qua `--font-dir`. `slide_noi_dung.json` chứa nội dung và lời dẫn từng trang để sửa và dựng lại.
+Script dùng Arial trên Windows. Hệ khác truyền `--font-dir` chứa `arial.ttf`, `arialbd.ttf`. Bộ phiếu thật đã lưu có danh mục kèm kết quả và SHA-256 của hai CSV để xác định đúng đầu vào khi kiểm lại.

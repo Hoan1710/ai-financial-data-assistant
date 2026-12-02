@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import re
 from string import Template
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 from uuid import uuid4
 
 from .loi_nhan_xet import TEN_CHI_TIEU, dinh_dang_so, tao_nhan_xet, tien_ty
@@ -16,6 +16,7 @@ NHAN = {
     "gia_tri_dong": "Giá trị (tỷ đồng)", "gia_tri_goc_dong": "Năm gốc (tỷ đồng)",
     "gia_tri_sau_dong": "Năm sau (tỷ đồng)", "chenh_lech_dong": "Chênh lệch (tỷ đồng)",
     "loi_nhuan_sau_thue_dong": "Lãi sau thuế (tỷ đồng)", "tien_kinh_doanh_dong": "Tiền kinh doanh (tỷ đồng)",
+    "tien_thuan_hdkd_dong": "Tiền kinh doanh (tỷ đồng)",
     "doanh_thu_goc_dong": "Doanh thu gốc (tỷ đồng)", "doanh_thu_sau_dong": "Doanh thu sau (tỷ đồng)",
     "bien_goc_pct": "Tỷ lệ lãi gộp gốc (%)", "bien_sau_pct": "Tỷ lệ lãi gộp sau (%)",
     "chenh_bien_diem_pct": "Chênh tỷ lệ (điểm phần trăm)", "tang_truong_pct": "Tăng/giảm (%)", "ghi_chu": "Ghi chú",
@@ -38,12 +39,16 @@ def _bang(cot, dong):
             + "</tbody></table></div>")
 
 
-def _lien_ket(duong_dan):
+def _lien_ket(duong_dan, trang=None):
     """Chỉ URL HTTP(S) tuyệt đối được mở; đường dẫn repo vẫn in đầy đủ."""
     chu = str(duong_dan)
-    url = urlsplit(chu)
+    try:
+        url = urlsplit(chu)
+    except ValueError:
+        return _e(chu)
     if url.scheme.lower() in {"http", "https"} and url.netloc:
-        return f'<a href="{_e(chu)}" rel="noopener noreferrer">{_e(chu)}</a>'
+        dich = urlunsplit(url._replace(fragment=f"page={int(trang)}")) if trang else chu
+        return f'<a href="{_e(dich)}" rel="noopener noreferrer">{_e(chu)}</a>'
     return _e(chu)
 
 
@@ -55,7 +60,7 @@ def _gio(luc=None):
 
 
 def tao_ten_tep(ket_qua, *, luc_xuat=None):
-    yc = ket_qua.get("yeu_cau", {})
+    yc = ket_qua.get("yeu_cau") or {}
     chu = "_".join(map(str, ["phieu", "-".join(yc.get("cac_ma", [])) or "chua-chon-ma",
                               yc.get("nam_goc", ""), yc.get("nam", ""), ket_qua.get("ban_du_lieu", "")]))
     chu = re.sub(r"[^A-Za-z0-9_-]+", "-", chu)[:140]
@@ -93,14 +98,16 @@ def tao_html(ket_qua, cau_hoi="", *, luc_xuat=None):
         [_e(d['ma']), _e(d['nam']), _e(TEN_CHI_TIEU.get(d['chi_tieu'], d['chi_tieu'])),
          _e(tien_ty(d['gia_tri_dong'])), _e(d['gia_tri_dong']), _e(d['ma_nguon'])]
         for d in k.get("so_lieu_da_dung", [])])
-    nguon = _bang(["Mã nguồn", "Tài liệu / đường dẫn", "Trang", "Dòng", "Cột", "Đơn vị gốc"], [
-        [_e(d['ma_nguon']), _e(d['tai_lieu']) + "<br>" + _lien_ket(d['duong_dan']),
+    nguon = _bang(["Mã nguồn", "Tài liệu / đường dẫn", "Trang PDF (từ 1)", "Dòng", "Cột", "Đơn vị gốc"], [
+        [_e(d['ma_nguon']), _e(d['tai_lieu']) + "<br>" + _lien_ket(d['duong_dan'], d['trang']),
          _e(d['trang']), _e(d['dong']), _e(d['cot']), _e(d['don_vi_goc'])] for d in k.get("nguon", [])])
     phu = k.get("do_phu", {})
     mau = Template(Path(__file__).with_name("mau_phieu.html").read_text(encoding="utf-8"))
     return mau.substitute(
         tieu_de=_e(cau_hoi or yc.get("phep_tinh", "Câu hỏi cần làm rõ")),
-        pham_vi=_e(f"Mã đã chọn: {', '.join(yc.get('cac_ma', [])) or 'Chưa xác định'} | Năm: {yc.get('nam_goc', '')} {yc.get('nam', '')} | Báo cáo hợp nhất năm | Bản dữ liệu: {k.get('ban_du_lieu', '')}"),
+        pham_vi=_e(f"Mã đã chọn: {', '.join(yc.get('cac_ma', [])) or 'Chưa xác định'} | Năm: "
+                   + (f"{yc['nam_goc']} → {yc.get('nam', '')}" if yc.get('nam_goc') else str(yc.get('nam', 'Chưa xác định')))
+                   + f" | Báo cáo hợp nhất năm | Bản dữ liệu: {k.get('ban_du_lieu', '')}"),
         thoi_gian=_e(f"Xuất: {_gio(luc_xuat):%d/%m/%Y %H:%M:%S} (UTC+07:00) | Tính lúc (UTC): {k.get('thoi_diem_utc', '')}"),
         minh_hoa='<p class="luu-y">SỐ MINH HỌA - dùng thử phần mềm, không phải số liệu doanh nghiệp thực.</p>' if str(k.get('ban_du_lieu', '')).startswith('MINH_HOA') else '',
         do_phu=_e(f"Đủ số để kiểm tra: {phu.get('du', 0)}/{phu.get('tong', 0)} mã đã chọn."),

@@ -1,42 +1,47 @@
 # AI Financial Data Assistant
 
-Bản tổng hợp của Đỗ Duy Hưng · 24022346, ngày 02/12/2026. **Bản bàn giao kỹ thuật phần phiếu; chưa phải báo cáo đánh giá sản phẩm hoàn chỉnh.**
+Bản tổng hợp của Đỗ Duy Hưng · 24022346, cập nhật 03/12/2026. Các ví dụ doanh nghiệp bên dưới được chạy trên CSV thật v1 trong kho dự án; kết quả dùng thử với người dùng chưa có.
 
-## Bài toán và phạm vi
+## Bài toán và phạm vi dữ liệu
 
-Người chuẩn bị bản tin doanh nghiệp cần so số liệu, đọc nguồn và mang kết quả vào buổi họp. Nhóm đề xuất hỏi bằng tiếng Việt trên báo cáo hợp nhất năm, với bốn chỉ tiêu: doanh thu thuần, lợi nhuận gộp, lợi nhuận sau thuế và tiền thuần từ hoạt động kinh doanh. Phạm vi đề xuất MWG, FRT, PNJ, DGW trong 2023–2025 tương ứng 48 vị trí cần đối chiếu; chưa công bố độ phủ thực vì chưa có bảng CSV đã bàn giao.
+Người chuẩn bị bản tin doanh nghiệp cần hỏi số tài chính, xem nguồn và mang kết quả ra ngoài ứng dụng. Hệ thống nhận câu hỏi tiếng Việt trên bốn chỉ tiêu: doanh thu thuần, lợi nhuận gộp, lợi nhuận sau thuế và tiền thuần từ hoạt động kinh doanh, phạm vi hợp nhất năm.
 
-## Các phần hiện có trong kho mã
+CSV `data/v1/so_lieu.csv` và `nguon.csv` đã có dữ liệu MWG, FRT, PNJ, DGW trong 2023–2025: 48 ô số hợp lệ và 48 dòng nguồn. Đây là độ phủ theo cấu trúc dữ liệu nhóm bàn giao, không phải kết quả chấm độc lập độ chính xác của 48 ô. Hai nguồn CSV được ghi hash SHA-256 trong danh mục phiếu thật để tái lập đầu vào. Các PDF gốc nằm trong `data/BCTC_raw_pdf/`.
 
-Hưởng có bộ hiểu câu bằng quy tắc, tập câu công khai và kiểm thử. Hoan có bộ tính Pandas, hợp đồng dữ liệu/nguồn, kết quả độc lập mỗi lượt và bộ số minh họa A. Các tên trường ở bộ hiểu câu và bộ tính chưa đồng nhất; Hoan cần ghép trước khi tuyên bố chạy được câu hỏi tự nhiên đến phiếu.
+## Luồng thực hiện
 
-Hưng đã bổ sung `src/phieu/`: nhận xét dùng chung cho màn hình/phiếu, HTML tự chứa, xuất tệp tên riêng và năm ví dụ được sinh qua bộ tính. `app/` và `danh_gia/` hiện chưa có triển khai hay kết quả chấm. `data/BCTC_raw_pdf/` có báo cáo gốc; sự có mặt của PDF không đồng nghĩa các ô số đã được trích và kiểm tra.
+Bộ hiểu câu của Hưởng chuyển câu hỏi thành yêu cầu có mã, năm, chỉ tiêu, phép và điều kiện. Bộ nối của Hoan chuẩn hóa yêu cầu, đọc CSV của Đức và tính bằng Pandas. Giao diện Đức Anh lưu snapshot từng lượt để hỏi tiếp, xem nguồn và tải phiếu. Hưng nhận nguyên kết quả, viết nhận xét, xuất HTML và tổng hợp bài nộp.
 
-## Cách tạo phiếu có thể kiểm lại
+Khi tải, adapter của ứng dụng tìm `src.phieu.tao_phieu_html`. Hưng đã bổ sung tên API đó và hỗ trợ hợp đồng tiền kinh doanh mới `tien_thuan_hdkd_dong`; không sửa mô-đun của thành viên khác. Phiếu xử lý cả các điều kiện đơn lẻ của bộ tính, yêu cầu ngoài phạm vi và trường hợp không đủ số.
 
-Phiếu nhận nguyên kết quả theo `src/tinh_so/mau_ban_giao.md`. Mỗi phiếu ghi câu hỏi, mã/năm/phạm vi, độ phủ, nhận xét, bảng kết quả, từng ô thiếu, lý do không tính được, số đồng đã dùng, mã nguồn, tài liệu, trang, dòng, cột, đơn vị gốc, bản dữ liệu và thời điểm xuất. Cách tính và JSON của lần trả lời cũng nằm trong HTML.
+## Phiếu và khả năng kiểm lại
 
-HTML không tải CSS, script hay font từ mạng. Liên kết báo cáo trực tuyến cần kết nối, nhưng người đọc vẫn thấy vị trí nguồn khi ngoại tuyến. Khi đổi dữ liệu, phiếu đã ghi không đọc lại CSV và không cập nhật theo phiên ứng dụng. Mỗi lần xuất dùng tên riêng và mở tệp ở chế độ không ghi đè. Câu nhận xét dựa trên các số Hoan đã tính, không giải thích nguyên nhân khi chưa có bằng chứng.
+Mỗi phiếu ghi câu hỏi, mã/năm/phạm vi, số mã đủ dữ liệu, bảng trả lời, nhận xét, ô thiếu, giới hạn tính toán, số đồng đã dùng và nguồn. Tỷ lệ nhận từ Hoan đã nhân 100: giá trị 20 hiển thị là 20%, chênh hai tỷ lệ dùng điểm phần trăm. Phần trình bày tiền theo tỷ đồng, tối đa bốn chữ số sau dấu phẩy; số đồng và JSON nguyên kết quả vẫn được giữ.
 
-## Ví dụ đối chứng: công ty A, số minh họa
+HTML tự chứa, không tải CSS/font/script từ mạng. Khi đóng ứng dụng, dữ liệu không thay theo phiên chạy hoặc CSV mới. Tệp mới và danh mục mới có tên riêng; không ghi đè lần xuất cũ. Nguồn gồm tài liệu, trang PDF từ 1, dòng, cột và đơn vị; trang PDF có thể khác số trang in. Link báo cáo trực tuyến có vị trí trang và cần mạng. Người đọc vẫn thấy vị trí nguồn khi ngoại tuyến.
 
-Nguồn: bảng công ty A trong AGENTS.md và `src/tinh_so/chay_thu.py`, không phải doanh nghiệp thực.
+## Kết quả chạy trên dữ liệu thật v1
 
-- Năm 2024: doanh thu 100 tỷ, lãi gộp 25 tỷ, lãi sau thuế 8 tỷ, tiền kinh doanh 6 tỷ.
-- Năm 2025: doanh thu 120 tỷ, lãi gộp 24 tỷ, lãi sau thuế 9 tỷ, tiền kinh doanh -3 tỷ.
-- Bộ tính trả doanh thu tăng 20%; tỷ lệ lãi gộp từ 25% xuống 20%, chênh -5 điểm phần trăm. Phiếu giữ đơn vị điểm phần trăm, không viết thành giảm 5%.
-- Điều kiện lãi dương/tiền âm chọn A năm 2025, kèm cả hai số 9 và -3 tỷ cùng nguồn. Năm 2024 đủ số nhưng không thỏa điều kiện.
-- Chọn A và B năm 2025: chỉ A đủ số, độ phủ 1/2. B thiếu hai chỉ tiêu; không suy ra B không thỏa điều kiện.
-- Bản minh họa v2 chỉ thay lãi sau thuế 2025 từ 9 lên 10 tỷ để thử lưu phiếu cũ. Đây là thay đổi giả lập, không phải điều chỉnh báo cáo thật.
+Bộ phiếu trong `ban_nop/phieu_that/` được sinh qua câu hỏi tự nhiên → bộ nối → bộ tính → phiếu, không điền tay kết quả. Mở danh mục HTML trong thư mục để xem từng phiếu và JSON để đọc nguyên số.
 
-## Kiểm thử kỹ thuật và giới hạn bằng chứng
+- **Lãi dương/tiền kinh doanh âm, năm 2025:** đủ số 4/4 mã; DGW thỏa điều kiện, lãi sau thuế 554.897.159.618 đồng và tiền kinh doanh -42.388.528.779 đồng. Hai số hiển thị lần lượt 554,8972 và -42,3885 tỷ đồng. Nguồn DGW 2025: trang PDF 10, dòng mã 60; trang PDF 12, dòng mã 20, cột Năm nay, đơn vị VND. Đã mở và đối chiếu trực quan hai trang PDF cục bộ này.
+- **Doanh thu tăng/biên giảm, 2023–2024:** đủ số 4/4 mã; PNJ thỏa điều kiện. Doanh thu từ 33.136.929.196.429 lên 37.822.837.171.385 đồng, tỷ lệ lãi gộp từ 18,2835% xuống 17,6441%, giảm 0,6394 điểm phần trăm. Đã đối chiếu trực quan số doanh thu và lãi gộp hai năm trên trang PDF 10 của BCTC PNJ 2024; CSV lưu nguồn năm 2023 riêng để truy lại.
+- **Không có mã phù hợp, năm 2023:** đủ số 4/4 mã; không mã nào đồng thời có lãi sau thuế dương và tiền kinh doanh âm. Bảng rỗng là kết quả đã kiểm đủ, không phải lỗi thiếu số.
+- **Hỏi tiếp từ 2023 sang 2024:** giữ bốn mã và điều kiện lãi dương/tiền âm, trả DGW năm 2024 với lãi 448.547.310.254 đồng và tiền kinh doanh -107.551.659.849 đồng.
+- **So sánh doanh thu MWG/FRT 2025:** phiếu ghi hai số và xếp hạng trong hai mã đã chọn, kèm nguồn riêng cho từng số.
 
-Lệnh kiểm thử và cách tạo phiếu ghi trong `huong_dan.md`. Kiểm thử phần Hưng bao phủ tỷ lệ và nguồn, trạng thái rỗng/thiếu số, mẫu gốc không dương, yêu cầu lỗi/hỏi lại, xếp hạng bằng nhau, JSON chụp nguyên kết quả, không sửa đầu vào, không ghi đè tệp và escape nội dung HTML/URL không tin cậy. Các kiểm thử tính số và hiểu câu được chạy cùng để kiểm tương thích hiện tại.
+Các nhận xét trên chỉ mô tả điều kiện quan sát được. Không suy ra nguyên nhân biến động hoặc khuyến nghị đầu tư từ những phép lọc này.
 
-Các kiểm thử trên số minh họa không xác nhận độ chính xác trích báo cáo, hiệu quả thao tác, hay khả năng chạy trên máy khác. Mục tiêu 20/24 câu chưa được đo. Chưa có thời gian làm tay/dùng ứng dụng, nhận xét người dùng hoặc ảnh giao diện thật; do đó chưa thể kết luận ứng dụng giúp tiết kiệm thời gian.
+## Kiểm thử và giới hạn bằng chứng
 
-## Kết quả cần bổ sung để chốt bài nộp
+Lệnh kiểm trong `huong_dan.md` chạy thành công 40 kiểm thử ngày 03/12/2026. Các phần được kiểm gồm hiểu câu công khai, nạp 48 ô, phép tính, trạng thái thiếu số/không có kết quả, gốc không dương, lọc đơn lẻ, escape HTML, giữ JSON và tệp cũ, API adapter và HTTP tải đúng lượt cũ sau khi hỏi tiếp.
 
-Đức bàn giao số liệu và nguồn thực có phiên bản. Hoan bàn giao luồng tích hợp cùng hướng dẫn chạy ứng dụng. Đức Anh bàn giao kết quả từng câu trong 24 câu giữ riêng, hai lượt dùng thử mỗi người theo thứ tự đảo, thời gian, độ đúng và các chỗ cần trợ giúp. Hưng đối chiếu từng số trước khi cập nhật báo cáo và slide; không thay kết quả đo đầu bằng kết quả sau sửa.
+Bộ 20 câu công khai được dùng trong kiểm thử tích hợp; không thay thế bộ 24 câu giữ riêng của Đức Anh. Chưa có điểm 24 câu độc lập, thời gian làm tay/dùng ứng dụng, nhận xét người dùng hoặc kiểm tra máy thứ hai. Mục tiêu ít nhất 20/24 là mục tiêu nhóm đề xuất, không phải số đo đã đạt. Không kết luận ứng dụng tiết kiệm thời gian khi chưa có phép đo.
 
-Biểu mẫu `tiep_nhan_ket_qua.csv` hiện chỉ có cột, chưa có số đo. `kich_ban_trinh_bay.md` chia bài nói 9 phút cho năm thành viên. Trước khi trình bày chính thức, thay ví dụ minh họa bằng phiếu số thật có đối chiếu và điền kết quả đo được.
+CSV v1 đủ số nên tình huống thiếu dữ liệu và chuyển bản v1/v2 vẫn được kiểm bằng bộ công ty A riêng trong `phieu_mau/`, có nhãn MINH_HOA. Không sửa hoặc làm thiếu CSV thật để tạo bằng chứng giả về dữ liệu doanh nghiệp.
+
+## Bàn giao và phần còn lại
+
+Hưng bàn giao code xuất phiếu, bộ phiếu thật có snapshot/nguồn, hướng dẫn chạy và API, báo cáo này, slide PDF và nguồn nội dung, kịch bản 9 phút, biểu mẫu tiếp nhận kết quả. Hướng dẫn đã cập nhật để chạy giao diện thật bằng `python -m app.man_hinh`.
+
+Đức Anh tiếp tục chấm độc lập 24 câu, dùng thử hai người với thứ tự đảo, kiểm tải và ngoại tuyến trên máy thứ hai. Các thành viên sửa lỗi theo phần phụ trách, giữ kết quả lần chấm đầu. Hưng nhận bằng chứng để hoàn thiện phần đánh giá và bài trình bày; không tạo thay số đo hay phát biểu người dùng.
