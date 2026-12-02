@@ -37,3 +37,11 @@
 | 5 | Điều phối bài trình bày 8–10 phút. Hoan mở đầu, Đức chỉ nguồn, Hưởng giải thích câu hỏi tiếp, Hưng mở phiếu, Đức Anh kết bằng kết quả dùng thử. | Một bạn bất kỳ có thể mở bộ bàn giao và trình chiếu lại. Khi mất kết nối, phiếu đã lưu vẫn dùng để kiểm từng số. |
 
 **Khi cần người khác sửa:** nếu phiếu đang thiếu tỷ lệ năm trước trong dữ liệu nhận được, gửi Hoan một ví dụ yêu cầu bổ sung. Nếu phiếu đúng khi mở trực tiếp nhưng bấm nút lại tải nhầm phiếu của lượt trước, gửi Đức Anh hai câu và thứ tự bấm để bạn ấy tái hiện.
+
+## Bàn giao triển khai ngày 02/12/2026
+
+- Đã có `src/phieu/loi_nhan_xet.py`, `mau_phieu.html`, `xuat_phieu.py` và API trong `src/phieu/__init__.py`. Nhận đúng kết quả của Hoan, giữ JSON/số gốc/nguồn; không tính lại tỷ lệ.
+- Chạy `python -m src.phieu.chay_thu` để tạo năm phiếu minh họa, gồm đủ số, thiếu số, không có mã thỏa điều kiện, tỷ lệ giảm và phiên bản dữ liệu mới. Danh mục ở `ban_nop/phieu_mau/danh_muc.json`.
+- Có kiểm thử `python -m unittest src.phieu.test_phieu -v` cho hợp đồng, snapshot, đơn vị, trạng thái thiếu số và nội dung HTML không tin cậy.
+- Bộ bài nộp trong `ban_nop/` gồm hướng dẫn API/nút tải, báo cáo trạng thái trung thực, slide PDF và nguồn dựng, kịch bản 9 phút, biểu mẫu tiếp nhận bằng chứng.
+- Chờ Đức giao CSV đối chiếu để xuất phiếu thật; Hoan ghép hợp đồng Hưởng → bộ tính; Đức Anh làm nút tải, chấm 24 câu và tổ chức dùng thử. Chưa có kiểm tra trên máy thứ hai hoặc người dùng thật. Không coi các kiểm thử tự động là số đo đánh giá sản phẩm.

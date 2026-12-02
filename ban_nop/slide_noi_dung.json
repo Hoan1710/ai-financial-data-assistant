@@ -1,0 +1,60 @@
+[
+  {
+    "title": "AI Financial Data Assistant",
+    "subtitle": "Phiếu so sánh dùng được sau khi đóng ứng dụng",
+    "body": ["Câu hỏi tiếng Việt → số liệu → nguồn → phiếu HTML", "Bản diễn tập ngày 02/12/2026 · Số công ty A là minh họa"],
+    "source": "AGENTS.md; docs/do-duy-hung.md",
+    "notes": "Hoan mở đầu: người chuẩn bị bản tin cần mang một kết quả kiểm lại được vào buổi họp."
+  },
+  {
+    "title": "Phạm vi sản phẩm và phần đã có",
+    "subtitle": "Bốn chỉ tiêu trên báo cáo hợp nhất năm",
+    "body": ["Doanh thu thuần · Lãi gộp · Lãi sau thuế · Tiền kinh doanh", "Hiện có: hiểu câu bằng quy tắc, tính số Pandas, xuất phiếu độc lập.", "Còn chờ: ghép hợp đồng hiểu câu với bộ tính, CSV đối chiếu, giao diện và đánh giá thực."],
+    "source": "src/hieu_cau/; src/tinh_so/; src/phieu/; app/; danh_gia/",
+    "notes": "Hoan nêu rõ trạng thái; không tuyên bố đã có ứng dụng hoàn chỉnh."
+  },
+  {
+    "title": "Nguồn cho từng con số",
+    "subtitle": "Phạm vi đề xuất: MWG, FRT, PNJ, DGW · 2023–2025",
+    "body": ["48 vị trí cần kiểm tra = 4 mã × 3 năm × 4 chỉ tiêu. Chưa có độ phủ thực.", "Mỗi ô cần bản dữ liệu, tài liệu, trang, dòng, cột, đơn vị gốc và mã nguồn.", "PDF gốc đã có trong kho; CSV số liệu và nguồn đã đối chiếu còn chờ bàn giao."],
+    "source": "AGENTS.md §2; data/BCTC_raw_pdf/; src/tinh_so/mau_ban_giao.md",
+    "notes": "Đức chỉ nguồn. Khi có số thật, mở hai vị trí gốc của lãi sau thuế và tiền kinh doanh."
+  },
+  {
+    "title": "Câu hỏi và lượt hỏi tiếp",
+    "subtitle": "“Năm 2025, mã nào có lãi nhưng tiền kinh doanh âm?”",
+    "body": ["Cùng một mã, cùng một năm: lãi sau thuế > 0 và tiền kinh doanh < 0.", "“Còn năm 2024?” giữ danh sách mã và điều kiện, đổi năm.", "Nếu chưa có lượt trước hoặc thiếu ý, hỏi làm rõ trước khi tính."],
+    "source": "AGENTS.md §1, §5; src/hieu_cau/doc_cau_hoi.py; src/tinh_so/mau_ban_giao.md",
+    "notes": "Hưởng giải thích yêu cầu đã hiểu. Hoan còn cần nối tên trường hai mô-đun; không demo như luồng đã ghép."
+  },
+  {
+    "title": "Công ty A: lãi dương, tiền kinh doanh âm",
+    "subtitle": "Năm 2025 · SỐ MINH HỌA · Đơn vị: tỷ đồng",
+    "table": [["Chỉ tiêu", "2024", "2025"], ["Lợi nhuận sau thuế", "8", "9"], ["Tiền từ hoạt động kinh doanh", "6", "-3"]],
+    "body": ["Năm 2025 thỏa cả hai điều kiện; năm 2024 không thỏa.", "Phiếu in cả hai số và vị trí nguồn. Nguyên nhân cần được kiểm tra riêng."],
+    "source": "Bảng công ty A trong AGENTS.md §1; src/tinh_so/chay_thu.py",
+    "notes": "Hưng mở phiếu du_so trong danh_muc.json. Chỉ 9 và -3 cùng hai nguồn."
+  },
+  {
+    "title": "Tỷ lệ lãi gộp giảm 5 điểm phần trăm",
+    "subtitle": "Công ty A · 2024 → 2025 · SỐ MINH HỌA",
+    "table": [["Chỉ tiêu", "2024", "2025"], ["Doanh thu thuần (tỷ đồng)", "100", "120"], ["Lợi nhuận gộp (tỷ đồng)", "25", "24"], ["Lãi gộp / doanh thu", "25%", "20%"]],
+    "body": ["Doanh thu tăng 20%; tỷ lệ lãi gộp từ 25% xuống 20%.", "Đối chiếu bốn số gốc và bốn nguồn của hai năm."],
+    "source": "AGENTS.md §1; src/tinh_so/phep_tinh.py; phiếu bien_giam",
+    "notes": "Hưng mở phiếu bien_giam. Phân biệt mức chênh điểm phần trăm với phần trăm tăng trưởng."
+  },
+  {
+    "title": "Thiếu số và không có mã phù hợp",
+    "subtitle": "Hai kết quả cần được đọc khác nhau",
+    "body": ["A và B, năm 2025: đủ số 1/2 mã. B thiếu lãi sau thuế và tiền kinh doanh; chưa kết luận về B.", "Chỉ A, năm 2024: đủ số 1/1 mã; không có mã thỏa điều kiện.", "Phiếu v1 giữ lãi 9 tỷ khi bản v2 giả lập đổi thành 10 tỷ. Mỗi lần xuất là tệp riêng."],
+    "source": "src/phieu/chay_thu.py; phieu_mau/danh_muc.json",
+    "notes": "Hưng mở thieu_so, khong_khop và ban_moi. Phiếu cũ không phụ thuộc ứng dụng để hiển thị số."
+  },
+  {
+    "title": "Đánh giá thực tế còn chờ thực hiện",
+    "subtitle": "Mục tiêu nhóm đề xuất: ít nhất 20/24 câu đúng",
+    "body": ["Chưa có điểm 24 câu, thời gian làm tay/dùng ứng dụng hay phát biểu người dùng.", "Hai người dùng làm hai bài tương đương, đảo thứ tự thao tác; ghi thời gian, độ đúng và lúc cần trợ giúp.", "Trước khi nộp: bổ sung số thật, thử nút tải và ngoại tuyến trên máy thứ hai; cập nhật báo cáo cùng slide bằng bằng chứng thực."],
+    "source": "AGENTS.md §7; ban_nop/tiep_nhan_ket_qua.csv; ban_nop/huong_dan.md",
+    "notes": "Đức Anh trình bày giới hạn hiện tại. Khi có dữ liệu đo, thay trang này bằng kết quả có bằng chứng, giữ nguyên kết quả lần đầu."
+  }
+]
