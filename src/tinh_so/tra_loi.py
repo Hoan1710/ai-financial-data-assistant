@@ -12,11 +12,17 @@ from .phep_tinh import tang_truong, ty_le_lai_gop
 
 CHI_TIEU = {
     "doanh_thu_thuan", "loi_nhuan_gop", "loi_nhuan_sau_thue",
-    "tien_kinh_doanh",
+    "tien_thuan_hdkd",
 }
 PHEP_TINH = {
     "tra_cuu", "so_sanh", "xep_hang", "tang_truong",
-    "lai_duong_tien_am", "doanh_thu_tang_bien_giam",
+    "lai_duong_tien_am", "doanh_thu_tang_bien_giam", "loc_dieu_kien",
+}
+DIEU_KIEN_CHI_TIEU = {
+    "lnst_duong": ["loi_nhuan_sau_thue"],
+    "tien_kinh_doanh_am": ["tien_thuan_hdkd"],
+    "doanh_thu_tang": ["doanh_thu_thuan"],
+    "ty_le_lai_gop_giam": ["doanh_thu_thuan", "loi_nhuan_gop"],
 }
 COT_SO = {
     "ma", "nam", "pham_vi", "chi_tieu", "gia_tri_dong", "ma_nguon",
@@ -39,7 +45,15 @@ def _kiem_tra_yeu_cau(yeu_cau):
     if any(ma != ma.strip().upper() for ma in cac_ma):
         raise ValueError("Mã công ty cần viết hoa và bỏ khoảng trắng ở hai đầu.")
     phep = yeu_cau["phep_tinh"]
-    can_hai_nam = phep in {"tang_truong", "doanh_thu_tang_bien_giam"}
+    dieu_kien = yeu_cau.get("dieu_kien") or []
+    if phep == "loc_dieu_kien":
+        if (not isinstance(dieu_kien, list) or not dieu_kien
+                or any(dk not in DIEU_KIEN_CHI_TIEU for dk in dieu_kien)):
+            raise ValueError("Điều kiện lọc chưa hợp lệ.")
+    can_hai_nam = (
+        phep in {"tang_truong", "doanh_thu_tang_bien_giam"}
+        or (phep == "loc_dieu_kien" and bool({"doanh_thu_tang", "ty_le_lai_gop_giam"} & set(dieu_kien)))
+    )
     cac_truong_nam = ["nam_goc", "nam"] if can_hai_nam else ["nam"]
     for truong in cac_truong_nam:
         nam = yeu_cau.get(truong)
@@ -131,6 +145,13 @@ def tra_loi(yeu_cau, so_lieu, nguon, ban_du_lieu):
         else:
             ket_qua.update(trang_thai="yeu_cau_loi", thong_bao="Cần câu hỏi làm rõ.")
         return ket_qua
+    if isinstance(yeu_cau, dict) and yeu_cau.get("ngoai_pham_vi"):
+        thong_bao = yeu_cau.get("thong_bao")
+        if isinstance(thong_bao, str) and thong_bao.strip():
+            ket_qua.update(trang_thai="ngoai_pham_vi", thong_bao=thong_bao.strip())
+        else:
+            ket_qua.update(trang_thai="ngoai_pham_vi", thong_bao="Yêu cầu nằm ngoài phạm vi hỗ trợ.")
+        return ket_qua
     try:
         _kiem_tra_yeu_cau(yeu_cau)
     except ValueError as loi:
@@ -149,10 +170,15 @@ def tra_loi(yeu_cau, so_lieu, nguon, ban_du_lieu):
     cac_nam = [nam]
     cac_chi_tieu = [yeu_cau.get("chi_tieu")]
     if phep == "lai_duong_tien_am":
-        cac_chi_tieu = ["loi_nhuan_sau_thue", "tien_kinh_doanh"]
+        cac_chi_tieu = ["loi_nhuan_sau_thue", "tien_thuan_hdkd"]
     if phep == "doanh_thu_tang_bien_giam":
         cac_chi_tieu = ["doanh_thu_thuan", "loi_nhuan_gop"]
-    if phep in {"tang_truong", "doanh_thu_tang_bien_giam"}:
+    if phep == "loc_dieu_kien":
+        cac_chi_tieu = sorted({
+            ct for dk in yeu_cau["dieu_kien"] for ct in DIEU_KIEN_CHI_TIEU[dk]
+        })
+    if (phep in {"tang_truong", "doanh_thu_tang_bien_giam"}
+            or (phep == "loc_dieu_kien" and nam_goc is not None)):
         cac_nam = [nam_goc, nam]
 
     # Các bước được ghi bằng đúng phép lọc và thứ tự xử lý ở đây.
@@ -201,10 +227,41 @@ def tra_loi(yeu_cau, so_lieu, nguon, ban_du_lieu):
                 ket_qua["khong_du_dieu_kien"].append({"ma": ma, "ly_do": ghi_chu})
         elif phep == "lai_duong_tien_am":
             lai = gia_tri[(nam, "loi_nhuan_sau_thue")]
-            tien = gia_tri[(nam, "tien_kinh_doanh")]
+            tien = gia_tri[(nam, "tien_thuan_hdkd")]
             if not (lai > 0 and tien < 0):
                 continue
-            dong.update(loi_nhuan_sau_thue_dong=lai, tien_kinh_doanh_dong=tien)
+            dong.update(loi_nhuan_sau_thue_dong=lai, tien_thuan_hdkd_dong=tien)
+        elif phep == "loc_dieu_kien":
+            ds_dk = set(yeu_cau["dieu_kien"])
+            hop_le = True
+            if "lnst_duong" in ds_dk:
+                lai = gia_tri[(nam, "loi_nhuan_sau_thue")]
+                dong["loi_nhuan_sau_thue_dong"] = lai
+                hop_le = hop_le and lai > 0
+            if "tien_kinh_doanh_am" in ds_dk:
+                tien = gia_tri[(nam, "tien_thuan_hdkd")]
+                dong["tien_thuan_hdkd_dong"] = tien
+                hop_le = hop_le and tien < 0
+            if "doanh_thu_tang" in ds_dk:
+                dt_goc = gia_tri[(nam_goc, "doanh_thu_thuan")]
+                dt_sau = gia_tri[(nam, "doanh_thu_thuan")]
+                dong.update(nam_goc=nam_goc, doanh_thu_goc_dong=dt_goc, doanh_thu_sau_dong=dt_sau)
+                hop_le = hop_le and dt_sau > dt_goc
+            if "ty_le_lai_gop_giam" in ds_dk:
+                dt_goc = gia_tri[(nam_goc, "doanh_thu_thuan")]
+                dt_sau = gia_tri[(nam, "doanh_thu_thuan")]
+                bien_goc = ty_le_lai_gop(dt_goc, gia_tri[(nam_goc, "loi_nhuan_gop")])
+                bien_sau = ty_le_lai_gop(dt_sau, gia_tri[(nam, "loi_nhuan_gop")])
+                if bien_goc is None or bien_sau is None:
+                    ket_qua["khong_du_dieu_kien"].append({
+                        "ma": ma, "ly_do": "Doanh thu của ít nhất một năm bằng 0 hoặc âm."
+                    })
+                    continue
+                dong.update(nam_goc=nam_goc, bien_goc_pct=bien_goc,
+                            bien_sau_pct=bien_sau, chenh_bien_diem_pct=bien_sau - bien_goc)
+                hop_le = hop_le and bien_sau < bien_goc
+            if not hop_le:
+                continue
         else:
             doanh_thu_goc = gia_tri[(nam_goc, "doanh_thu_thuan")]
             doanh_thu_sau = gia_tri[(nam, "doanh_thu_thuan")]
@@ -243,8 +300,9 @@ def tra_loi(yeu_cau, so_lieu, nguon, ban_du_lieu):
             "so_sanh": "Xếp giảm dần theo giá trị, các mã bằng nhau có cùng hạng.",
             "xep_hang": "Lấy các vị trí đầu, giữ tất cả mã bằng giá trị ở vị trí cuối.",
             "tang_truong": "(sau - gốc) / gốc * 100 khi gốc > 0; chênh tiền = sau - gốc.",
-            "lai_duong_tien_am": "loi_nhuan_sau_thue > 0 và tien_kinh_doanh < 0.",
+            "lai_duong_tien_am": "loi_nhuan_sau_thue > 0 và tien_thuan_hdkd < 0.",
             "doanh_thu_tang_bien_giam": "Doanh thu hai năm > 0; doanh thu sau > trước; (lãi gộp / doanh thu * 100) sau < trước.",
+            "loc_dieu_kien": "Lọc các mã thỏa mãn tất cả điều kiện đã chọn.",
         }[phep],
     })
     if ket_qua["thieu_du_lieu"]:

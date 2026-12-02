@@ -1,0 +1,267 @@
+"""Quản lý bản dữ liệu, phiên hỏi đáp nối tiếp và ánh xạ nguồn PDF cục bộ."""
+
+from __future__ import annotations
+
+from copy import deepcopy
+import csv
+from pathlib import Path
+from typing import Any
+from urllib.parse import unquote
+
+from src.tinh_so import nap_danh_muc_ma, nap_du_lieu, xu_ly_cau_hoi
+from src.tinh_so.chay_thu import tao_du_lieu_mau
+
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA_DIR = ROOT / "data"
+PDF_DIR = DATA_DIR / "BCTC_raw_pdf"
+
+TEN_CHI_TIEU = {
+    "doanh_thu_thuan": "Doanh thu thuần",
+    "loi_nhuan_gop": "Lợi nhuận gộp",
+    "loi_nhuan_sau_thue": "Lợi nhuận sau thuế",
+    "tien_thuan_hdkd": "Tiền thuần từ hoạt động kinh doanh",
+}
+
+TEN_PHEP_TINH = {
+    "tra_cuu": "Tra cứu số liệu",
+    "so_sanh": "So sánh hai mã",
+    "xep_hang": "Xếp hạng trong danh sách đã chọn",
+    "tang_truong": "Tính tăng / giảm qua hai năm",
+    "lai_duong_tien_am": "Lãi sau thuế dương nhưng tiền HĐKD âm",
+    "doanh_thu_tang_bien_giam": "Doanh thu tăng nhưng tỷ lệ lãi gộp giảm",
+    "loc_dieu_kien": "Lọc doanh nghiệp theo điều kiện",
+}
+
+GOI_Y_THEO_BAN = {
+    "that": [
+        "Trong MWG, FRT, PNJ, DGW năm 2025, mã nào vẫn có LNST dương mà tiền kinh doanh lại âm?",
+        "Xét lại điều kiện đó cho năm 2024 nhé.",
+        "So LNST năm 2025 của MWG với PNJ: bên nào cao hơn và cách nhau mấy tỷ?",
+        "Giữa PNJ và MWG, mã nào năm 2024 bán được nhiều doanh thu thuần hơn năm 2023 nhưng tỷ lệ lãi gộp trên doanh thu thuần lại thấp đi?",
+        "PNJ năm 2024 có lãi bao nhiêu?",
+    ],
+    "minh_hoa": [
+        "Công ty A năm 2025 có lãi sau thuế dương nhưng tiền kinh doanh âm không? Lọc mã A năm 2025 có LNST dương và tiền kinh doanh âm",
+        "Doanh thu thuần của A năm 2025 tăng bao nhiêu phần trăm so với 2024?",
+        "Trong A năm 2025, công ty nào doanh thu thuần tăng so với 2024 nhưng tỷ lệ lãi gộp giảm?",
+        "Còn năm 2024 thì sao?",
+        "A năm 2025 có lãi bao nhiêu?",
+    ],
+}
+
+
+def doc_danh_muc_day_du(duong_dan: Path | None = None) -> dict[str, Any]:
+    """Đọc tên hiển thị công ty và chỉ tiêu từ `data/danh_muc.csv`."""
+    tep = duong_dan or (DATA_DIR / "danh_muc.csv")
+    cong_ty: list[dict[str, str]] = []
+    chi_tieu: list[dict[str, str]] = []
+    if not tep.exists():
+        return {"cong_ty": cong_ty, "chi_tieu": chi_tieu}
+
+    with tep.open(encoding="utf-8-sig", newline="") as f:
+        for row in csv.DictReader(f):
+            loai = (row.get("loai") or "").strip()
+            item = {
+                "ma": (row.get("ma_chuan") or "").strip(),
+                "ten": (row.get("ten_hien_thi") or "").strip(),
+                "ghi_chu": (row.get("ghi_chu") or "").strip(),
+            }
+            if loai == "cong_ty" and item["ma"]:
+                cong_ty.append(item)
+            elif loai == "chi_tieu" and item["ma"]:
+                chi_tieu.append(item)
+    return {"cong_ty": cong_ty, "chi_tieu": chi_tieu}
+
+
+def liet_ke_ban_du_lieu() -> list[dict[str, Any]]:
+    """Tự phát hiện các bản dữ liệu thật `data/v*` và kèm tùy chọn `MINH_HOA_v1`."""
+    cac_ban: list[dict[str, Any]] = []
+    if DATA_DIR.exists():
+        thu_muc_v = sorted(
+            [
+                p for p in DATA_DIR.iterdir()
+                if p.is_dir()
+                and p.name.startswith("v")
+                and (p / "so_lieu.csv").exists()
+                and (p / "nguon.csv").exists()
+            ],
+            key=lambda p: p.name,
+        )
+        for p in thu_muc_v:
+            cac_ban.append({
+                "id": p.name,
+                "nhan": f"{p.name} · Dữ liệu BCTC thật",
+                "loai": "that",
+                "thu_muc": str(p),
+            })
+
+    cac_ban.append({
+        "id": "MINH_HOA_v1",
+        "nhan": "MINH_HOA_v1 · Công ty A (mẫu AGENTS.md)",
+        "loai": "minh_hoa",
+        "thu_muc": "",
+    })
+    return cac_ban
+
+
+def tim_pdf_cuc_bo(duong_dan: str, ma_nguon: str = "") -> str | None:
+    """Tìm tệp PDF tương ứng trong `data/BCTC_raw_pdf/` để hỗ trợ mở offline."""
+    if not PDF_DIR.exists():
+        return None
+    ten_goc = unquote(Path(duong_dan.split("?")[0]).name)
+    ung_vien = [ten_goc, f"{ten_goc}.pdf"]
+    for ten in ung_vien:
+        if ten and (PDF_DIR / ten).is_file():
+            return ten
+
+    # Dự phòng cho các tệp DGW đặt tên tiếng Việt theo năm trong thư mục raw.
+    if ma_nguon.startswith("DGW_"):
+        parts = ma_nguon.split("_")
+        if len(parts) >= 2 and parts[1].isdigit():
+            nam = parts[1]
+            for f in PDF_DIR.iterdir():
+                if f.is_file() and nam in f.name and "báo-cáo-tài-chính" in f.name.lower():
+                    return f.name
+    return None
+
+
+class PhienLamViec:
+    """Lưu trạng thái hỏi nối tiếp và snapshot từng lượt trả lời."""
+
+    def __init__(self) -> None:
+        self.ban_mac_dinh = liet_ke_ban_du_lieu()[0]["id"]
+        self.ban_hien_tai = self.ban_mac_dinh
+        self.yeu_cau_truoc: dict[str, Any] | None = None
+        self.luot_tiep_theo = 1
+        self.lich_su_luot: dict[int, dict[str, Any]] = {}
+        self._bo_dem_ban: dict[str, tuple[Any, Any, list[str]]] = {}
+
+    def _nap_ban(self, ban_du_lieu: str) -> tuple[Any, Any, list[str]]:
+        if ban_du_lieu in self._bo_dem_ban:
+            return self._bo_dem_ban[ban_du_lieu]
+
+        if ban_du_lieu == "MINH_HOA_v1":
+            so_lieu, nguon = tao_du_lieu_mau()
+            ma_hop_le = ["A"]
+        else:
+            thu_muc = DATA_DIR / ban_du_lieu
+            if not (thu_muc / "so_lieu.csv").exists():
+                raise ValueError(f"Không tìm thấy bản dữ liệu '{ban_du_lieu}'.")
+            so_lieu, nguon = nap_du_lieu(thu_muc)
+            danh_muc_path = DATA_DIR / "danh_muc.csv"
+            if danh_muc_path.exists():
+                ma_hop_le = nap_danh_muc_ma(danh_muc_path)
+            else:
+                ma_hop_le = sorted(so_lieu["ma"].unique().tolist())
+
+        self._bo_dem_ban[ban_du_lieu] = (so_lieu, nguon, ma_hop_le)
+        return so_lieu, nguon, ma_hop_le
+
+    def thong_tin_khoi_tao(self, ban_du_lieu: str | None = None) -> dict[str, Any]:
+        """Trả cấu hình ban đầu cho màn hình theo bản dữ liệu được chọn."""
+        cac_ban = liet_ke_ban_du_lieu()
+        id_hop_le = {b["id"] for b in cac_ban}
+        ban_chon = ban_du_lieu if ban_du_lieu in id_hop_le else self.ban_hien_tai
+        if ban_chon != self.ban_hien_tai:
+            self.ban_hien_tai = ban_chon
+            self.yeu_cau_truoc = None
+
+        so_lieu, _, ma_hop_le = self._nap_ban(ban_chon)
+        danh_muc = doc_danh_muc_day_du()
+        ten_theo_ma = {c["ma"]: c["ten"] for c in danh_muc["cong_ty"]}
+        if ban_chon == "MINH_HOA_v1":
+            ten_theo_ma["A"] = "Công ty A (Ví dụ minh họa AGENTS.md)"
+
+        cac_ma_info = [
+            {"ma": ma, "ten": ten_theo_ma.get(ma, ma)}
+            for ma in ma_hop_le
+        ]
+        loai_ban = "minh_hoa" if ban_chon == "MINH_HOA_v1" else "that"
+        return {
+            "cac_ban_du_lieu": cac_ban,
+            "ban_dang_chon": ban_chon,
+            "so_dong_du_lieu": int(len(so_lieu)),
+            "cac_ma": cac_ma_info,
+            "ten_chi_tieu": TEN_CHI_TIEU,
+            "ten_phep_tinh": TEN_PHEP_TINH,
+            "goi_y_cau_hoi": GOI_Y_THEO_BAN[loai_ban],
+            "co_ngu_canh_truoc": self.yeu_cau_truoc is not None,
+        }
+
+    def bat_dau_lai(self) -> dict[str, Any]:
+        """Xóa ngữ cảnh lượt trước để bắt đầu lượt tra cứu độc lập."""
+        self.yeu_cau_truoc = None
+        return {"ok": True, "co_ngu_canh_truoc": False}
+
+    def hoi(
+        self,
+        cau_hoi: str,
+        *,
+        ma_dang_chon: list[str] | None = None,
+        ban_du_lieu: str | None = None,
+        bat_dau_lai: bool = False,
+    ) -> dict[str, Any]:
+        """Thực thi một câu hỏi qua `xu_ly_cau_hoi` và lưu snapshot kết quả."""
+        ban_dung = ban_du_lieu or self.ban_hien_tai
+        if ban_dung != self.ban_hien_tai:
+            self.ban_hien_tai = ban_dung
+            self.yeu_cau_truoc = None
+
+        so_lieu, nguon, ma_hop_le = self._nap_ban(ban_dung)
+        cac_ma_hop_le_set = set(ma_hop_le)
+        ds_ma_chon = [
+            str(m).strip().upper()
+            for m in (ma_dang_chon or [])
+            if str(m).strip().upper() in cac_ma_hop_le_set
+        ]
+
+        if bat_dau_lai:
+            self.yeu_cau_truoc = None
+
+        phan_hoi = xu_ly_cau_hoi(
+            cau_hoi,
+            so_lieu,
+            nguon,
+            ban_dung,
+            ma_dang_chon=ds_ma_chon,
+            yeu_cau_truoc=self.yeu_cau_truoc,
+            bat_dau_lai=bat_dau_lai,
+            ma_hop_le=ma_hop_le,
+        )
+
+        hieu_cau = phan_hoi["hieu_cau"]
+        ket_qua = phan_hoi["ket_qua"]
+
+        # Chỉ lưu ngữ cảnh khi câu được hiểu trọn vẹn và trả kết quả hợp lệ.
+        if (
+            hieu_cau.get("trang_thai") == "san_sang"
+            and isinstance(hieu_cau.get("yeu_cau"), dict)
+            and ket_qua.get("trang_thai") in {"tra_loi", "thieu_du_lieu", "khong_du_dieu_kien"}
+        ):
+            self.yeu_cau_truoc = deepcopy(hieu_cau["yeu_cau"])
+
+        nguon_pdf_cuc_bo: dict[str, str] = {}
+        for ng in ket_qua.get("nguon") or []:
+            ma_ng = str(ng.get("ma_nguon") or "")
+            ten_pdf = tim_pdf_cuc_bo(str(ng.get("duong_dan") or ""), ma_ng)
+            if ten_pdf:
+                nguon_pdf_cuc_bo[ma_ng] = ten_pdf
+
+        luot_id = self.luot_tiep_theo
+        self.luot_tiep_theo += 1
+
+        ban_ghi = {
+            "luot_id": luot_id,
+            "cau_hoi": cau_hoi,
+            "ban_du_lieu": ban_dung,
+            "hieu_cau": deepcopy(hieu_cau),
+            "ket_qua": deepcopy(ket_qua),
+            "nguon_pdf_cuc_bo": nguon_pdf_cuc_bo,
+            "co_ngu_canh_truoc": self.yeu_cau_truoc is not None,
+        }
+        self.lich_su_luot[luot_id] = ban_ghi
+        return ban_ghi
+
+    def lay_luot(self, luot_id: int) -> dict[str, Any] | None:
+        return self.lich_su_luot.get(luot_id)

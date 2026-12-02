@@ -15,20 +15,52 @@ import unicodedata
 
 PHIEN_BAN = "huong-de-xuat-0.1"
 MA_MAC_DINH = ("MWG", "FRT", "PNJ", "DGW")
+CONG_TY_TEN_GOI_KHAC = {
+    "MWG": ("the gioi di dong", "tgdd", "mobile world", "bach hoa xanh", "dien may xanh"),
+    "FRT": ("fpt retail", "long chau", "fpt shop", "ban le fpt"),
+    "PNJ": ("phu nhuan jewelry", "vang bac da quy phu nhuan", "vang phu nhuan"),
+    "DGW": ("digiworld", "the gioi so"),
+}
+VIET_TAT_HOP_LE = {"LNST", "LNG", "DTT", "CFO", "VND", "TNDN", "HDKD", "TGDD"}
 CHI_TIEU = {
-    "doanh_thu_thuan": ("doanh thu thuan",),
-    "loi_nhuan_gop": ("loi nhuan gop", "lai gop"),
-    "loi_nhuan_sau_thue": ("loi nhuan sau thue", "lai sau thue", "lnst"),
-    "tien_kinh_doanh": (
-        "tien thuan tu hoat dong kinh doanh", "tien tu hoat dong kinh doanh",
-        "tien kinh doanh", "dong tien kinh doanh",
+    "doanh_thu_thuan": (
+        "doanh thu thuan ve ban hang va cung cap dich vu",
+        "doanh thu ban hang va cung cap dich vu",
+        "doanh thu thuan",
+        "doanh thu",
+        "dtt",
+    ),
+    "loi_nhuan_gop": (
+        "loi nhuan gop ve ban hang va cung cap dich vu",
+        "loi nhuan gop",
+        "lai gop",
+        "lng",
+    ),
+    "loi_nhuan_sau_thue": (
+        "loi nhuan sau thue thu nhap doanh nghiep",
+        "loi nhuan sau thue tndn",
+        "tong loi nhuan sau thue",
+        "loi nhuan sau thue",
+        "lai sau thue",
+        "lai rong",
+        "lnst",
+    ),
+    "tien_thuan_hdkd": (
+        "luu chuyen tien thuan su dung vao hoat dong kinh doanh",
+        "luu chuyen tien thuan tu hoat dong kinh doanh",
+        "tien thuan tu hoat dong kinh doanh",
+        "tien tu hoat dong kinh doanh",
+        "luu chuyen tien thuan tu hdkd",
+        "dong tien kinh doanh",
+        "tien kinh doanh",
+        "cfo",
     ),
 }
 PHEP = {"tra_cuu", "so_sanh", "tang_giam_tien", "tang_giam_phan_tram",
         "xep_hang_giam", "loc_dieu_kien"}
 DIEU_KIEN = {
     "lnst_duong": {"loi_nhuan_sau_thue"},
-    "tien_kinh_doanh_am": {"tien_kinh_doanh"},
+    "tien_kinh_doanh_am": {"tien_thuan_hdkd"},
     "doanh_thu_tang": {"doanh_thu_thuan"},
     "ty_le_lai_gop_giam": {"doanh_thu_thuan", "loi_nhuan_gop"},
 }
@@ -44,8 +76,8 @@ def _co(text, phrases):
 
 
 def _don_vi(text):
-    # “Tỷ lệ” không phải yêu cầu trình bày số tiền theo tỷ đồng.
-    text = re.sub(r'\b(?:ty le|dong tien)\b', '', text)
+    # “Tỷ lệ”, “dòng tiền”, “Thế Giới Di Động”, “hoạt động” không phải yêu cầu đơn vị tiền.
+    text = re.sub(r'\b(?:ty le|dong tien|the gioi di dong|hoat dong)\b', '', text)
     for words, code in ((('ty', 'ti dong'), 'ty_dong'),
                         (('trieu',), 'trieu_dong'), (('dong',), 'dong')):
         if _co(text, words):
@@ -127,13 +159,23 @@ def doc_cau_hoi(cau_hoi, ma_dang_chon=None, yeu_cau_truoc=None,
     if _co(text, ('khong', 'hoac', 'chua')):
         return ask(['phep'], 'Bạn vui lòng viết rõ phép hoặc từng điều kiện cần xét; cách diễn đạt này chưa được hỗ trợ bằng quy tắc.')
 
-    mentioned = []
-    for match in re.finditer(r'\b[a-z]{3,5}\b', text):
-        code = match.group().upper()
-        if code in valid and code not in mentioned:
-            mentioned.append(code)
+    hits = []
+    matched_alias_words = set()
+    for code in sorted(valid):
+        phrases = (code.lower(),) + CONG_TY_TEN_GOI_KHAC.get(code, ())
+        positions = []
+        for phrase in phrases:
+            match = re.search(r'\b' + re.escape(phrase) + r'\b', text)
+            if match:
+                positions.append(match.start())
+                if phrase != code.lower():
+                    matched_alias_words.update(phrase.split())
+        if positions:
+            hits.append((min(positions), code))
+    mentioned = [code for _, code in sorted(hits)]
     unknown = [code for code in re.findall(r'\b[A-Z]{3,5}\b', cau_hoi)
-               if code not in valid and code not in {'LNST', 'VND'}]
+               if code not in valid and code not in VIET_TAT_HOP_LE
+               and code.lower() not in matched_alias_words]
     selected = list(dict.fromkeys(code.upper() for code in ma_dang_chon))
     if unknown or (not mentioned and not set(selected) <= valid):
         return ask(['ma'], 'Bạn muốn xét mã nào trong danh mục được hỗ trợ?')
@@ -180,12 +222,12 @@ def doc_cau_hoi(cau_hoi, ma_dang_chon=None, yeu_cau_truoc=None,
     filter_intent = _co(text, ('ma nao', 'cong ty nao', 'doanh nghiep nao', 'loc'))
     conditions = []
     if filter_intent:
-        if re.search(r'(?:lnst|lai sau thue|loi nhuan sau thue)\s+duong', text) or _co(text, ('co lai sau thue',)):
+        if re.search(r'(?:lnst|lai sau thue|lai rong|loi nhuan sau thue(?:\s+(?:tndn|thu nhap doanh nghiep))?)\s+duong', text) or _co(text, ('co lai sau thue', 'co lai rong')):
             conditions.append('lnst_duong')
-        if re.search(r'(?:tien kinh doanh|tien thuan tu hoat dong kinh doanh|tien tu hoat dong kinh doanh)(?: lai)?\s+am', text):
+        if re.search(r'(?:tien kinh doanh|tien thuan tu hoat dong kinh doanh|tien tu hoat dong kinh doanh|dong tien kinh doanh|luu chuyen tien thuan tu hdkd|luu chuyen tien thuan tu hoat dong kinh doanh|cfo)(?: lai)?\s+am', text):
             conditions.append('tien_kinh_doanh_am')
         if ratio and _co(text, ('giam', 'thap di')) and 'loi_nhuan_gop' in metrics:
-            if _co(text, ('doanh thu thuan',)) and _co(text, ('tang', 'nhieu doanh thu thuan hon')):
+            if _co(text, CHI_TIEU['doanh_thu_thuan']) and _co(text, ('tang', 'nhieu doanh thu thuan hon', 'nhieu doanh thu hon')):
                 conditions.extend(['doanh_thu_tang', 'ty_le_lai_gop_giam'])
         required = set().union(*(DIEU_KIEN[c] for c in conditions)) if conditions else set()
         if not conditions or required != set(metrics):
