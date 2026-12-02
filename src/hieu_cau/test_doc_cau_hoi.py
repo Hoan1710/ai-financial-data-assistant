@@ -91,6 +91,33 @@ class TestDocCauHoi(unittest.TestCase):
                          'LNST MWG năm 2025 tăng bao nhiêu so với 2024?'):
             self.assertEqual(doc_cau_hoi(question)['trang_thai'], 'can_hoi_lai')
 
+    def test_duc_catalog_aliases(self):
+        self.assertEqual(
+            doc_cau_hoi('DTT của Thế Giới Di Động năm 2024 là bao nhiêu?')['yeu_cau'],
+            {
+                'ma': ['MWG'],
+                'pham_vi_bao_cao': 'hop_nhat_nam',
+                'chi_tieu': ['doanh_thu_thuan'],
+                'nam': 2024,
+                'nam_goc': None,
+                'phep': 'tra_cuu',
+                'dieu_kien': [],
+                'don_vi_tien': None,
+            },
+        )
+        self.assertEqual(
+            doc_cau_hoi('So LNG năm 2024 của FPT Retail với Digiworld?')['yeu_cau']['ma'],
+            ['FRT', 'DGW'],
+        )
+        self.assertEqual(
+            doc_cau_hoi('Lãi ròng của Vàng Phú Nhuận năm 2024?')['yeu_cau']['chi_tieu'],
+            ['loi_nhuan_sau_thue'],
+        )
+        cfo = doc_cau_hoi('Lọc TGDĐ năm 2025 có CFO âm')['yeu_cau']
+        self.assertEqual(cfo['ma'], ['MWG'])
+        self.assertEqual(cfo['chi_tieu'], ['tien_thuan_hdkd'])
+        self.assertEqual(cfo['dieu_kien'], ['tien_kinh_doanh_am'])
+
 
 if __name__ == '__main__':
     unittest.main()

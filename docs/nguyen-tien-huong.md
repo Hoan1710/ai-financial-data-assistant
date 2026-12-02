@@ -101,10 +101,10 @@ Không gửi mã thực thi hay biểu thức Python do AI tự sinh. Hoan xử 
 
 | Mã chỉ tiêu đề xuất | Tên chỉ tiêu cần Đức xác nhận |
 |---|---|
-| `doanh_thu_thuan` | Doanh thu thuần |
-| `loi_nhuan_gop` | Lợi nhuận gộp |
-| `loi_nhuan_sau_thue` | Lợi nhuận sau thuế; nhận cách viết “LNST” |
-| `tien_kinh_doanh` | Tiền thuần từ hoạt động kinh doanh |
+| `doanh_thu_thuan` | Doanh thu thuần (nhận cả `Doanh thu`, `DTT`, tên đầy đủ theo BCKQKD) |
+| `loi_nhuan_gop` | Lợi nhuận gộp (nhận cả `Lãi gộp`, `LNG`, tên đầy đủ theo BCKQKD) |
+| `loi_nhuan_sau_thue` | Lợi nhuận sau thuế (nhận cả `LNST`, `Lãi sau thuế`, `Lãi ròng`, `TNDN`) |
+| `tien_thuan_hdkd` | Tiền thuần từ hoạt động kinh doanh (nhận cả `Dòng tiền kinh doanh`, `CFO`, `Lưu chuyển tiền thuần từ HĐKD`) |
 
 | Mã phép | Dữ liệu cần có và cách hiểu |
 |---|---|
@@ -118,7 +118,7 @@ Không gửi mã thực thi hay biểu thức Python do AI tự sinh. Hoan xử 
 | Mã điều kiện | Dữ liệu và quy tắc |
 |---|---|
 | `lnst_duong` | `loi_nhuan_sau_thue` ở `nam` > 0. |
-| `tien_kinh_doanh_am` | `tien_kinh_doanh` ở `nam` < 0. Có thể dùng riêng, không tự thêm `lnst_duong`. |
+| `tien_kinh_doanh_am` | `tien_thuan_hdkd` ở `nam` < 0. Có thể dùng riêng, không tự thêm `lnst_duong`. |
 | `doanh_thu_tang` | `doanh_thu_thuan` ở `nam` > giá trị ở `nam_goc`. |
 | `ty_le_lai_gop_giam` | Đọc `doanh_thu_thuan` và `loi_nhuan_gop` ở cả hai năm; so lợi nhuận gộp/doanh thu. Chỉ tính khi doanh thu cả hai năm dương; trả các số gốc, hai tỷ lệ và chênh lệch theo điểm phần trăm. |
 
@@ -134,7 +134,7 @@ Ví dụ A — câu 7, sẵn sàng chuyển Hoan:
   "yeu_cau": {
     "ma": ["MWG", "FRT"],
     "pham_vi_bao_cao": "hop_nhat_nam",
-    "chi_tieu": ["loi_nhuan_sau_thue", "tien_kinh_doanh"],
+    "chi_tieu": ["loi_nhuan_sau_thue", "tien_thuan_hdkd"],
     "nam": 2025,
     "nam_goc": null,
     "phep": "loc_dieu_kien",
@@ -156,7 +156,7 @@ Ví dụ B — sau khi A được trả lời, người dùng hỏi “Còn năm
   "yeu_cau": {
     "ma": ["MWG", "FRT"],
     "pham_vi_bao_cao": "hop_nhat_nam",
-    "chi_tieu": ["loi_nhuan_sau_thue", "tien_kinh_doanh"],
+    "chi_tieu": ["loi_nhuan_sau_thue", "tien_thuan_hdkd"],
     "nam": 2024,
     "nam_goc": null,
     "phep": "loc_dieu_kien",
@@ -198,7 +198,7 @@ Ví dụ C — câu mơ hồ “Lãi của MWG năm 2025 là bao nhiêu?”:
 | Người xác nhận | Câu hỏi cần chốt | Trạng thái |
 |---|---|---|
 | Hoan | Cấu trúc đầu ra, danh mục phép/điều kiện, quy ước đơn vị mặc định và đồng hạng có dùng được cho phần tính không? | Chờ xác nhận |
-| Đức | Tên/mã của bốn chỉ tiêu và danh sách mã hỗ trợ có khớp danh mục dữ liệu không? | Chờ xác nhận |
+| Đức | Tên/mã của bốn chỉ tiêu và danh sách mã hỗ trợ có khớp danh mục dữ liệu không? | Đã khớp theo `data/v1/danh_muc.csv` (`tien_thuan_hdkd`, 4 mã `MWG`, `FRT`, `PNJ`, `DGW` và các `ten_goi_khac`) |
 | Đức Anh | Có gửi đủ câu hỏi, mã đang chọn, yêu cầu lượt đã trả lời và tín hiệu bắt đầu lại; có hiển thị trực tiếp câu hỏi làm rõ không? | Chờ xác nhận |
 
 Ví dụ trước/sau để Hoan xem: trước đây “Còn 2024?” chỉ có phần phân tích bằng lời trong bộ 10 câu; bản đề xuất chuyển thành đối tượng đầy đủ như ví dụ B để phần tính không cần đọc lại câu trước. Sau khi nhóm xác nhận, Hưởng cập nhật bản đề xuất này và triển khai trong `src/hieu_cau/`; mẫu kết quả chung ở `src/tinh_so/` do Hoan quyết định cập nhật.
