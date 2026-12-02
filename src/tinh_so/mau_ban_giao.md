@@ -40,7 +40,7 @@ Mã viết hoa, danh sách có ít nhất một mã và mỗi mã xuất hiện 
 - `doanh_thu_thuan`
 - `loi_nhuan_gop`
 - `loi_nhuan_sau_thue`
-- `tien_kinh_doanh`
+- `tien_thuan_hdkd`
 
 Với câu “Còn năm 2024?”, Hưởng dùng lượt trước để điền lại yêu cầu đầy đủ trước khi gửi sang. Phần tính hiện nhận yêu cầu đã điền đủ. Hưởng và Đức Anh quản lý lượt hỏi trước và thao tác bắt đầu lại.
 
@@ -80,24 +80,25 @@ Hàm nhận hai bảng Pandas và tên bản dữ liệu. Một lần gọi dùn
 
 Ô thiếu số được bỏ khỏi bảng tính, ghi lý do trong bảng theo dõi của Đức. Bộ tính tìm đúng các ô còn thiếu cho câu hỏi đang xét. Dòng có số 0 vẫn phải giữ. Bảng rỗng cần giữ đủ tên cột. Dòng trùng mã–năm–phạm vi–chỉ tiêu, mã nguồn trùng, nguồn mất, số rỗng hoặc vô hạn đều bị báo lỗi trước khi tính.
 
-Ví dụ đọc dữ liệu khi Đức đã giao hai tệp theo mẫu này.
+Ví dụ đọc dữ liệu khi Đức đã giao hai tệp theo mẫu trong `data/v1/`.
 
 ```python
-import pandas as pd
-from src.tinh_so import tra_loi
+from src.tinh_so import nap_du_lieu, tra_loi, xu_ly_cau_hoi
 
-so_lieu = pd.read_csv("data/v1/so_lieu.csv")
-nguon = pd.read_csv("data/v1/nguon.csv")
+so_lieu, nguon = nap_du_lieu("data/v1")
 yeu_cau = {
     "phep_tinh": "tra_cuu",
-    "cac_ma": ["A"],
+    "cac_ma": ["MWG"],
     "chi_tieu": "doanh_thu_thuan",
     "nam": 2025,
 }
 ket_qua = tra_loi(yeu_cau, so_lieu, nguon, "v1")
+
+# Hoặc chạy trọn luồng từ câu hỏi tiếng Việt (nối qua doc_cau_hoi):
+ket_qua_day_du = xu_ly_cau_hoi("Doanh thu thuần MWG năm 2025?", so_lieu, nguon, "v1")
 ```
 
-Hiện hai tệp CSV trên là đầu ra Đức sẽ bàn giao. Để chạy thử ngay, dùng `tao_du_lieu_mau()` trong `chay_thu.py`.
+`nap_du_lieu()` tự động ánh xạ tên cột từ CSV của Đức (`ma_ck` → `ma`, `ten_tai_lieu` → `tai_lieu`, `trang_pdf` → `trang`, `ten_dong` → `dong`, `cot_nam` → `cot`) và lọc các dòng `trang_thai == "hop_le"`. Để chạy thử nhanh trên số minh họa, dùng `tao_du_lieu_mau()` trong `chay_thu.py`.
 
 ## Hưng và Đức Anh đọc kết quả ra sao?
 
@@ -139,7 +140,7 @@ Với yêu cầu tăng trưởng ở đầu tài liệu, `bang` có dòng sau.
 
 Trạng thái là `tra_loi`, độ phủ là `{"du": 1, "tong": 1}`. Có hai dòng đầu vào và nguồn cho hai năm. Chạy `chay_thu.py` để xem đầy đủ phản hồi.
 
-Với điều kiện doanh thu tăng và tỷ lệ lãi gộp giảm, dòng trả về gồm doanh thu hai năm, `bien_goc_pct = 25`, `bien_sau_pct = 20`, `chenh_bien_diem_pct = -5`. Giữ dấu âm hoặc viết “giảm 5 điểm phần trăm”. Điều kiện lãi dương và tiền âm trả hai trường `loi_nhuan_sau_thue_dong`, `tien_kinh_doanh_dong`.
+Với điều kiện doanh thu tăng và tỷ lệ lãi gộp giảm, dòng trả về gồm doanh thu hai năm, `bien_goc_pct = 25`, `bien_sau_pct = 20`, `chenh_bien_diem_pct = -5`. Giữ dấu âm hoặc viết “giảm 5 điểm phần trăm”. Điều kiện lãi dương và tiền âm trả hai trường `loi_nhuan_sau_thue_dong`, `tien_thuan_hdkd_dong`.
 
 ### Mẫu thiếu số
 
@@ -163,6 +164,7 @@ Gửi tra cứu lợi nhuận sau thuế năm 2025 với `cac_ma = ["A", "B"]` t
 | Giá trị | Người dùng cần thấy |
 |---|---|
 | hoi_lai | Câu hỏi làm rõ, không lấy kết luận từ bảng rỗng |
+| ngoai_pham_vi | Yêu cầu nằm ngoài phạm vi hỗ trợ (vd theo quý, đơn lẻ, chỉ tiêu ngoài danh mục) |
 | yeu_cau_loi | Yêu cầu chưa đủ hoặc dùng phép ngoài danh mục, hiển thị lời giải thích |
 | du_lieu_loi | Bản dữ liệu có lỗi, báo người phụ trách dữ liệu trước khi tính lại |
 | khong_du_dieu_kien | Số đã có nhưng gốc không dương hoặc không thể chia doanh thu. Hiện số gốc và lý do |

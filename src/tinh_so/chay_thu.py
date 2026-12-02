@@ -13,7 +13,7 @@ def tao_du_lieu_mau():
     cac_nguon = []
     chi_tieu = [
         "doanh_thu_thuan", "loi_nhuan_gop",
-        "loi_nhuan_sau_thue", "tien_kinh_doanh",
+        "loi_nhuan_sau_thue", "tien_thuan_hdkd",
     ]
     cac_so = {
         2024: [100, 25, 8, 6],
