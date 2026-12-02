@@ -1,0 +1,289 @@
+"""Bộ hiểu câu bằng quy tắc, theo mẫu đề xuất huong-de-xuat-0.1.
+
+Không gọi AI, không đọc số tài chính và không tự cập nhật ngữ cảnh hội thoại.
+"""
+
+import argparse
+from copy import deepcopy
+import csv
+import json
+from pathlib import Path
+import re
+import sys
+import unicodedata
+
+
+PHIEN_BAN = "huong-de-xuat-0.1"
+MA_MAC_DINH = ("MWG", "FRT", "PNJ", "DGW")
+CHI_TIEU = {
+    "doanh_thu_thuan": ("doanh thu thuan",),
+    "loi_nhuan_gop": ("loi nhuan gop", "lai gop"),
+    "loi_nhuan_sau_thue": ("loi nhuan sau thue", "lai sau thue", "lnst"),
+    "tien_kinh_doanh": (
+        "tien thuan tu hoat dong kinh doanh", "tien tu hoat dong kinh doanh",
+        "tien kinh doanh", "dong tien kinh doanh",
+    ),
+}
+PHEP = {"tra_cuu", "so_sanh", "tang_giam_tien", "tang_giam_phan_tram",
+        "xep_hang_giam", "loc_dieu_kien"}
+DIEU_KIEN = {
+    "lnst_duong": {"loi_nhuan_sau_thue"},
+    "tien_kinh_doanh_am": {"tien_kinh_doanh"},
+    "doanh_thu_tang": {"doanh_thu_thuan"},
+    "ty_le_lai_gop_giam": {"doanh_thu_thuan", "loi_nhuan_gop"},
+}
+
+
+def _chuan_hoa(text):
+    text = unicodedata.normalize("NFD", text.lower().replace("đ", "d"))
+    return " ".join("".join(c for c in text if not unicodedata.combining(c)).split())
+
+
+def _co(text, phrases):
+    return any(re.search(r"\b" + re.escape(p) + r"\b", text) for p in phrases)
+
+
+def _don_vi(text):
+    # “Tỷ lệ” không phải yêu cầu trình bày số tiền theo tỷ đồng.
+    text = re.sub(r'\b(?:ty le|dong tien)\b', '', text)
+    for words, code in ((('ty', 'ti dong'), 'ty_dong'),
+                        (('trieu',), 'trieu_dong'), (('dong',), 'dong')):
+        if _co(text, words):
+            return code
+    return None
+
+
+def _nghu_canh_hop_le(req, valid_codes):
+    if not isinstance(req, dict):
+        return False
+    fields = {"ma", "pham_vi_bao_cao", "chi_tieu", "nam", "nam_goc",
+              "phep", "dieu_kien", "don_vi_tien"}
+    if set(req) != fields:
+        return False
+    for field, allowed in (("ma", valid_codes), ("chi_tieu", CHI_TIEU),
+                           ("dieu_kien", DIEU_KIEN)):
+        values = req[field]
+        if not isinstance(values, list) or any(not isinstance(v, str) for v in values):
+            return False
+        if len(values) != len(set(values)) or not set(values) <= set(allowed):
+            return False
+    if not req['ma'] or not req['chi_tieu']:
+        return False
+    if (req['pham_vi_bao_cao'] != 'hop_nhat_nam'
+            or not isinstance(req['phep'], str) or req['phep'] not in PHEP
+            or type(req['nam']) is not int or not 1900 <= req['nam'] <= 2099
+            or req['don_vi_tien'] not in (None, 'dong', 'trieu_dong', 'ty_dong')):
+        return False
+    base = req['nam_goc']
+    if base is not None and (type(base) is not int or not 1900 <= base < req['nam']):
+        return False
+    temporal = req['phep'].startswith('tang_giam') or bool(
+        {'doanh_thu_tang', 'ty_le_lai_gop_giam'} & set(req['dieu_kien']))
+    if temporal != (base is not None):
+        return False
+    if req['phep'] == 'loc_dieu_kien':
+        return bool(req['dieu_kien']) and all(
+            DIEU_KIEN[c] <= set(req['chi_tieu']) for c in req['dieu_kien'])
+    return (not req['dieu_kien'] and len(req['chi_tieu']) == 1
+            and (req['phep'] != 'so_sanh' or len(req['ma']) == 2))
+
+
+def doc_cau_hoi(cau_hoi, ma_dang_chon=None, yeu_cau_truoc=None,
+                bat_dau_lai=False, *, ma_hop_le=MA_MAC_DINH):
+    """Trả dict yêu cầu đầy đủ hoặc câu hỏi làm rõ; không sửa đầu vào.
+
+    ma_hop_le cho phép thay danh sách dự kiến bằng danh mục Đức chốt.
+    yeu_cau_truoc là đối tượng yêu cầu của lượt đã trả lời, không phải phản hồi.
+    Caller chỉ lưu yêu cầu mới sau khi phần tính đã xử lý và trả lời thành công.
+    """
+    if not isinstance(cau_hoi, str) or type(bat_dau_lai) is not bool:
+        raise TypeError('cau_hoi phải là chuỗi, bat_dau_lai phải là boolean')
+    if not isinstance(ma_hop_le, (list, tuple)) or not all(
+            isinstance(code, str) for code in ma_hop_le):
+        raise TypeError('ma_hop_le phải là danh sách mã')
+    if ma_dang_chon is None:
+        ma_dang_chon = []
+    if not isinstance(ma_dang_chon, (list, tuple)) or not all(
+            isinstance(code, str) for code in ma_dang_chon):
+        raise TypeError('ma_dang_chon phải là danh sách mã')
+    valid = {code.upper() for code in ma_hop_le}
+    text = _chuan_hoa(cau_hoi)
+
+    def reply(status, request=None, fields=(), message=None):
+        return dict(phien_ban_mau=PHIEN_BAN, cau_hoi_goc=cau_hoi,
+                    trang_thai=status, yeu_cau=request,
+                    truong_can_lam_ro=list(fields), thong_diep=message)
+
+    def ask(fields, message):
+        return reply('can_hoi_lai', fields=fields, message=message)
+
+    def outside(message):
+        return reply('ngoai_pham_vi', message=message)
+
+    if not text:
+        return ask(['cau_hoi'], 'Bạn muốn tra cứu hoặc so sánh thông tin gì?')
+    if _co(text, ('quy', 'ban nien', 'rieng le', 'eps', 'roe', 'ebitda', 'tong tai san')):
+        return outside('Hiện chỉ hỗ trợ báo cáo hợp nhất theo năm và bốn chỉ tiêu đã định nghĩa.')
+    if _co(text, ('khong', 'hoac', 'chua')):
+        return ask(['phep'], 'Bạn vui lòng viết rõ phép hoặc từng điều kiện cần xét; cách diễn đạt này chưa được hỗ trợ bằng quy tắc.')
+
+    mentioned = []
+    for match in re.finditer(r'\b[a-z]{3,5}\b', text):
+        code = match.group().upper()
+        if code in valid and code not in mentioned:
+            mentioned.append(code)
+    unknown = [code for code in re.findall(r'\b[A-Z]{3,5}\b', cau_hoi)
+               if code not in valid and code not in {'LNST', 'VND'}]
+    selected = list(dict.fromkeys(code.upper() for code in ma_dang_chon))
+    if unknown or (not mentioned and not set(selected) <= valid):
+        return ask(['ma'], 'Bạn muốn xét mã nào trong danh mục được hỗ trợ?')
+    codes = mentioned or selected
+    years = list(dict.fromkeys(int(y) for y in re.findall(r'\b(?:19|20)\d{2}\b', text)))
+    metrics = [key for key, names in CHI_TIEU.items() if _co(text, names)]
+    unit = _don_vi(text)
+    add = _co(text, ('them', 'bo sung', 'cho ca')) and not metrics
+    follow = add or (not metrics and _co(text, (
+        'con', 'xet lai', 'xem lai', 'chuyen sang', 'danh sach nay', 'dieu kien do', 'dieu kien ay')))
+    if follow:
+        prior = None if bat_dau_lai else yeu_cau_truoc
+        if not _nghu_canh_hop_le(prior, valid):
+            missing = ([] if codes else ['ma']) + ([] if years else ['nam']) + ['chi_tieu', 'phep']
+            return ask(missing, 'Bạn muốn xét mã nào, chỉ tiêu hoặc điều kiện nào và trong năm nào?')
+        request = deepcopy(prior)
+        if add:
+            if not mentioned:
+                return ask(['ma'], 'Bạn muốn thêm mã nào?')
+            request['ma'] = list(dict.fromkeys(request['ma'] + mentioned))
+        if years:
+            if len(years) != 1 or request['nam_goc'] is not None:
+                return ask(['nam', 'nam_goc'], 'Bạn muốn so năm nào với năm gốc nào?')
+            request['nam'] = years[0]
+        elif not add:
+            return ask(['nam'], 'Bạn muốn chuyển sang năm nào?')
+        if unit is not None:
+            request['don_vi_tien'] = unit
+        return reply('san_sang', request)
+
+    missing = ([] if codes else ['ma']) + ([] if years else ['nam'])
+    if not metrics:
+        missing.append('chi_tieu')
+    if missing:
+        labels = {'ma': 'mã doanh nghiệp', 'nam': 'năm cần xem', 'chi_tieu': 'chỉ tiêu cần xem'}
+        message = ('Bạn muốn xem lãi gộp hay lợi nhuận sau thuế?' if
+                   missing == ['chi_tieu'] and _co(text, ('lai', 'loi nhuan')) else
+                   'Bạn vui lòng cho biết ' + ', '.join(labels[k] for k in missing) + '?')
+        return ask(missing, message)
+    if len(years) > 2:
+        return ask(['nam', 'nam_goc'], 'Bạn muốn xem năm nào hoặc so sánh hai năm nào?')
+
+    ratio = _co(text, ('ty le', 'bien lai gop', 'bien loi nhuan gop'))
+    filter_intent = _co(text, ('ma nao', 'cong ty nao', 'doanh nghiep nao', 'loc'))
+    conditions = []
+    if filter_intent:
+        if re.search(r'(?:lnst|lai sau thue|loi nhuan sau thue)\s+duong', text) or _co(text, ('co lai sau thue',)):
+            conditions.append('lnst_duong')
+        if re.search(r'(?:tien kinh doanh|tien thuan tu hoat dong kinh doanh|tien tu hoat dong kinh doanh)(?: lai)?\s+am', text):
+            conditions.append('tien_kinh_doanh_am')
+        if ratio and _co(text, ('giam', 'thap di')) and 'loi_nhuan_gop' in metrics:
+            if _co(text, ('doanh thu thuan',)) and _co(text, ('tang', 'nhieu doanh thu thuan hon')):
+                conditions.extend(['doanh_thu_tang', 'ty_le_lai_gop_giam'])
+        required = set().union(*(DIEU_KIEN[c] for c in conditions)) if conditions else set()
+        if not conditions or required != set(metrics):
+            return ask(['dieu_kien'], 'Bạn muốn lọc theo điều kiện cụ thể nào của các chỉ tiêu đã nêu?')
+    if ratio and not conditions:
+        return outside('Bản quy tắc hiện hỗ trợ tỷ lệ lãi gộp trong điều kiện doanh thu tăng nhưng tỷ lệ lãi gộp giảm.')
+    if conditions:
+        operation = 'loc_dieu_kien'
+    elif len(metrics) != 1:
+        return ask(['chi_tieu', 'phep'], 'Bạn muốn thực hiện phép nào cho từng chỉ tiêu?')
+    elif _co(text, ('xep', 'xep hang')):
+        if _co(text, ('thap den cao', 'nho den lon', 'tang dan')):
+            return outside('Bản quy tắc hiện hỗ trợ xếp hạng từ cao xuống thấp.')
+        operation = 'xep_hang_giam'
+    elif _co(text, ('tang', 'giam', 'doi bao nhieu')):
+        if not _co(text, ('phan tram', 'ty', 'trieu', 'dong', 'ti dong')) and '%' not in text:
+            return ask(['phep'], 'Bạn muốn tính chênh lệch bằng tiền hay phần trăm?')
+        operation = 'tang_giam_phan_tram' if _co(text, ('phan tram',)) or '%' in text else 'tang_giam_tien'
+    elif (_co(text, ('so sanh', 'chenh', 'chenh nhau', 'cach nhau', 'cao hon'))
+          or re.search(r'\bso\b', cau_hoi.lower())):
+        operation = 'so_sanh'
+    else:
+        operation = 'tra_cuu'
+    temporal = operation.startswith('tang_giam') or bool(
+        {'doanh_thu_tang', 'ty_le_lai_gop_giam'} & set(conditions))
+    base = None
+    if temporal:
+        if len(years) != 2:
+            return ask(['nam_goc'], 'Bạn muốn so với năm gốc nào?')
+        match = re.search(r'so voi\s+(?:nam\s+)?((?:19|20)\d{2})', text)
+        direction = re.search(r'tu\s+(?:nam\s+)?((?:19|20)\d{2})\s+den\s+(?:nam\s+)?((?:19|20)\d{2})', text)
+        base = (int(match.group(1)) if match else
+                int(direction.group(1)) if direction else min(years))
+        year = next(y for y in years if y != base)
+        if base >= year:
+            return ask(['nam', 'nam_goc'], 'Bạn muốn tính thay đổi từ năm gốc nào đến năm sau nào?')
+    else:
+        if len(years) != 1:
+            return ask(['nam'], 'Bạn muốn xem một năm nào?')
+        year = years[0]
+    if operation == 'so_sanh' and len(codes) != 2:
+        return ask(['ma'], 'Bạn muốn so sánh đúng hai mã nào?')
+    request = dict(ma=codes, pham_vi_bao_cao='hop_nhat_nam', chi_tieu=metrics,
+                   nam=year, nam_goc=base, phep=operation,
+                   dieu_kien=conditions, don_vi_tien=unit)
+    return reply('san_sang', request)
+
+
+def kiem_tra_csv(path):
+    """Chạy bộ công khai; trả từng kết quả, không sửa đáp án CSV."""
+    results = []
+    with Path(path).open(encoding='utf-8-sig', newline='') as handle:
+        for row in csv.DictReader(handle):
+            if row['bat_dau_lai'] not in ('true', 'false'):
+                raise ValueError('bat_dau_lai phải là true hoặc false')
+            actual = doc_cau_hoi(row['cau_hoi'], json.loads(row['ma_dang_chon']),
+                                json.loads(row['yeu_cau_truoc']), row['bat_dau_lai'] == 'true')
+            expected = json.loads(row['phan_hoi_mong_doi'])
+            errors = []
+            for key in ('phien_ban_mau', 'cau_hoi_goc', 'trang_thai'):
+                if actual[key] != expected[key]:
+                    errors.append(key)
+            a, e = deepcopy(actual['yeu_cau']), deepcopy(expected['yeu_cau'])
+            if a and e:
+                for key in ('chi_tieu', 'dieu_kien'):
+                    a[key], e[key] = sorted(a[key]), sorted(e[key])
+                if e['phep'] != 'so_sanh':
+                    a['ma'], e['ma'] = sorted(a['ma']), sorted(e['ma'])
+            if a != e:
+                errors.append('yeu_cau')
+            if set(actual['truong_can_lam_ro']) != set(expected['truong_can_lam_ro']):
+                errors.append('truong_can_lam_ro')
+            # Lời hỏi kiểm thủ công về ý nghĩa, không so trùng nguyên văn.
+            if expected['thong_diep'] is not None and not actual['thong_diep']:
+                errors.append('thong_diep')
+            results.append(dict(ma_cau=row['ma_cau'], dat_cau_truc=not errors,
+                                truong_sai=errors, phan_hoi=actual))
+    return results
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('cau_hoi', nargs='?')
+    parser.add_argument('--ma', nargs='*', default=[])
+    parser.add_argument('--kiem-tra', action='store_true')
+    args = parser.parse_args()
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(encoding='utf-8')
+    if args.kiem_tra:
+        results = kiem_tra_csv(Path(__file__).with_name('cau_thu.csv'))
+        print(json.dumps(results, ensure_ascii=False, indent=2))
+        print(f"Đạt cấu trúc: {sum(r['dat_cau_truc'] for r in results)}/{len(results)}; lời hỏi cần xem xét về ý nghĩa.")
+        return int(any(not r['dat_cau_truc'] for r in results))
+    if args.cau_hoi is None:
+        parser.error('Cần câu hỏi hoặc --kiem-tra')
+    print(json.dumps(doc_cau_hoi(args.cau_hoi, args.ma), ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
