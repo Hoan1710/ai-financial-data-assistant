@@ -1,0 +1,60 @@
+[
+  {
+    "title": "AI Financial Data Assistant",
+    "subtitle": "Phiếu so sánh dùng được sau khi đóng ứng dụng",
+    "body": ["Câu hỏi tiếng Việt → số liệu → nguồn → phiếu HTML", "Dữ liệu thật v1 · MWG, FRT, PNJ, DGW · 2023–2025", "Bàn giao phần phiếu của Đỗ Duy Hưng · 03/12/2026"],
+    "source": "data/v1/; src/phieu/; ban_nop/bao_cao.md",
+    "notes": "Hoan mở đầu: người chuẩn bị bản tin cần kết quả có thể mang vào buổi họp và kiểm lại nguồn."
+  },
+  {
+    "title": "Luồng chạy trên dữ liệu thật",
+    "subtitle": "Bốn chỉ tiêu trên báo cáo hợp nhất năm",
+    "body": ["Hưởng đọc câu hỏi; Hoan chuẩn hóa yêu cầu và tính bằng Pandas.", "Đức cung cấp CSV số liệu và vị trí nguồn; Đức Anh làm giao diện, Hưng xuất phiếu.", "Phiếu lưu đúng kết quả từng lượt, không đọc lại số khi CSV thay đổi."],
+    "source": "src/tinh_so/ket_noi.py; app/; src/phieu/",
+    "notes": "Hoan chạy python -m app.man_hinh, chọn bản v1 và bốn mã. Phân biệt kết quả kỹ thuật với đánh giá người dùng chưa thực hiện."
+  },
+  {
+    "title": "48 ô số và 48 dòng nguồn",
+    "subtitle": "4 mã × 3 năm × 4 chỉ tiêu trong CSV v1",
+    "body": ["Doanh thu thuần · Lãi gộp · Lãi sau thuế · Tiền kinh doanh", "Nguồn mỗi ô: tài liệu, trang PDF, dòng, cột năm và đơn vị gốc.", "Trang PDF tính từ 1, có thể khác số trang in. Độ phủ CSV chưa thay thế chấm độc lập."],
+    "source": "data/v1/so_lieu.csv; data/v1/nguon.csv",
+    "notes": "Đức mở nguồn DGW 2025 tại trang PDF 10 và 12 (số trang in là 8 và 10), chỉ hai dòng tạo điều kiện."
+  },
+  {
+    "title": "Câu hỏi và lượt hỏi tiếp",
+    "subtitle": "Lãi sau thuế dương và tiền kinh doanh âm trong cùng năm",
+    "body": ["Chọn MWG, FRT, PNJ, DGW; hỏi điều kiện cho năm 2023: đủ số 4/4, không mã nào phù hợp.", "Hỏi “Còn năm 2024 thì sao?”: giữ bốn mã, giữ điều kiện; trả DGW.", "Thiếu thông tin hoặc ngoài phạm vi: hiện lời làm rõ, không suy kết luận từ bảng rỗng."],
+    "source": "Phiếu khong_khop và hoi_tiep trong ban_nop/phieu_that/",
+    "notes": "Hưởng demo hai câu liên tiếp, chỉ phạm vi mã/năm trên giao diện rồi mở phiếu hỏi tiếp."
+  },
+  {
+    "title": "DGW: lãi dương, tiền kinh doanh âm",
+    "subtitle": "Dữ liệu thật · Đơn vị: tỷ đồng · Làm tròn 4 chữ số",
+    "table": [["Chỉ tiêu", "2024", "2025"], ["Lợi nhuận sau thuế", "448,5473", "554,8972"], ["Tiền từ hoạt động kinh doanh", "-107,5517", "-42,3885"]],
+    "body": ["Năm 2025: chỉ DGW thỏa trong 4 mã đủ số đã xét.", "Mở nguồn để tìm hiểu thêm; chưa kết luận nguyên nhân biến động."],
+    "source": "CSV v1; BCTC DGW 2025, trang PDF 10 và 12; phiếu lai_duong_tien_am",
+    "notes": "Hưng mở phiếu lãi dương/tiền âm. Số đồng chính xác: lãi 554897159618, tiền -42388528779. Đã đối chiếu PDF cục bộ."
+  },
+  {
+    "title": "PNJ: doanh thu tăng, tỷ lệ lãi gộp giảm",
+    "subtitle": "Dữ liệu thật · 2023 → 2024 · Tiền theo tỷ đồng",
+    "table": [["Chỉ tiêu", "2023", "2024"], ["Doanh thu thuần", "33.136,9292", "37.822,8372"], ["Tỷ lệ lãi gộp", "18,2835%", "17,6441%"]],
+    "body": ["Tỷ lệ lãi gộp giảm 0,6394 điểm phần trăm.", "PNJ là mã thỏa điều kiện trong 4/4 mã đủ số; phiếu giữ bốn số gốc và nguồn hai năm."],
+    "source": "CSV v1; BCTC PNJ 2024 trang PDF 10; phiếu bien_giam",
+    "notes": "Hưng mở phiếu biên giảm. Đối chiếu doanh thu, lãi gộp và hai tỷ lệ. Không viết giảm 0,6394% thay cho điểm phần trăm."
+  },
+  {
+    "title": "Phiếu giữ số và nguồn của từng lượt",
+    "subtitle": "HTML tự chứa · Dùng được khi đóng ứng dụng",
+    "body": ["Lưu câu hỏi, phạm vi, bảng, số đồng, nguồn, bản dữ liệu, thời điểm và JSON kết quả.", "CSV v1 đủ số: dùng bộ công ty A riêng để thử thiếu số và chuyển phiên bản; các phiếu đó có nhãn MINH_HOA.", "Tên tệp và danh mục riêng cho từng lần xuất. Link báo cáo cần mạng, vị trí nguồn luôn đọc được."],
+    "source": "src/phieu/xuat_phieu.py; src/phieu/chay_thu.py; phieu_that/ và phieu_mau/",
+    "notes": "Hưng mở HTML khi đóng ứng dụng; tách ví dụ giả lập khỏi phiếu doanh nghiệp thật. Cho thấy mục số đồng và snapshot JSON."
+  },
+  {
+    "title": "Kiểm thử kỹ thuật và đánh giá người dùng",
+    "subtitle": "40 kiểm thử thành công · Chưa có điểm 24 câu độc lập",
+    "body": ["Đã kiểm đường tải HTTP trả đúng phiếu lượt cũ sau câu hỏi tiếp; đã đối chiếu các số ví dụ DGW/PNJ với PDF cục bộ.", "Đức Anh tiếp tục chấm 24 câu, thử hai người và ghi thời gian/độ đúng với thứ tự làm tay/dùng ứng dụng đảo nhau.", "Mục tiêu ≥20/24 chưa phải kết quả đo. Cần kiểm tải, bản in và ngoại tuyến trên máy thứ hai."],
+    "source": "src/phieu/test_phieu_that.py; AGENTS.md §7; ban_nop/tiep_nhan_ket_qua.csv",
+    "notes": "Đức Anh nêu giới hạn. Chỉ cập nhật kết quả đánh giá khi có phiếu chấm và dữ liệu thời gian thực, giữ kết quả lần chấm đầu."
+  }
+]

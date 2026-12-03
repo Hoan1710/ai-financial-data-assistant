@@ -37,3 +37,23 @@
 | 5 | Điều phối bài trình bày 8–10 phút. Hoan mở đầu, Đức chỉ nguồn, Hưởng giải thích câu hỏi tiếp, Hưng mở phiếu, Đức Anh kết bằng kết quả dùng thử. | Một bạn bất kỳ có thể mở bộ bàn giao và trình chiếu lại. Khi mất kết nối, phiếu đã lưu vẫn dùng để kiểm từng số. |
 
 **Khi cần người khác sửa:** nếu phiếu đang thiếu tỷ lệ năm trước trong dữ liệu nhận được, gửi Hoan một ví dụ yêu cầu bổ sung. Nếu phiếu đúng khi mở trực tiếp nhưng bấm nút lại tải nhầm phiếu của lượt trước, gửi Đức Anh hai câu và thứ tự bấm để bạn ấy tái hiện.
+
+## Bàn giao triển khai ngày 02/12/2026
+
+Đây là mốc ban đầu dùng số minh họa; tình trạng mới nhất ở mục ngày 03/12/2026 bên dưới.
+
+- Đã có `src/phieu/loi_nhan_xet.py`, `mau_phieu.html`, `xuat_phieu.py` và API trong `src/phieu/__init__.py`. Nhận đúng kết quả của Hoan, giữ JSON/số gốc/nguồn; không tính lại tỷ lệ.
+- Chạy `python -m src.phieu.chay_thu` để tạo năm phiếu minh họa, gồm đủ số, thiếu số, không có mã thỏa điều kiện, tỷ lệ giảm và phiên bản dữ liệu mới. Danh mục ở `ban_nop/phieu_mau/danh_muc.json`.
+- Có kiểm thử `python -m unittest src.phieu.test_phieu -v` cho hợp đồng, snapshot, đơn vị, trạng thái thiếu số và nội dung HTML không tin cậy.
+- Bộ bài nộp trong `ban_nop/` gồm hướng dẫn API/nút tải, báo cáo trạng thái trung thực, slide PDF và nguồn dựng, kịch bản 9 phút, biểu mẫu tiếp nhận bằng chứng.
+- Chờ Đức giao CSV đối chiếu để xuất phiếu thật; Hoan ghép hợp đồng Hưởng → bộ tính; Đức Anh làm nút tải, chấm 24 câu và tổ chức dùng thử. Chưa có kiểm tra trên máy thứ hai hoặc người dùng thật. Không coi các kiểm thử tự động là số đo đánh giá sản phẩm.
+
+## Cập nhật dữ liệu thật ngày 03/12/2026
+
+- Đã nhận CSV thật `data/v1`: 48 ô hợp lệ và 48 dòng nguồn cho MWG, FRT, PNJ, DGW trong 2023–2025. Bộ nối Hoan và giao diện Đức Anh đã ghép vào nhánh hiện tại.
+- Bổ sung `src.phieu.tao_phieu_html` theo tên API adapter giao diện dò tìm, hỗ trợ `tien_thuan_hdkd_dong`, điều kiện lọc đơn lẻ và trạng thái ngoài phạm vi. Giữ khả năng đọc snapshot tên trường cũ.
+- Chạy `python -m src.phieu.xuat_du_lieu_that` để xuất bộ năm phiếu thật vào `ban_nop/phieu_that/`. Mỗi bộ có index HTML, danh mục JSON, hash CSV và snapshot nguyên kết quả. Có thể xuất câu riêng bằng `--cau-hoi`.
+- Phiếu thật gồm so sánh MWG/FRT 2025, DGW lãi dương/tiền âm 2025, PNJ doanh thu tăng/biên giảm 2023–2024, không mã phù hợp 2023 và hỏi tiếp sang 2024. Mẫu thiếu số/chuyển bản vẫn ở bộ A có nhãn MINH_HOA vì CSV thật hiện đủ số.
+- Đã đối chiếu trực quan hai số DGW 2025 với trang PDF 10/12 và doanh thu/lãi gộp PNJ với trang PDF 10 BCTC 2024. Không tuyên bố đã chấm độc lập toàn bộ 48 ô.
+- 40 kiểm thử thành công, gồm HTTP localhost tải đúng phiếu lượt cũ sau khi hỏi tiếp; cập nhật báo cáo, hướng dẫn, slide và kịch bản theo số thật. Chạy đầy đủ theo `ban_nop/huong_dan.md`.
+- Còn chờ Đức Anh bàn giao kết quả 24 câu, phép đo hai người dùng và kiểm ngoại tuyến trên máy thứ hai để chốt phần đánh giá cuối. Mục tiêu 20/24 chưa phải kết quả đạt được.

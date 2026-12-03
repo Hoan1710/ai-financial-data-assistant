@@ -1,0 +1,1113 @@
+{
+  "ban_du_lieu": "v1",
+  "thoi_diem_xuat_utc": "2026-12-02T23:25:45.510736+00:00",
+  "so_o_hop_le": 48,
+  "so_nguon": 48,
+  "cac_ma": [
+    "DGW",
+    "FRT",
+    "MWG",
+    "PNJ"
+  ],
+  "cac_nam": [
+    2023,
+    2024,
+    2025
+  ],
+  "sha256_csv": {
+    "so_lieu.csv": "80e91086fd59cb7e4dcbef43217fac198a1e13d1cd3d02ffd85cfc695825e4dc",
+    "nguon.csv": "baebfc46641c78705597849485851e60ae00d37dd78ec3891ab1846f9c2968b0"
+  },
+  "cac_phieu": [
+    {
+      "loai": "so_sanh",
+      "cau_hoi": "So sánh doanh thu thuần của MWG và FRT năm 2025?",
+      "tep": "phieu_MWG-FRT__2025_v1_20261203T062545510736_8d4e65ff.html",
+      "ket_qua": {
+        "trang_thai": "tra_loi",
+        "thong_bao": "Kết quả trong các mã đã chọn.",
+        "yeu_cau": {
+          "cac_ma": [
+            "MWG",
+            "FRT"
+          ],
+          "nam": 2025,
+          "phep_tinh": "so_sanh",
+          "chi_tieu": "doanh_thu_thuan"
+        },
+        "ban_du_lieu": "v1",
+        "thoi_diem_utc": "2026-12-02T23:25:45.514734+00:00",
+        "bang": [
+          {
+            "ma": "MWG",
+            "nam": 2025,
+            "gia_tri_dong": 155928145619367,
+            "hang": 1
+          },
+          {
+            "ma": "FRT",
+            "nam": 2025,
+            "gia_tri_dong": 51082868444768,
+            "hang": 2
+          }
+        ],
+        "cac_ma_da_kiem": [
+          "MWG",
+          "FRT"
+        ],
+        "thieu_du_lieu": [],
+        "khong_du_dieu_kien": [],
+        "do_phu": {
+          "du": 2,
+          "tong": 2
+        },
+        "so_lieu_da_dung": [
+          {
+            "chi_tieu": "doanh_thu_thuan",
+            "gia_tri_dong": 155928145619367,
+            "ma": "MWG",
+            "ma_nguon": "MWG_2025_doanh_thu_thuan",
+            "nam": 2025,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "doanh_thu_thuan",
+            "gia_tri_dong": 51082868444768,
+            "ma": "FRT",
+            "ma_nguon": "FRT_2025_doanh_thu_thuan",
+            "nam": 2025,
+            "pham_vi": "hop_nhat"
+          }
+        ],
+        "nguon": [
+          {
+            "cot": "Năm nay",
+            "don_vi_goc": "dong",
+            "dong": "Doanh thu thuần về bán hàng và cung cấp dịch vụ (Mã 10)",
+            "duong_dan": "https://cdnv2.tgdd.vn/mwgvn/investorrelations/files/posts/2026/3/5680/8d/2c/8d2c28cb4822955f98e31dcfe587f1d7.pdf",
+            "ma_nguon": "MWG_2025_doanh_thu_thuan",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2025 - MWG (EY)",
+            "trang": 9
+          },
+          {
+            "cot": "Năm 2025 (cột 2025)",
+            "don_vi_goc": "dong",
+            "dong": "Doanh thu thuần về bán hàng và cung cấp dịch vụ (Mã 10)",
+            "duong_dan": "https://cdn.frt.vn/cms/20260326_FRT_BCTC_Hop_nhat_da_kiem_toan_nam_2025_signed_1a099dc8af.pdf",
+            "ma_nguon": "FRT_2025_doanh_thu_thuan",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2025 - FRT (PwC)",
+            "trang": 11
+          }
+        ],
+        "buoc_tinh": [
+          {
+            "pandas": "so_lieu.loc[so_lieu['ma'].isin(cac_ma) & so_lieu['nam'].isin(cac_nam) & so_lieu['chi_tieu'].isin(cac_chi_tieu) & so_lieu['pham_vi'].eq('hop_nhat')]",
+            "tham_so": {
+              "cac_ma": [
+                "MWG",
+                "FRT"
+              ],
+              "cac_nam": [
+                2025
+              ],
+              "cac_chi_tieu": [
+                "doanh_thu_thuan"
+              ]
+            }
+          },
+          {
+            "pandas": "bang.sort_values(['gia_tri_dong', 'ma'], ascending=[False, True]); bang['gia_tri_dong'].rank(method='min', ascending=False)",
+            "tham_so": {
+              "so_hang": null,
+              "giu_dong_hang": true
+            }
+          },
+          {
+            "phep_tinh": "so_sanh",
+            "cong_thuc": "Xếp giảm dần theo giá trị, các mã bằng nhau có cùng hạng."
+          }
+        ],
+        "don_vi": {
+          "tien": "VND",
+          "ty_le": "phan_tram",
+          "chenh_ty_le": "diem_phan_tram"
+        }
+      }
+    },
+    {
+      "loai": "lai_duong_tien_am",
+      "cau_hoi": "Trong MWG, FRT, PNJ, DGW năm 2025, mã nào vẫn có LNST dương mà tiền kinh doanh lại âm?",
+      "tep": "phieu_MWG-FRT-PNJ-DGW__2025_v1_20261203T062545510736_e4960ef8.html",
+      "ket_qua": {
+        "trang_thai": "tra_loi",
+        "thong_bao": "Kết quả trong các mã đã chọn.",
+        "yeu_cau": {
+          "cac_ma": [
+            "MWG",
+            "FRT",
+            "PNJ",
+            "DGW"
+          ],
+          "nam": 2025,
+          "phep_tinh": "lai_duong_tien_am"
+        },
+        "ban_du_lieu": "v1",
+        "thoi_diem_utc": "2026-12-02T23:25:45.547180+00:00",
+        "bang": [
+          {
+            "ma": "DGW",
+            "nam": 2025,
+            "loi_nhuan_sau_thue_dong": 554897159618,
+            "tien_thuan_hdkd_dong": -42388528779
+          }
+        ],
+        "cac_ma_da_kiem": [
+          "MWG",
+          "FRT",
+          "PNJ",
+          "DGW"
+        ],
+        "thieu_du_lieu": [],
+        "khong_du_dieu_kien": [],
+        "do_phu": {
+          "du": 4,
+          "tong": 4
+        },
+        "so_lieu_da_dung": [
+          {
+            "chi_tieu": "loi_nhuan_sau_thue",
+            "gia_tri_dong": 7072622885875,
+            "ma": "MWG",
+            "ma_nguon": "MWG_2025_loi_nhuan_sau_thue",
+            "nam": 2025,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "tien_thuan_hdkd",
+            "gia_tri_dong": 6096140690215,
+            "ma": "MWG",
+            "ma_nguon": "MWG_2025_tien_thuan_hdkd",
+            "nam": 2025,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "loi_nhuan_sau_thue",
+            "gia_tri_dong": 984239727074,
+            "ma": "FRT",
+            "ma_nguon": "FRT_2025_loi_nhuan_sau_thue",
+            "nam": 2025,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "tien_thuan_hdkd",
+            "gia_tri_dong": 2747326553034,
+            "ma": "FRT",
+            "ma_nguon": "FRT_2025_tien_thuan_hdkd",
+            "nam": 2025,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "loi_nhuan_sau_thue",
+            "gia_tri_dong": 2828497462890,
+            "ma": "PNJ",
+            "ma_nguon": "PNJ_2025_loi_nhuan_sau_thue",
+            "nam": 2025,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "tien_thuan_hdkd",
+            "gia_tri_dong": 18890403841,
+            "ma": "PNJ",
+            "ma_nguon": "PNJ_2025_tien_thuan_hdkd",
+            "nam": 2025,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "loi_nhuan_sau_thue",
+            "gia_tri_dong": 554897159618,
+            "ma": "DGW",
+            "ma_nguon": "DGW_2025_loi_nhuan_sau_thue",
+            "nam": 2025,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "tien_thuan_hdkd",
+            "gia_tri_dong": -42388528779,
+            "ma": "DGW",
+            "ma_nguon": "DGW_2025_tien_thuan_hdkd",
+            "nam": 2025,
+            "pham_vi": "hop_nhat"
+          }
+        ],
+        "nguon": [
+          {
+            "cot": "Năm nay",
+            "don_vi_goc": "dong",
+            "dong": "Lợi nhuận/(lỗ) sau thuế TNDN (Mã 60, toàn doanh nghiệp)",
+            "duong_dan": "https://cdnv2.tgdd.vn/mwgvn/investorrelations/files/posts/2026/3/5680/8d/2c/8d2c28cb4822955f98e31dcfe587f1d7.pdf",
+            "ma_nguon": "MWG_2025_loi_nhuan_sau_thue",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2025 - MWG (EY)",
+            "trang": 9
+          },
+          {
+            "cot": "Năm nay",
+            "don_vi_goc": "dong",
+            "dong": "Lưu chuyển tiền thuần từ/(sử dụng vào) hoạt động kinh doanh (Mã 20)",
+            "duong_dan": "https://cdnv2.tgdd.vn/mwgvn/investorrelations/files/posts/2026/3/5680/8d/2c/8d2c28cb4822955f98e31dcfe587f1d7.pdf",
+            "ma_nguon": "MWG_2025_tien_thuan_hdkd",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2025 - MWG (EY)",
+            "trang": 10
+          },
+          {
+            "cot": "Năm 2025 (cột 2025)",
+            "don_vi_goc": "dong",
+            "dong": "Lợi nhuận/(lỗ) sau thuế TNDN (Mã 60, toàn doanh nghiệp)",
+            "duong_dan": "https://cdn.frt.vn/cms/20260326_FRT_BCTC_Hop_nhat_da_kiem_toan_nam_2025_signed_1a099dc8af.pdf",
+            "ma_nguon": "FRT_2025_loi_nhuan_sau_thue",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2025 - FRT (PwC)",
+            "trang": 11
+          },
+          {
+            "cot": "Năm 2025 (cột 2025)",
+            "don_vi_goc": "dong",
+            "dong": "Lưu chuyển tiền thuần từ/(sử dụng vào) hoạt động kinh doanh (Mã 20)",
+            "duong_dan": "https://cdn.frt.vn/cms/20260326_FRT_BCTC_Hop_nhat_da_kiem_toan_nam_2025_signed_1a099dc8af.pdf",
+            "ma_nguon": "FRT_2025_tien_thuan_hdkd",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2025 - FRT (PwC)",
+            "trang": 12
+          },
+          {
+            "cot": "Năm 2025 (cột 2025)",
+            "don_vi_goc": "dong",
+            "dong": "Lợi nhuận/(lỗ) sau thuế TNDN (Mã 60, toàn doanh nghiệp)",
+            "duong_dan": "https://cdn.pnj.io/images/quan-he-co-dong/2025/21b-20260319-PNJ-BCTC-kiem-toan-nam-2025-Hop-nhat-VN-EN.pdf",
+            "ma_nguon": "PNJ_2025_loi_nhuan_sau_thue",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2025 - PNJ (PwC)",
+            "trang": 10
+          },
+          {
+            "cot": "Năm 2025 (cột 2025)",
+            "don_vi_goc": "dong",
+            "dong": "Lưu chuyển tiền thuần từ/(sử dụng vào) hoạt động kinh doanh (Mã 20)",
+            "duong_dan": "https://cdn.pnj.io/images/quan-he-co-dong/2025/21b-20260319-PNJ-BCTC-kiem-toan-nam-2025-Hop-nhat-VN-EN.pdf",
+            "ma_nguon": "PNJ_2025_tien_thuan_hdkd",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2025 - PNJ (PwC)",
+            "trang": 11
+          },
+          {
+            "cot": "Năm nay",
+            "don_vi_goc": "dong",
+            "dong": "Lợi nhuận/(lỗ) sau thuế TNDN (Mã 60, toàn doanh nghiệp)",
+            "duong_dan": "https://digiworld.com.vn/assets/site/investor/20260324-DGW-BCTC-Hop-nhat-2025_Kiem-toan.pdf",
+            "ma_nguon": "DGW_2025_loi_nhuan_sau_thue",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2025 - DGW (EY)",
+            "trang": 10
+          },
+          {
+            "cot": "Năm nay",
+            "don_vi_goc": "dong",
+            "dong": "Lưu chuyển tiền thuần từ/(sử dụng vào) hoạt động kinh doanh (Mã 20)",
+            "duong_dan": "https://digiworld.com.vn/assets/site/investor/20260324-DGW-BCTC-Hop-nhat-2025_Kiem-toan.pdf",
+            "ma_nguon": "DGW_2025_tien_thuan_hdkd",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2025 - DGW (EY)",
+            "trang": 12
+          }
+        ],
+        "buoc_tinh": [
+          {
+            "pandas": "so_lieu.loc[so_lieu['ma'].isin(cac_ma) & so_lieu['nam'].isin(cac_nam) & so_lieu['chi_tieu'].isin(cac_chi_tieu) & so_lieu['pham_vi'].eq('hop_nhat')]",
+            "tham_so": {
+              "cac_ma": [
+                "MWG",
+                "FRT",
+                "PNJ",
+                "DGW"
+              ],
+              "cac_nam": [
+                2025
+              ],
+              "cac_chi_tieu": [
+                "loi_nhuan_sau_thue",
+                "tien_thuan_hdkd"
+              ]
+            }
+          },
+          {
+            "phep_tinh": "lai_duong_tien_am",
+            "cong_thuc": "loi_nhuan_sau_thue > 0 và tien_thuan_hdkd < 0."
+          }
+        ],
+        "don_vi": {
+          "tien": "VND",
+          "ty_le": "phan_tram",
+          "chenh_ty_le": "diem_phan_tram"
+        }
+      }
+    },
+    {
+      "loai": "bien_giam",
+      "cau_hoi": "Trong MWG, FRT, PNJ, DGW, mã nào năm 2024 có doanh thu thuần tăng so với 2023 nhưng tỷ lệ lãi gộp giảm?",
+      "tep": "phieu_MWG-FRT-PNJ-DGW_2023_2024_v1_20261203T062545510736_caf2c76d.html",
+      "ket_qua": {
+        "trang_thai": "tra_loi",
+        "thong_bao": "Kết quả trong các mã đã chọn.",
+        "yeu_cau": {
+          "cac_ma": [
+            "MWG",
+            "FRT",
+            "PNJ",
+            "DGW"
+          ],
+          "nam": 2024,
+          "phep_tinh": "doanh_thu_tang_bien_giam",
+          "nam_goc": 2023
+        },
+        "ban_du_lieu": "v1",
+        "thoi_diem_utc": "2026-12-02T23:25:45.559798+00:00",
+        "bang": [
+          {
+            "ma": "PNJ",
+            "nam": 2024,
+            "nam_goc": 2023,
+            "doanh_thu_goc_dong": 33136929196429,
+            "doanh_thu_sau_dong": 37822837171385,
+            "bien_goc_pct": 18.28350150154198,
+            "bien_sau_pct": 17.644109060228992,
+            "chenh_bien_diem_pct": -0.6393924413129888
+          }
+        ],
+        "cac_ma_da_kiem": [
+          "MWG",
+          "FRT",
+          "PNJ",
+          "DGW"
+        ],
+        "thieu_du_lieu": [],
+        "khong_du_dieu_kien": [],
+        "do_phu": {
+          "du": 4,
+          "tong": 4
+        },
+        "so_lieu_da_dung": [
+          {
+            "chi_tieu": "doanh_thu_thuan",
+            "gia_tri_dong": 118279788455442,
+            "ma": "MWG",
+            "ma_nguon": "MWG_2023_doanh_thu_thuan",
+            "nam": 2023,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "loi_nhuan_gop",
+            "gia_tri_dong": 22520613163730,
+            "ma": "MWG",
+            "ma_nguon": "MWG_2023_loi_nhuan_gop",
+            "nam": 2023,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "doanh_thu_thuan",
+            "gia_tri_dong": 134341152848802,
+            "ma": "MWG",
+            "ma_nguon": "MWG_2024_doanh_thu_thuan",
+            "nam": 2024,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "loi_nhuan_gop",
+            "gia_tri_dong": 27499210077021,
+            "ma": "MWG",
+            "ma_nguon": "MWG_2024_loi_nhuan_gop",
+            "nam": 2024,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "doanh_thu_thuan",
+            "gia_tri_dong": 31849649616720,
+            "ma": "FRT",
+            "ma_nguon": "FRT_2023_doanh_thu_thuan",
+            "nam": 2023,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "loi_nhuan_gop",
+            "gia_tri_dong": 5161643457666,
+            "ma": "FRT",
+            "ma_nguon": "FRT_2023_loi_nhuan_gop",
+            "nam": 2023,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "doanh_thu_thuan",
+            "gia_tri_dong": 40104492531184,
+            "ma": "FRT",
+            "ma_nguon": "FRT_2024_doanh_thu_thuan",
+            "nam": 2024,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "loi_nhuan_gop",
+            "gia_tri_dong": 7583060943947,
+            "ma": "FRT",
+            "ma_nguon": "FRT_2024_loi_nhuan_gop",
+            "nam": 2024,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "doanh_thu_thuan",
+            "gia_tri_dong": 33136929196429,
+            "ma": "PNJ",
+            "ma_nguon": "PNJ_2023_doanh_thu_thuan",
+            "nam": 2023,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "loi_nhuan_gop",
+            "gia_tri_dong": 6058590947194,
+            "ma": "PNJ",
+            "ma_nguon": "PNJ_2023_loi_nhuan_gop",
+            "nam": 2023,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "doanh_thu_thuan",
+            "gia_tri_dong": 37822837171385,
+            "ma": "PNJ",
+            "ma_nguon": "PNJ_2024_doanh_thu_thuan",
+            "nam": 2024,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "loi_nhuan_gop",
+            "gia_tri_dong": 6673502640192,
+            "ma": "PNJ",
+            "ma_nguon": "PNJ_2024_loi_nhuan_gop",
+            "nam": 2024,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "doanh_thu_thuan",
+            "gia_tri_dong": 18817475347721,
+            "ma": "DGW",
+            "ma_nguon": "DGW_2023_doanh_thu_thuan",
+            "nam": 2023,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "loi_nhuan_gop",
+            "gia_tri_dong": 1559495523559,
+            "ma": "DGW",
+            "ma_nguon": "DGW_2023_loi_nhuan_gop",
+            "nam": 2023,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "doanh_thu_thuan",
+            "gia_tri_dong": 22078832142166,
+            "ma": "DGW",
+            "ma_nguon": "DGW_2024_doanh_thu_thuan",
+            "nam": 2024,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "loi_nhuan_gop",
+            "gia_tri_dong": 2055483405899,
+            "ma": "DGW",
+            "ma_nguon": "DGW_2024_loi_nhuan_gop",
+            "nam": 2024,
+            "pham_vi": "hop_nhat"
+          }
+        ],
+        "nguon": [
+          {
+            "cot": "Năm nay",
+            "don_vi_goc": "dong",
+            "dong": "Doanh thu thuần về bán hàng và cung cấp dịch vụ (Mã 10)",
+            "duong_dan": "https://bhxcdn.vn/mwgvn/ir/2024/3/20240320---mwg---bctc-hop-nhat-kiem-toan-nam-2023.pdf",
+            "ma_nguon": "MWG_2023_doanh_thu_thuan",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2023 - MWG (EY)",
+            "trang": 9
+          },
+          {
+            "cot": "Năm nay",
+            "don_vi_goc": "dong",
+            "dong": "Lợi nhuận gộp về bán hàng và cung cấp dịch vụ (Mã 20)",
+            "duong_dan": "https://bhxcdn.vn/mwgvn/ir/2024/3/20240320---mwg---bctc-hop-nhat-kiem-toan-nam-2023.pdf",
+            "ma_nguon": "MWG_2023_loi_nhuan_gop",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2023 - MWG (EY)",
+            "trang": 9
+          },
+          {
+            "cot": "Năm nay",
+            "don_vi_goc": "dong",
+            "dong": "Doanh thu thuần về bán hàng và cung cấp dịch vụ (Mã 10)",
+            "duong_dan": "https://cdnv2.tgdd.vn/mwgvn/investorrelations/files/posts/2025/3/0/82/1b/821b68c3835c8f3045f95798fa4df401.pdf",
+            "ma_nguon": "MWG_2024_doanh_thu_thuan",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2024 - MWG (EY)",
+            "trang": 9
+          },
+          {
+            "cot": "Năm nay",
+            "don_vi_goc": "dong",
+            "dong": "Lợi nhuận gộp về bán hàng và cung cấp dịch vụ (Mã 20)",
+            "duong_dan": "https://cdnv2.tgdd.vn/mwgvn/investorrelations/files/posts/2025/3/0/82/1b/821b68c3835c8f3045f95798fa4df401.pdf",
+            "ma_nguon": "MWG_2024_loi_nhuan_gop",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2024 - MWG (EY)",
+            "trang": 9
+          },
+          {
+            "cot": "Năm 2023 (cột 2023)",
+            "don_vi_goc": "dong",
+            "dong": "Doanh thu thuần về bán hàng và cung cấp dịch vụ (Mã 10)",
+            "duong_dan": "https://cdn.frt.vn/cms/20240307_FRT_Bao_cao_tai_chinh_Hop_nhat_kiem_toan_nam_2023_signed_91738a5612.pdf",
+            "ma_nguon": "FRT_2023_doanh_thu_thuan",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2023 - FRT (PwC)",
+            "trang": 11
+          },
+          {
+            "cot": "Năm 2023 (cột 2023)",
+            "don_vi_goc": "dong",
+            "dong": "Lợi nhuận gộp về bán hàng và cung cấp dịch vụ (Mã 20)",
+            "duong_dan": "https://cdn.frt.vn/cms/20240307_FRT_Bao_cao_tai_chinh_Hop_nhat_kiem_toan_nam_2023_signed_91738a5612.pdf",
+            "ma_nguon": "FRT_2023_loi_nhuan_gop",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2023 - FRT (PwC)",
+            "trang": 11
+          },
+          {
+            "cot": "Năm 2024 (cột 2024)",
+            "don_vi_goc": "dong",
+            "dong": "Doanh thu thuần về bán hàng và cung cấp dịch vụ (Mã 10)",
+            "duong_dan": "https://cdn.frt.vn/cms/20250307_FRT_BCTC_kiem_toan_hop_nhat_nam_2024_signed_82d4abdc52.pdf",
+            "ma_nguon": "FRT_2024_doanh_thu_thuan",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2024 - FRT (PwC)",
+            "trang": 11
+          },
+          {
+            "cot": "Năm 2024 (cột 2024)",
+            "don_vi_goc": "dong",
+            "dong": "Lợi nhuận gộp về bán hàng và cung cấp dịch vụ (Mã 20)",
+            "duong_dan": "https://cdn.frt.vn/cms/20250307_FRT_BCTC_kiem_toan_hop_nhat_nam_2024_signed_82d4abdc52.pdf",
+            "ma_nguon": "FRT_2024_loi_nhuan_gop",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2024 - FRT (PwC)",
+            "trang": 11
+          },
+          {
+            "cot": "Năm 2023 (cột 2023)",
+            "don_vi_goc": "dong",
+            "dong": "Doanh thu thuần về bán hàng và cung cấp dịch vụ (Mã 10)",
+            "duong_dan": "https://cdn.pnj.io/images/quan-he-co-dong/2024/14b-20240326-PNJ-BCTC-nam-2023-da-duoc-kiem-toan-Hop-nhat.pdf",
+            "ma_nguon": "PNJ_2023_doanh_thu_thuan",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2023 - PNJ (KPMG)",
+            "trang": 10
+          },
+          {
+            "cot": "Năm 2023 (cột 2023)",
+            "don_vi_goc": "dong",
+            "dong": "Lợi nhuận gộp về bán hàng và cung cấp dịch vụ (Mã 20)",
+            "duong_dan": "https://cdn.pnj.io/images/quan-he-co-dong/2024/14b-20240326-PNJ-BCTC-nam-2023-da-duoc-kiem-toan-Hop-nhat.pdf",
+            "ma_nguon": "PNJ_2023_loi_nhuan_gop",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2023 - PNJ (KPMG)",
+            "trang": 10
+          },
+          {
+            "cot": "Năm 2024 (cột 2024)",
+            "don_vi_goc": "dong",
+            "dong": "Doanh thu thuần về bán hàng và cung cấp dịch vụ (Mã 10)",
+            "duong_dan": "https://cdn.pnj.io/images/quan-he-co-dong/2024/16b-20250328-PNJ-BCTC-nam-2024-da-duoc-kiem-toan-boi-PwC-Hop-nhat_Signed.pdf",
+            "ma_nguon": "PNJ_2024_doanh_thu_thuan",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2024 - PNJ (PwC)",
+            "trang": 10
+          },
+          {
+            "cot": "Năm 2024 (cột 2024)",
+            "don_vi_goc": "dong",
+            "dong": "Lợi nhuận gộp về bán hàng và cung cấp dịch vụ (Mã 20)",
+            "duong_dan": "https://cdn.pnj.io/images/quan-he-co-dong/2024/16b-20250328-PNJ-BCTC-nam-2024-da-duoc-kiem-toan-boi-PwC-Hop-nhat_Signed.pdf",
+            "ma_nguon": "PNJ_2024_loi_nhuan_gop",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2024 - PNJ (PwC)",
+            "trang": 10
+          },
+          {
+            "cot": "Năm nay",
+            "don_vi_goc": "dong",
+            "dong": "Doanh thu thuần về bán hàng và cung cấp dịch vụ (Mã 10)",
+            "duong_dan": "https://digiworld.com.vn/site/DGW-20240328-B%C3%A1o-c%C3%A1o-t%C3%A0i-ch%C3%ADnh-H%E1%BB%A3p-nh%E1%BA%A5t-ki%E1%BB%83m-to%C3%A1n-n%C4%83m-2023.pdf",
+            "ma_nguon": "DGW_2023_doanh_thu_thuan",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2023 - DGW (EY)",
+            "trang": 10
+          },
+          {
+            "cot": "Năm nay",
+            "don_vi_goc": "dong",
+            "dong": "Lợi nhuận gộp về bán hàng và cung cấp dịch vụ (Mã 20)",
+            "duong_dan": "https://digiworld.com.vn/site/DGW-20240328-B%C3%A1o-c%C3%A1o-t%C3%A0i-ch%C3%ADnh-H%E1%BB%A3p-nh%E1%BA%A5t-ki%E1%BB%83m-to%C3%A1n-n%C4%83m-2023.pdf",
+            "ma_nguon": "DGW_2023_loi_nhuan_gop",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2023 - DGW (EY)",
+            "trang": 10
+          },
+          {
+            "cot": "Năm nay",
+            "don_vi_goc": "dong",
+            "dong": "Doanh thu thuần về bán hàng và cung cấp dịch vụ (Mã 10)",
+            "duong_dan": "https://digiworld.com.vn/assets/site/investor/20250328-DGW-Bao-cao-tai-chinh-hop-nhat-2024-sau-kiem-toan-vi.pdf",
+            "ma_nguon": "DGW_2024_doanh_thu_thuan",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2024 - DGW (EY)",
+            "trang": 10
+          },
+          {
+            "cot": "Năm nay",
+            "don_vi_goc": "dong",
+            "dong": "Lợi nhuận gộp về bán hàng và cung cấp dịch vụ (Mã 20)",
+            "duong_dan": "https://digiworld.com.vn/assets/site/investor/20250328-DGW-Bao-cao-tai-chinh-hop-nhat-2024-sau-kiem-toan-vi.pdf",
+            "ma_nguon": "DGW_2024_loi_nhuan_gop",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2024 - DGW (EY)",
+            "trang": 10
+          }
+        ],
+        "buoc_tinh": [
+          {
+            "pandas": "so_lieu.loc[so_lieu['ma'].isin(cac_ma) & so_lieu['nam'].isin(cac_nam) & so_lieu['chi_tieu'].isin(cac_chi_tieu) & so_lieu['pham_vi'].eq('hop_nhat')]",
+            "tham_so": {
+              "cac_ma": [
+                "MWG",
+                "FRT",
+                "PNJ",
+                "DGW"
+              ],
+              "cac_nam": [
+                2023,
+                2024
+              ],
+              "cac_chi_tieu": [
+                "doanh_thu_thuan",
+                "loi_nhuan_gop"
+              ]
+            }
+          },
+          {
+            "phep_tinh": "doanh_thu_tang_bien_giam",
+            "cong_thuc": "Doanh thu hai năm > 0; doanh thu sau > trước; (lãi gộp / doanh thu * 100) sau < trước."
+          }
+        ],
+        "don_vi": {
+          "tien": "VND",
+          "ty_le": "phan_tram",
+          "chenh_ty_le": "diem_phan_tram"
+        }
+      }
+    },
+    {
+      "loai": "khong_khop",
+      "cau_hoi": "Trong MWG, FRT, PNJ, DGW năm 2023, mã nào vẫn có LNST dương mà tiền kinh doanh lại âm?",
+      "tep": "phieu_MWG-FRT-PNJ-DGW__2023_v1_20261203T062545510736_7ca5a617.html",
+      "ket_qua": {
+        "trang_thai": "tra_loi",
+        "thong_bao": "Đã kiểm tra đủ các mã đã chọn, không có mã thỏa điều kiện.",
+        "yeu_cau": {
+          "cac_ma": [
+            "MWG",
+            "FRT",
+            "PNJ",
+            "DGW"
+          ],
+          "nam": 2023,
+          "phep_tinh": "lai_duong_tien_am"
+        },
+        "ban_du_lieu": "v1",
+        "thoi_diem_utc": "2026-12-02T23:25:45.572950+00:00",
+        "bang": [],
+        "cac_ma_da_kiem": [
+          "MWG",
+          "FRT",
+          "PNJ",
+          "DGW"
+        ],
+        "thieu_du_lieu": [],
+        "khong_du_dieu_kien": [],
+        "do_phu": {
+          "du": 4,
+          "tong": 4
+        },
+        "so_lieu_da_dung": [
+          {
+            "chi_tieu": "loi_nhuan_sau_thue",
+            "gia_tri_dong": 167829154939,
+            "ma": "MWG",
+            "ma_nguon": "MWG_2023_loi_nhuan_sau_thue",
+            "nam": 2023,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "tien_thuan_hdkd",
+            "gia_tri_dong": 3435827176070,
+            "ma": "MWG",
+            "ma_nguon": "MWG_2023_tien_thuan_hdkd",
+            "nam": 2023,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "loi_nhuan_sau_thue",
+            "gia_tri_dong": -329196524512,
+            "ma": "FRT",
+            "ma_nguon": "FRT_2023_loi_nhuan_sau_thue",
+            "nam": 2023,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "tien_thuan_hdkd",
+            "gia_tri_dong": -1857103872723,
+            "ma": "FRT",
+            "ma_nguon": "FRT_2023_tien_thuan_hdkd",
+            "nam": 2023,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "loi_nhuan_sau_thue",
+            "gia_tri_dong": 1971099177135,
+            "ma": "PNJ",
+            "ma_nguon": "PNJ_2023_loi_nhuan_sau_thue",
+            "nam": 2023,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "tien_thuan_hdkd",
+            "gia_tri_dong": 1507741471093,
+            "ma": "PNJ",
+            "ma_nguon": "PNJ_2023_tien_thuan_hdkd",
+            "nam": 2023,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "loi_nhuan_sau_thue",
+            "gia_tri_dong": 362591134271,
+            "ma": "DGW",
+            "ma_nguon": "DGW_2023_loi_nhuan_sau_thue",
+            "nam": 2023,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "tien_thuan_hdkd",
+            "gia_tri_dong": 493228099016,
+            "ma": "DGW",
+            "ma_nguon": "DGW_2023_tien_thuan_hdkd",
+            "nam": 2023,
+            "pham_vi": "hop_nhat"
+          }
+        ],
+        "nguon": [
+          {
+            "cot": "Năm nay",
+            "don_vi_goc": "dong",
+            "dong": "Lợi nhuận/(lỗ) sau thuế TNDN (Mã 60, toàn doanh nghiệp)",
+            "duong_dan": "https://bhxcdn.vn/mwgvn/ir/2024/3/20240320---mwg---bctc-hop-nhat-kiem-toan-nam-2023.pdf",
+            "ma_nguon": "MWG_2023_loi_nhuan_sau_thue",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2023 - MWG (EY)",
+            "trang": 9
+          },
+          {
+            "cot": "Năm nay",
+            "don_vi_goc": "dong",
+            "dong": "Lưu chuyển tiền thuần từ/(sử dụng vào) hoạt động kinh doanh (Mã 20)",
+            "duong_dan": "https://bhxcdn.vn/mwgvn/ir/2024/3/20240320---mwg---bctc-hop-nhat-kiem-toan-nam-2023.pdf",
+            "ma_nguon": "MWG_2023_tien_thuan_hdkd",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2023 - MWG (EY)",
+            "trang": 10
+          },
+          {
+            "cot": "Năm 2023 (cột 2023)",
+            "don_vi_goc": "dong",
+            "dong": "Lợi nhuận/(lỗ) sau thuế TNDN (Mã 60, toàn doanh nghiệp)",
+            "duong_dan": "https://cdn.frt.vn/cms/20240307_FRT_Bao_cao_tai_chinh_Hop_nhat_kiem_toan_nam_2023_signed_91738a5612.pdf",
+            "ma_nguon": "FRT_2023_loi_nhuan_sau_thue",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2023 - FRT (PwC)",
+            "trang": 11
+          },
+          {
+            "cot": "Năm 2023 (cột 2023)",
+            "don_vi_goc": "dong",
+            "dong": "Lưu chuyển tiền thuần từ/(sử dụng vào) hoạt động kinh doanh (Mã 20)",
+            "duong_dan": "https://cdn.frt.vn/cms/20240307_FRT_Bao_cao_tai_chinh_Hop_nhat_kiem_toan_nam_2023_signed_91738a5612.pdf",
+            "ma_nguon": "FRT_2023_tien_thuan_hdkd",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2023 - FRT (PwC)",
+            "trang": 12
+          },
+          {
+            "cot": "Năm 2023 (cột 2023)",
+            "don_vi_goc": "dong",
+            "dong": "Lợi nhuận/(lỗ) sau thuế TNDN (Mã 60, toàn doanh nghiệp)",
+            "duong_dan": "https://cdn.pnj.io/images/quan-he-co-dong/2024/14b-20240326-PNJ-BCTC-nam-2023-da-duoc-kiem-toan-Hop-nhat.pdf",
+            "ma_nguon": "PNJ_2023_loi_nhuan_sau_thue",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2023 - PNJ (KPMG)",
+            "trang": 10
+          },
+          {
+            "cot": "Năm 2023 (cột 2023)",
+            "don_vi_goc": "dong",
+            "dong": "Lưu chuyển tiền thuần từ/(sử dụng vào) hoạt động kinh doanh (Mã 20)",
+            "duong_dan": "https://cdn.pnj.io/images/quan-he-co-dong/2024/14b-20240326-PNJ-BCTC-nam-2023-da-duoc-kiem-toan-Hop-nhat.pdf",
+            "ma_nguon": "PNJ_2023_tien_thuan_hdkd",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2023 - PNJ (KPMG)",
+            "trang": 12
+          },
+          {
+            "cot": "Năm nay",
+            "don_vi_goc": "dong",
+            "dong": "Lợi nhuận/(lỗ) sau thuế TNDN (Mã 60, toàn doanh nghiệp)",
+            "duong_dan": "https://digiworld.com.vn/site/DGW-20240328-B%C3%A1o-c%C3%A1o-t%C3%A0i-ch%C3%ADnh-H%E1%BB%A3p-nh%E1%BA%A5t-ki%E1%BB%83m-to%C3%A1n-n%C4%83m-2023.pdf",
+            "ma_nguon": "DGW_2023_loi_nhuan_sau_thue",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2023 - DGW (EY)",
+            "trang": 10
+          },
+          {
+            "cot": "Năm nay",
+            "don_vi_goc": "dong",
+            "dong": "Lưu chuyển tiền thuần từ/(sử dụng vào) hoạt động kinh doanh (Mã 20)",
+            "duong_dan": "https://digiworld.com.vn/site/DGW-20240328-B%C3%A1o-c%C3%A1o-t%C3%A0i-ch%C3%ADnh-H%E1%BB%A3p-nh%E1%BA%A5t-ki%E1%BB%83m-to%C3%A1n-n%C4%83m-2023.pdf",
+            "ma_nguon": "DGW_2023_tien_thuan_hdkd",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2023 - DGW (EY)",
+            "trang": 12
+          }
+        ],
+        "buoc_tinh": [
+          {
+            "pandas": "so_lieu.loc[so_lieu['ma'].isin(cac_ma) & so_lieu['nam'].isin(cac_nam) & so_lieu['chi_tieu'].isin(cac_chi_tieu) & so_lieu['pham_vi'].eq('hop_nhat')]",
+            "tham_so": {
+              "cac_ma": [
+                "MWG",
+                "FRT",
+                "PNJ",
+                "DGW"
+              ],
+              "cac_nam": [
+                2023
+              ],
+              "cac_chi_tieu": [
+                "loi_nhuan_sau_thue",
+                "tien_thuan_hdkd"
+              ]
+            }
+          },
+          {
+            "phep_tinh": "lai_duong_tien_am",
+            "cong_thuc": "loi_nhuan_sau_thue > 0 và tien_thuan_hdkd < 0."
+          }
+        ],
+        "don_vi": {
+          "tien": "VND",
+          "ty_le": "phan_tram",
+          "chenh_ty_le": "diem_phan_tram"
+        }
+      }
+    },
+    {
+      "loai": "hoi_tiep",
+      "cau_hoi": "Còn năm 2024 thì sao?",
+      "tep": "phieu_MWG-FRT-PNJ-DGW__2024_v1_20261203T062545510736_08d017de.html",
+      "ket_qua": {
+        "trang_thai": "tra_loi",
+        "thong_bao": "Kết quả trong các mã đã chọn.",
+        "yeu_cau": {
+          "cac_ma": [
+            "MWG",
+            "FRT",
+            "PNJ",
+            "DGW"
+          ],
+          "nam": 2024,
+          "phep_tinh": "lai_duong_tien_am"
+        },
+        "ban_du_lieu": "v1",
+        "thoi_diem_utc": "2026-12-02T23:25:45.581972+00:00",
+        "bang": [
+          {
+            "ma": "DGW",
+            "nam": 2024,
+            "loi_nhuan_sau_thue_dong": 448547310254,
+            "tien_thuan_hdkd_dong": -107551659849
+          }
+        ],
+        "cac_ma_da_kiem": [
+          "MWG",
+          "FRT",
+          "PNJ",
+          "DGW"
+        ],
+        "thieu_du_lieu": [],
+        "khong_du_dieu_kien": [],
+        "do_phu": {
+          "du": 4,
+          "tong": 4
+        },
+        "so_lieu_da_dung": [
+          {
+            "chi_tieu": "loi_nhuan_sau_thue",
+            "gia_tri_dong": 3733288228720,
+            "ma": "MWG",
+            "ma_nguon": "MWG_2024_loi_nhuan_sau_thue",
+            "nam": 2024,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "tien_thuan_hdkd",
+            "gia_tri_dong": 8517332706742,
+            "ma": "MWG",
+            "ma_nguon": "MWG_2024_tien_thuan_hdkd",
+            "nam": 2024,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "loi_nhuan_sau_thue",
+            "gia_tri_dong": 408413632278,
+            "ma": "FRT",
+            "ma_nguon": "FRT_2024_loi_nhuan_sau_thue",
+            "nam": 2024,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "tien_thuan_hdkd",
+            "gia_tri_dong": 627076755370,
+            "ma": "FRT",
+            "ma_nguon": "FRT_2024_tien_thuan_hdkd",
+            "nam": 2024,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "loi_nhuan_sau_thue",
+            "gia_tri_dong": 2112916282946,
+            "ma": "PNJ",
+            "ma_nguon": "PNJ_2024_loi_nhuan_sau_thue",
+            "nam": 2024,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "tien_thuan_hdkd",
+            "gia_tri_dong": 83185174755,
+            "ma": "PNJ",
+            "ma_nguon": "PNJ_2024_tien_thuan_hdkd",
+            "nam": 2024,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "loi_nhuan_sau_thue",
+            "gia_tri_dong": 448547310254,
+            "ma": "DGW",
+            "ma_nguon": "DGW_2024_loi_nhuan_sau_thue",
+            "nam": 2024,
+            "pham_vi": "hop_nhat"
+          },
+          {
+            "chi_tieu": "tien_thuan_hdkd",
+            "gia_tri_dong": -107551659849,
+            "ma": "DGW",
+            "ma_nguon": "DGW_2024_tien_thuan_hdkd",
+            "nam": 2024,
+            "pham_vi": "hop_nhat"
+          }
+        ],
+        "nguon": [
+          {
+            "cot": "Năm nay",
+            "don_vi_goc": "dong",
+            "dong": "Lợi nhuận/(lỗ) sau thuế TNDN (Mã 60, toàn doanh nghiệp)",
+            "duong_dan": "https://cdnv2.tgdd.vn/mwgvn/investorrelations/files/posts/2025/3/0/82/1b/821b68c3835c8f3045f95798fa4df401.pdf",
+            "ma_nguon": "MWG_2024_loi_nhuan_sau_thue",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2024 - MWG (EY)",
+            "trang": 9
+          },
+          {
+            "cot": "Năm nay",
+            "don_vi_goc": "dong",
+            "dong": "Lưu chuyển tiền thuần từ/(sử dụng vào) hoạt động kinh doanh (Mã 20)",
+            "duong_dan": "https://cdnv2.tgdd.vn/mwgvn/investorrelations/files/posts/2025/3/0/82/1b/821b68c3835c8f3045f95798fa4df401.pdf",
+            "ma_nguon": "MWG_2024_tien_thuan_hdkd",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2024 - MWG (EY)",
+            "trang": 10
+          },
+          {
+            "cot": "Năm 2024 (cột 2024)",
+            "don_vi_goc": "dong",
+            "dong": "Lợi nhuận/(lỗ) sau thuế TNDN (Mã 60, toàn doanh nghiệp)",
+            "duong_dan": "https://cdn.frt.vn/cms/20250307_FRT_BCTC_kiem_toan_hop_nhat_nam_2024_signed_82d4abdc52.pdf",
+            "ma_nguon": "FRT_2024_loi_nhuan_sau_thue",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2024 - FRT (PwC)",
+            "trang": 11
+          },
+          {
+            "cot": "Năm 2024 (cột 2024)",
+            "don_vi_goc": "dong",
+            "dong": "Lưu chuyển tiền thuần từ/(sử dụng vào) hoạt động kinh doanh (Mã 20)",
+            "duong_dan": "https://cdn.frt.vn/cms/20250307_FRT_BCTC_kiem_toan_hop_nhat_nam_2024_signed_82d4abdc52.pdf",
+            "ma_nguon": "FRT_2024_tien_thuan_hdkd",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2024 - FRT (PwC)",
+            "trang": 12
+          },
+          {
+            "cot": "Năm 2024 (cột 2024)",
+            "don_vi_goc": "dong",
+            "dong": "Lợi nhuận/(lỗ) sau thuế TNDN (Mã 60, toàn doanh nghiệp)",
+            "duong_dan": "https://cdn.pnj.io/images/quan-he-co-dong/2024/16b-20250328-PNJ-BCTC-nam-2024-da-duoc-kiem-toan-boi-PwC-Hop-nhat_Signed.pdf",
+            "ma_nguon": "PNJ_2024_loi_nhuan_sau_thue",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2024 - PNJ (PwC)",
+            "trang": 10
+          },
+          {
+            "cot": "Năm 2024 (cột 2024)",
+            "don_vi_goc": "dong",
+            "dong": "Lưu chuyển tiền thuần từ/(sử dụng vào) hoạt động kinh doanh (Mã 20)",
+            "duong_dan": "https://cdn.pnj.io/images/quan-he-co-dong/2024/16b-20250328-PNJ-BCTC-nam-2024-da-duoc-kiem-toan-boi-PwC-Hop-nhat_Signed.pdf",
+            "ma_nguon": "PNJ_2024_tien_thuan_hdkd",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2024 - PNJ (PwC)",
+            "trang": 11
+          },
+          {
+            "cot": "Năm nay",
+            "don_vi_goc": "dong",
+            "dong": "Lợi nhuận/(lỗ) sau thuế TNDN (Mã 60, toàn doanh nghiệp)",
+            "duong_dan": "https://digiworld.com.vn/assets/site/investor/20250328-DGW-Bao-cao-tai-chinh-hop-nhat-2024-sau-kiem-toan-vi.pdf",
+            "ma_nguon": "DGW_2024_loi_nhuan_sau_thue",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2024 - DGW (EY)",
+            "trang": 10
+          },
+          {
+            "cot": "Năm nay",
+            "don_vi_goc": "dong",
+            "dong": "Lưu chuyển tiền thuần từ/(sử dụng vào) hoạt động kinh doanh (Mã 20)",
+            "duong_dan": "https://digiworld.com.vn/assets/site/investor/20250328-DGW-Bao-cao-tai-chinh-hop-nhat-2024-sau-kiem-toan-vi.pdf",
+            "ma_nguon": "DGW_2024_tien_thuan_hdkd",
+            "tai_lieu": "BCTC hợp nhất kiểm toán 2024 - DGW (EY)",
+            "trang": 12
+          }
+        ],
+        "buoc_tinh": [
+          {
+            "pandas": "so_lieu.loc[so_lieu['ma'].isin(cac_ma) & so_lieu['nam'].isin(cac_nam) & so_lieu['chi_tieu'].isin(cac_chi_tieu) & so_lieu['pham_vi'].eq('hop_nhat')]",
+            "tham_so": {
+              "cac_ma": [
+                "MWG",
+                "FRT",
+                "PNJ",
+                "DGW"
+              ],
+              "cac_nam": [
+                2024
+              ],
+              "cac_chi_tieu": [
+                "loi_nhuan_sau_thue",
+                "tien_thuan_hdkd"
+              ]
+            }
+          },
+          {
+            "phep_tinh": "lai_duong_tien_am",
+            "cong_thuc": "loi_nhuan_sau_thue > 0 và tien_thuan_hdkd < 0."
+          }
+        ],
+        "don_vi": {
+          "tien": "VND",
+          "ty_le": "phan_tram",
+          "chenh_ty_le": "diem_phan_tram"
+        }
+      }
+    }
+  ]
+}
