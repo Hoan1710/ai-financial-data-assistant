@@ -7,13 +7,12 @@ from numbers import Real
 
 import pandas as pd
 
+from .du_lieu import CHI_TIEU_MAC_DINH, nap_danh_muc_chi_tieu
 from .phep_tinh import tang_truong, ty_le_lai_gop
 
 
-CHI_TIEU = {
-    "doanh_thu_thuan", "loi_nhuan_gop", "loi_nhuan_sau_thue",
-    "tien_thuan_hdkd",
-}
+CHI_TIEU = nap_danh_muc_chi_tieu()
+COT_NGUON_TUY_CHON = ("tep_pdf_cuc_bo",)
 PHEP_TINH = {
     "tra_cuu", "so_sanh", "xep_hang", "tang_truong",
     "lai_duong_tien_am", "doanh_thu_tang_bien_giam", "loc_dieu_kien",
@@ -62,7 +61,7 @@ def _kiem_tra_yeu_cau(yeu_cau):
     if can_hai_nam and yeu_cau["nam_goc"] >= yeu_cau["nam"]:
         raise ValueError("Năm gốc phải nhỏ hơn năm được so sánh.")
     if phep in {"tra_cuu", "so_sanh", "xep_hang", "tang_truong"}:
-        if yeu_cau.get("chi_tieu") not in CHI_TIEU:
+        if yeu_cau.get("chi_tieu") not in nap_danh_muc_chi_tieu():
             raise ValueError("Cần một chỉ tiêu trong danh mục đã thống nhất.")
     if phep == "xep_hang":
         so_hang = yeu_cau.get("so_hang")
@@ -93,7 +92,7 @@ def _kiem_tra_du_lieu(so_lieu, nguon, ban_du_lieu):
         raise ValueError("Mã trong bảng cần viết hoa và bỏ khoảng trắng ở hai đầu.")
     if not so_lieu["pham_vi"].eq("hop_nhat").all():
         raise ValueError("Bản hiện tại dùng số hợp nhất cả năm.")
-    if not so_lieu["chi_tieu"].isin(CHI_TIEU).all():
+    if not so_lieu["chi_tieu"].isin(nap_danh_muc_chi_tieu()).all():
         raise ValueError("Bảng có chỉ tiêu ngoài danh mục.")
     for cot in ["nam", "gia_tri_dong"]:
         hop_le = so_lieu[cot].map(
@@ -193,9 +192,14 @@ def tra_loi(yeu_cau, so_lieu, nguon, ban_du_lieu):
         "tham_so": {"cac_ma": cac_ma, "cac_nam": cac_nam, "cac_chi_tieu": cac_chi_tieu},
     })
     ket_qua["so_lieu_da_dung"] = duoc_chon[list(sorted(COT_SO))].to_dict("records")
-    ket_qua["nguon"] = nguon.loc[
-        nguon["ma_nguon"].isin(duoc_chon["ma_nguon"]), sorted(COT_NGUON)
-    ].to_dict("records")
+    cot_nguon_xuat = sorted(COT_NGUON) + [
+        c for c in COT_NGUON_TUY_CHON if c in nguon.columns
+    ]
+    nguon_chon = nguon.loc[nguon["ma_nguon"].isin(duoc_chon["ma_nguon"]), cot_nguon_xuat].copy()
+    for c in COT_NGUON_TUY_CHON:
+        if c in nguon_chon.columns:
+            nguon_chon[c] = nguon_chon[c].fillna("")
+    ket_qua["nguon"] = nguon_chon.to_dict("records")
     theo_khoa = duoc_chon.set_index(["ma", "nam", "chi_tieu"])
     cac_gia_tri = theo_khoa["gia_tri_dong"].to_dict()
     ket_qua["do_phu"]["tong"] = len(cac_ma)
