@@ -171,4 +171,35 @@ Gửi tra cứu lợi nhuận sau thuế năm 2025 với `cac_ma = ["A", "B"]` t
 
 Khi vừa thiếu số vừa có mã không thể tính tỷ lệ, trạng thái ưu tiên là `thieu_du_lieu`. Luôn đọc cả hai danh sách chi tiết. Bảng rỗng cùng `tra_loi` nghĩa là đã kiểm đủ nhưng không mã nào phù hợp. Bảng rỗng cùng trạng thái khác cần đọc lý do.
 
-Kết quả hiện được trả độc lập cho mỗi lần gọi, có bản dữ liệu và thời điểm. Hưng lưu toàn bộ nội dung kết quả vào phiếu khi xuất để phiếu cũ giữ được số của lượt cũ. Hưởng nối hiểu câu, Đức Anh nối giao diện, Hưng nối xuất phiếu khi phần tương ứng sẵn sàng.
+Kết quả hiện được trả độc lập cho mỗi lần gọi, có bản dữ liệu và thời điểm. Hưng lưu toàn bộ nội dung kết quả vào phiếu khi xuất để phiếu cũ giữ được số của lượt cũ. Hưởng nối giao diện, Đức Anh nối hiểu câu v2, Hưng nối xuất phiếu khi phần tương ứng sẵn sàng.
+
+---
+
+## Mở rộng Hợp đồng v2 (`xu_ly_cau_hoi_v2`, `sandbox_pandas`, Provenance Auto-Tracker)
+
+Luồng `v2` giữ nguyên 100% các trường ở trên và bổ sung **5 trường tùy chọn** trong `ket_qua`:
+
+| Trường mới (v2) | Kiểu | Ý nghĩa |
+|---|---|---|
+| `che_do_nlp` | `str` | Backend thực tế đã chạy: `"rule"`, `"direct_cot"`, `"llm_api"`, `"qlora_local"`, `"hybrid"`. |
+| `cau_hoi_viet_lai` | `str` | Câu hỏi sau ConvFinQA Query Rewriter (giữ nguyên câu gốc nếu không viết lại). |
+| `pandas_code` | `str \| null` | Mã nguồn `def solve(df):` đã chạy qua AST Sandbox (`null` ở `rule`/`direct_cot`/`hoi_lai`/`ngoai_pham_vi`). |
+| `so_vong_sua` | `int` | Số vòng Self-Correction đã kích hoạt (`0`, `1` hoặc `2`). |
+| `thoi_gian_ms` | `float` | Tổng thời gian xử lý end-to-end (mili-giây, làm tròn 2 chữ số). |
+
+Ngoài ra, khi `nguon.csv` có cột `tep_pdf_cuc_bo` (vd. `MWG_2025_BCTC_HN_KT.pdf`), `nap_du_lieu()`, `tra_loi()` và `truy_vet_nguon()` giữ nguyên cột này trong từng phần tử của `ket_qua["nguon"]` để UI và Phiếu HTML hiển thị liên kết PDF cục bộ.
+
+### Ví dụ gọi API v2
+
+```python
+from src.tinh_so import nap_du_lieu, xu_ly_cau_hoi_v2
+
+so_lieu, nguon = nap_du_lieu("data/v1")
+ket_qua_v2 = xu_ly_cau_hoi_v2(
+    "Doanh thu thuần MWG năm 2025?",
+    so_lieu,
+    nguon,
+    "v1",
+    che_do="hybrid",
+)
+```

@@ -2,3 +2,12 @@ __pycache__/
 *.py[cod]
 .venv/
 .env
+*.gguf
+*.safetensors
+*.bin
+*.pt
+data/tmp_pages/
+outputs/
+wandb/
+*.log
+.huggingface/
