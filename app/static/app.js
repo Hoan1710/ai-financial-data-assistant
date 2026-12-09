@@ -1,4 +1,14 @@
 (() => {
+  const SESSION_ID = (() => {
+    const key = "afda_session_id";
+    let sid = sessionStorage.getItem(key);
+    if (!sid) {
+      sid = (crypto.randomUUID ? crypto.randomUUID() : `s_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`);
+      sessionStorage.setItem(key, sid);
+    }
+    return sid;
+  })();
+
   const state = {
     initData: null,
     selectedCodes: new Set(),
@@ -7,6 +17,7 @@
     resetNextTurn: false,
   };
 
+  const modeSelect = document.getElementById("modeSelect");
   const versionSelect = document.getElementById("versionSelect");
   const versionMeta = document.getElementById("versionMeta");
   const watchlistRow = document.getElementById("watchlistRow");
@@ -27,6 +38,10 @@
   const afterTableNotices = document.getElementById("afterTableNotices");
   const pandasBox = document.getElementById("pandasBox");
   const pandasStepsPre = document.getElementById("pandasStepsPre");
+  const execBadge = document.getElementById("execBadge");
+  const rewrittenQueryBox = document.getElementById("rewrittenQueryBox");
+  const pandasCodeDetails = document.getElementById("pandasCodeDetails");
+  const pandasCodePre = document.getElementById("pandasCodePre");
   const sourcePanelTitle = document.getElementById("sourcePanelTitle");
   const sourcePanelBody = document.getElementById("sourcePanelBody");
 
@@ -95,7 +110,7 @@
 
   async function loadInit(banId = null) {
     const url = banId ? `/api/init?ban=${encodeURIComponent(banId)}` : "/api/init";
-    const res = await fetch(url);
+    const res = await fetch(url, { headers: { "X-Session-Id": SESSION_ID } });
     const data = await res.json();
     if (!res.ok) {
       showAlert("error", data.loi || "Không nạp được dữ liệu khởi tạo.");
@@ -370,7 +385,13 @@
                 const neg = Number(d[c]) < 0 ? "neg" : "";
                 return `<td class="num ${neg}">${esc(fmtMoney(d[c], unit.factor))} ${esc(unit.label)}</td>`;
               }
-              if (c.includes("pct")) return `<td class="num">${esc(fmtPct(d[c]))}</td>`;
+              if (c.endsWith("_dong")) {
+                const neg = Number(d[c]) < 0 ? "neg" : "";
+                return `<td class="num ${neg}">${esc(fmtMoney(d[c], unit.factor))} ${esc(unit.label)}</td>`;
+              }
+              if (c.endsWith("_diem_pct")) return `<td class="num">${esc(fmtPct(d[c], true, " đpt"))}</td>`;
+              if (c.endsWith("_pct") || c.includes("pct")) return `<td class="num">${esc(fmtPct(d[c]))}</td>`;
+              if (c.endsWith("_lan")) return `<td class="num">${esc(fmtPct(d[c], false, " lần"))}</td>`;
               return `<td>${esc(d[c])}</td>`;
             }).join("")}
             <td style="text-align:right;"><button type="button" class="btn-secondary" data-view-src="${esc(d.ma)}">Xem số gốc</button></td>
@@ -385,6 +406,28 @@
     pandasBox.style.display = "block";
     pandasStepsPre.textContent = JSON.stringify(ketQua.buoc_tinh || [], null, 2);
 
+    const cheDo = ketQua.che_do_nlp || (modeSelect ? modeSelect.value : "rule");
+    const soVong = ketQua.so_vong_sua ?? 0;
+    const ms = ketQua.thoi_gian_ms ?? 0;
+    execBadge.style.display = "inline-flex";
+    execBadge.textContent = `Chế độ: ${cheDo} · AST An toàn · Tự sửa: ${soVong} vòng · ${ms} ms`;
+
+    const vietLai = ketQua.cau_hoi_viet_lai || data?.hieu_cau?.cau_hoi_viet_lai;
+    if (vietLai && vietLai !== data?.cau_hoi) {
+      rewrittenQueryBox.style.display = "block";
+      rewrittenQueryBox.innerHTML = `<strong>Câu hỏi hệ thống hiểu độc lập:</strong> ${esc(vietLai)}`;
+    } else {
+      rewrittenQueryBox.style.display = "none";
+    }
+
+    const pCode = ketQua.pandas_code || data?.hieu_cau?.pandas_code;
+    if (pCode) {
+      pandasCodeDetails.style.display = "block";
+      pandasCodePre.textContent = pCode;
+    } else {
+      pandasCodeDetails.style.display = "none";
+    }
+
     // Tự mở nguồn dòng đầu tiên để người dùng thấy ngay số gốc
     if (bang[0]?.ma) {
       renderSourcePanel(bang[0].ma);
@@ -397,12 +440,13 @@
     try {
       const res = await fetch("/api/hoi", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Session-Id": SESSION_ID },
         body: JSON.stringify({
           cau_hoi: cauHoi,
           ma_dang_chon: Array.from(state.selectedCodes),
           ban_du_lieu: versionSelect.value,
           bat_dau_lai: state.resetNextTurn,
+          che_do: modeSelect ? modeSelect.value : "hybrid",
         }),
       });
       const data = await res.json();
@@ -440,7 +484,7 @@
   });
 
   resetTurnBtn.addEventListener("click", async () => {
-    await fetch("/api/bat-dau-lai", { method: "POST" });
+    await fetch("/api/bat-dau-lai", { method: "POST", headers: { "X-Session-Id": SESSION_ID } });
     state.resetNextTurn = true;
     state.currentTurn = null;
     updateContextBadge(false);
@@ -467,7 +511,7 @@
 
   exportBtn.addEventListener("click", () => {
     if (!state.currentTurn?.luot_id) return;
-    window.location.href = `/api/xuat-phieu?luot_id=${encodeURIComponent(state.currentTurn.luot_id)}`;
+    window.location.href = `/api/xuat-phieu?luot_id=${encodeURIComponent(state.currentTurn.luot_id)}&session_id=${encodeURIComponent(SESSION_ID)}`;
   });
 
   loadInit();
