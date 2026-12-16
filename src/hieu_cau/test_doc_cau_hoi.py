@@ -2,9 +2,19 @@
 
 from copy import deepcopy
 from pathlib import Path
+import tempfile
 import unittest
 
-from src.hieu_cau.doc_cau_hoi import doc_cau_hoi, kiem_tra_csv
+from src.hieu_cau import (
+    CHI_TIEU_V2,
+    PHIEN_BAN_NLP_V2,
+    SYSTEM_PROMPT_QLORA,
+    SYSTEM_PROMPT_QLORA_SHA256,
+    doc_cau_hoi,
+    kiem_tra_csv,
+    lay_hash_system_prompt,
+    nap_danh_muc_tu_csv,
+)
 
 
 class TestDocCauHoi(unittest.TestCase):
@@ -117,6 +127,79 @@ class TestDocCauHoi(unittest.TestCase):
         self.assertEqual(cfo['ma'], ['MWG'])
         self.assertEqual(cfo['chi_tieu'], ['tien_thuan_hdkd'])
         self.assertEqual(cfo['dieu_kien'], ['tien_kinh_doanh_am'])
+
+
+class TestBanVaM0Ngay1(unittest.TestCase):
+    def test_trailing_khong_allowed_and_negation_blocked(self):
+        ok = doc_cau_hoi('Năm 2025, công ty nào có LNST dương nhưng tiền kinh doanh âm không?', ['MWG', 'DGW'])
+        self.assertEqual(ok['trang_thai'], 'san_sang')
+        self.assertEqual(ok['yeu_cau']['dieu_kien'], ['lnst_duong', 'tien_kinh_doanh_am'])
+
+        tra_cuu = doc_cau_hoi('MWG năm 2025 có doanh thu thuần không?')
+        self.assertEqual(tra_cuu['trang_thai'], 'san_sang')
+        self.assertEqual(tra_cuu['yeu_cau']['phep'], 'tra_cuu')
+
+        for blocked in (
+            'Lọc MWG năm 2024 có LNST không dương mà tiền kinh doanh âm',
+            'Doanh thu thuần MWG năm 2025 không tăng so với 2024',
+            'Lọc MWG năm 2024 có LNST dương hoặc tiền kinh doanh âm',
+        ):
+            self.assertEqual(doc_cau_hoi(blocked)['trang_thai'], 'can_hoi_lai')
+
+    def test_financial_abbreviations_not_flagged_as_unknown_tickers(self):
+        ok = doc_cau_hoi('Doanh thu thuần trên BCTC hợp nhất sàn HOSE do KPMG kiểm toán của MWG năm 2025?')
+        self.assertEqual(ok['trang_thai'], 'san_sang')
+        self.assertEqual(ok['yeu_cau']['ma'], ['MWG'])
+
+        ok2 = doc_cau_hoi('Xem tiền thuần từ HĐKD năm 2024 của FRT kiểm toán bởi PWC và EY?')
+        self.assertEqual(ok2['trang_thai'], 'san_sang')
+        self.assertEqual(ok2['yeu_cau']['chi_tieu'], ['tien_thuan_hdkd'])
+
+        unknown = doc_cau_hoi('Doanh thu thuần VCB năm 2025?')
+        self.assertEqual(unknown['trang_thai'], 'can_hoi_lai')
+
+    def test_dynamic_catalog_loading_and_hdkd_alias(self):
+        hdkd = doc_cau_hoi('Tiền thuần từ HĐKD của DGW năm 2025 là bao nhiêu?')
+        self.assertEqual(hdkd['trang_thai'], 'san_sang')
+        self.assertEqual(hdkd['yeu_cau']['chi_tieu'], ['tien_thuan_hdkd'])
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            csv_path = Path(tmpdir) / 'danh_muc.csv'
+            csv_path.write_text(
+                'loai,ma_chuan,ten_hien_thi,ten_goi_khac,don_vi_chuan,ghi_chu\n'
+                'cong_ty,MWG,CTCP Đầu tư Thế Giới Di Động,Thế Giới Di Động; MWG,dong,\n'
+                'chi_tieu,tong_tai_san,Tổng tài sản,Tổng cộng tài sản; TTS,dong,\n'
+                'chi_tieu,von_chu_so_huu,Vốn chủ sở hữu,VCSH; Vốn chủ,dong,\n',
+                encoding='utf-8-sig',
+            )
+            ma_ds, _, chi_tieu_ds = nap_danh_muc_tu_csv(csv_path)
+            self.assertEqual(ma_ds, ('MWG',))
+            self.assertIn('tong_tai_san', chi_tieu_ds)
+            self.assertIn('von_chu_so_huu', chi_tieu_ds)
+            self.assertIn('vcsh', chi_tieu_ds['von_chu_so_huu'])
+
+    def test_silent_failure_guard_catches_unmatched_filter_and_ranking(self):
+        for ambiguous in (
+            'Top 2 công ty có doanh thu thuần cao nhất năm 2025?',
+            'Doanh thu thuần MWG năm 2025 > 50000 tỷ?',
+            'Công ty có doanh thu thuần trên 100000 tỷ năm 2025?',
+        ):
+            res = doc_cau_hoi(ambiguous, ['MWG', 'FRT'])
+            self.assertEqual(res['trang_thai'], 'can_hoi_lai', ambiguous)
+            self.assertEqual(res['truong_can_lam_ro'], ['phep'], ambiguous)
+
+        normal = doc_cau_hoi('Doanh thu thuần trên BCTC của MWG năm 2025?')
+        self.assertEqual(normal['trang_thai'], 'san_sang')
+        self.assertEqual(normal['yeu_cau']['phep'], 'tra_cuu')
+
+    def test_prompts_v2_contract_frozen(self):
+        self.assertEqual(PHIEN_BAN_NLP_V2, 'nlp-v2.0')
+        self.assertEqual(len(CHI_TIEU_V2), 8)
+        self.assertIn('def solve(df):', SYSTEM_PROMPT_QLORA)
+        for suffix in ('*_dong', '*_pct', '*_diem_pct', '*_lan'):
+            self.assertIn(suffix, SYSTEM_PROMPT_QLORA)
+        self.assertEqual(len(SYSTEM_PROMPT_QLORA_SHA256), 64)
+        self.assertEqual(SYSTEM_PROMPT_QLORA_SHA256, lay_hash_system_prompt())
 
 
 if __name__ == '__main__':

@@ -14,15 +14,18 @@ import unicodedata
 
 
 PHIEN_BAN = "huong-de-xuat-0.1"
-MA_MAC_DINH = ("MWG", "FRT", "PNJ", "DGW")
-CONG_TY_TEN_GOI_KHAC = {
+MA_MAC_DINH_GOC = ("MWG", "FRT", "PNJ", "DGW")
+CONG_TY_TEN_GOI_KHAC_MAC_DINH = {
     "MWG": ("the gioi di dong", "tgdd", "mobile world", "bach hoa xanh", "dien may xanh"),
     "FRT": ("fpt retail", "long chau", "fpt shop", "ban le fpt"),
     "PNJ": ("phu nhuan jewelry", "vang bac da quy phu nhuan", "vang phu nhuan"),
     "DGW": ("digiworld", "the gioi so"),
 }
-VIET_TAT_HOP_LE = {"LNST", "LNG", "DTT", "CFO", "VND", "TNDN", "HDKD", "TGDD"}
-CHI_TIEU = {
+VIET_TAT_HOP_LE = {
+    "LNST", "LNG", "DTT", "CFO", "VND", "TNDN", "HDKD", "TGDD",
+    "BCTC", "HOSE", "HNX", "VCSH", "TTS", "HTK", "ROE", "ROA", "KPMG", "PWC", "EY",
+}
+CHI_TIEU_MAC_DINH = {
     "doanh_thu_thuan": (
         "doanh thu thuan ve ban hang va cung cap dich vu",
         "doanh thu ban hang va cung cap dich vu",
@@ -51,11 +54,47 @@ CHI_TIEU = {
         "tien thuan tu hoat dong kinh doanh",
         "tien tu hoat dong kinh doanh",
         "luu chuyen tien thuan tu hdkd",
+        "tien thuan tu hdkd",
+        "tien thuan hdkd",
         "dong tien kinh doanh",
         "tien kinh doanh",
         "cfo",
     ),
 }
+PHU_DINH_HOAC = (
+    "hoac",
+    "khong duong",
+    "khong am",
+    "khong tang",
+    "khong giam",
+    "khong co lai",
+    "khong lai",
+    "khong lo",
+    "khong phai",
+    "khong lon hon",
+    "khong nho hon",
+    "khong bang",
+    "khong dat",
+    "chua co",
+    "chua du",
+    "chua dat",
+)
+DAU_HIEU_LOC_XEP_HANG = (
+    "top",
+    "cao nhat",
+    "thap nhat",
+    "lon nhat",
+    "nho nhat",
+    "am",
+    "duong",
+    "lon hon",
+    "nho hon",
+    "vuot",
+    "toi thieu",
+    "toi da",
+    "it nhat",
+    "nhieu nhat",
+)
 PHEP = {"tra_cuu", "so_sanh", "tang_giam_tien", "tang_giam_phan_tram",
         "xep_hang_giam", "loc_dieu_kien"}
 DIEU_KIEN = {
@@ -71,13 +110,62 @@ def _chuan_hoa(text):
     return " ".join("".join(c for c in text if not unicodedata.combining(c)).split())
 
 
+def nap_danh_muc_tu_csv(duong_dan=None):
+    """Đọc động danh sách mã, công ty và chỉ tiêu từ `data/danh_muc.csv`."""
+    tep = Path(duong_dan) if duong_dan else Path(__file__).resolve().parents[2] / "data" / "danh_muc.csv"
+    ma_ds = list(MA_MAC_DINH_GOC)
+    cong_ty = {k: list(v) for k, v in CONG_TY_TEN_GOI_KHAC_MAC_DINH.items()}
+    chi_tieu = {k: list(v) for k, v in CHI_TIEU_MAC_DINH.items()}
+    if tep.exists():
+        ma_csv = []
+        with tep.open(encoding="utf-8-sig", newline="") as handle:
+            for row in csv.DictReader(handle):
+                loai = (row.get("loai") or "").strip()
+                ma = (row.get("ma_chuan") or "").strip()
+                if not ma:
+                    continue
+                ten_hien_thi = _chuan_hoa(row.get("ten_hien_thi") or "")
+                cac_ten = [ten_hien_thi] if ten_hien_thi else []
+                for muc in (row.get("ten_goi_khac") or "").split(";"):
+                    chuan = _chuan_hoa(muc)
+                    if chuan:
+                        cac_ten.append(chuan)
+                if loai == "cong_ty":
+                    ma_upper = ma.upper()
+                    if ma_upper not in ma_csv:
+                        ma_csv.append(ma_upper)
+                    ds_cu = cong_ty.setdefault(ma_upper, [])
+                    for ten in cac_ten:
+                        if ten != ma_upper.lower() and ten not in ds_cu:
+                            ds_cu.append(ten)
+                elif loai == "chi_tieu":
+                    ds_cu = chi_tieu.setdefault(ma, [])
+                    for ten in cac_ten:
+                        if ten not in ds_cu:
+                            ds_cu.append(ten)
+        if ma_csv:
+            ma_ds = ma_csv
+    cong_ty_chuan = {
+        k: tuple(sorted(dict.fromkeys(v), key=len, reverse=True))
+        for k, v in cong_ty.items()
+    }
+    chi_tieu_chuan = {
+        k: tuple(sorted(dict.fromkeys(v), key=len, reverse=True))
+        for k, v in chi_tieu.items()
+    }
+    return tuple(ma_ds), cong_ty_chuan, chi_tieu_chuan
+
+
+MA_MAC_DINH, CONG_TY_TEN_GOI_KHAC, CHI_TIEU = nap_danh_muc_tu_csv()
+
+
 def _co(text, phrases):
     return any(re.search(r"\b" + re.escape(p) + r"\b", text) for p in phrases)
 
 
 def _don_vi(text):
-    # “Tỷ lệ”, “dòng tiền”, “Thế Giới Di Động”, “hoạt động” không phải yêu cầu đơn vị tiền.
-    text = re.sub(r'\b(?:ty le|dong tien|the gioi di dong|hoat dong)\b', '', text)
+    # “Tỷ lệ”, “dòng tiền”, “Thế Giới Di Động”, “hoạt động”, “cổ đông” không phải đơn vị tiền.
+    text = re.sub(r'\b(?:ty le|dong tien|the gioi di dong|hoat dong|co dong)\b', '', text)
     for words, code in ((('ty', 'ti dong'), 'ty_dong'),
                         (('trieu',), 'trieu_dong'), (('dong',), 'dong')):
         if _co(text, words):
@@ -154,9 +242,12 @@ def doc_cau_hoi(cau_hoi, ma_dang_chon=None, yeu_cau_truoc=None,
 
     if not text:
         return ask(['cau_hoi'], 'Bạn muốn tra cứu hoặc so sánh thông tin gì?')
-    if _co(text, ('quy', 'ban nien', 'rieng le', 'eps', 'roe', 'ebitda', 'tong tai san')):
-        return outside('Hiện chỉ hỗ trợ báo cáo hợp nhất theo năm và bốn chỉ tiêu đã định nghĩa.')
-    if _co(text, ('khong', 'hoac', 'chua')):
+    ngoai_pham_vi_tu_khoa = ['quy', 'ban nien', 'rieng le', 'eps', 'roe', 'roa', 'ebitda', 'p/e', 'p/b']
+    if 'tong_tai_san' not in CHI_TIEU:
+        ngoai_pham_vi_tu_khoa.append('tong tai san')
+    if _co(text, ngoai_pham_vi_tu_khoa):
+        return outside('Hiện chỉ hỗ trợ báo cáo hợp nhất theo năm và các chỉ tiêu trong danh mục đã định nghĩa.')
+    if _co(text, PHU_DINH_HOAC):
         return ask(['phep'], 'Bạn vui lòng viết rõ phép hoặc từng điều kiện cần xét; cách diễn đạt này chưa được hỗ trợ bằng quy tắc.')
 
     hits = []
@@ -224,7 +315,7 @@ def doc_cau_hoi(cau_hoi, ma_dang_chon=None, yeu_cau_truoc=None,
     if filter_intent:
         if re.search(r'(?:lnst|lai sau thue|lai rong|loi nhuan sau thue(?:\s+(?:tndn|thu nhap doanh nghiep))?)\s+duong', text) or _co(text, ('co lai sau thue', 'co lai rong')):
             conditions.append('lnst_duong')
-        if re.search(r'(?:tien kinh doanh|tien thuan tu hoat dong kinh doanh|tien tu hoat dong kinh doanh|dong tien kinh doanh|luu chuyen tien thuan tu hdkd|luu chuyen tien thuan tu hoat dong kinh doanh|cfo)(?: lai)?\s+am', text):
+        if re.search(r'(?:tien kinh doanh|tien thuan tu hoat dong kinh doanh|tien tu hoat dong kinh doanh|dong tien kinh doanh|luu chuyen tien thuan tu hdkd|luu chuyen tien thuan tu hoat dong kinh doanh|tien thuan tu hdkd|tien thuan hdkd|cfo)(?: lai)?\s+am', text):
             conditions.append('tien_kinh_doanh_am')
         if ratio and _co(text, ('giam', 'thap di')) and 'loi_nhuan_gop' in metrics:
             if _co(text, CHI_TIEU['doanh_thu_thuan']) and _co(text, ('tang', 'nhieu doanh thu thuan hon', 'nhieu doanh thu hon')):
@@ -250,6 +341,15 @@ def doc_cau_hoi(cau_hoi, ma_dang_chon=None, yeu_cau_truoc=None,
           or re.search(r'\bso\b', cau_hoi.lower())):
         operation = 'so_sanh'
     else:
+        if (
+            _co(text, DAU_HIEU_LOC_XEP_HANG)
+            or re.search(r'\b(?:tren|duoi)\s+(?:\d|muc\b)', text)
+            or any(ch in cau_hoi for ch in ('>', '<'))
+        ):
+            return ask(
+                ['phep'],
+                'Bạn vui lòng viết rõ phép lọc, xếp hạng hoặc ngưỡng cần xét; câu hỏi này chưa khớp quy tắc mặc định.',
+            )
         operation = 'tra_cuu'
     temporal = operation.startswith('tang_giam') or bool(
         {'doanh_thu_tang', 'ty_le_lai_gop_giam'} & set(conditions))

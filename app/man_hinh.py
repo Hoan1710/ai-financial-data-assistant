@@ -7,12 +7,14 @@ Chạy từ thư mục gốc dự án:
 from __future__ import annotations
 
 import argparse
+from collections import OrderedDict
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import math
 import mimetypes
 from pathlib import Path
+import threading
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 import webbrowser
@@ -37,10 +39,37 @@ def _lam_sach_json(obj: Any) -> Any:
     return obj
 
 
-def tao_bo_xu_ly(phien: PhienLamViec) -> type[BaseHTTPRequestHandler]:
-    """Tạo lớp Handler gắn liền với một phiên làm việc cục bộ."""
+def tao_bo_xu_ly(phien_mac_dinh: PhienLamViec | None = None) -> type[BaseHTTPRequestHandler]:
+    """Tạo lớp Handler hỗ trợ đa phiên (thread-safe, LRU tối đa 64 phiên)."""
+    sessions: OrderedDict[str, PhienLamViec] = OrderedDict()
+    sessions_lock = threading.Lock()
+    max_sessions = 64
+
+    def _lay_phien(session_id: str | None) -> PhienLamViec:
+        sid = (session_id or "").strip()
+        if not sid:
+            if phien_mac_dinh is not None:
+                return phien_mac_dinh
+            sid = "__default__"
+        with sessions_lock:
+            if sid in sessions:
+                sessions.move_to_end(sid)
+                return sessions[sid]
+            phien_moi = PhienLamViec()
+            sessions[sid] = phien_moi
+            while len(sessions) > max_sessions:
+                sessions.popitem(last=False)
+            return phien_moi
 
     class ManHinhHandler(BaseHTTPRequestHandler):
+        def _lay_session_id(self, query: dict[str, list[str]]) -> str | None:
+            sid = self.headers.get("X-Session-Id")
+            if sid and sid.strip():
+                return sid.strip()
+            vals = query.get("session_id")
+            if vals and vals[0].strip():
+                return vals[0].strip()
+            return None
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
             return
 
@@ -90,6 +119,7 @@ def tao_bo_xu_ly(phien: PhienLamViec) -> type[BaseHTTPRequestHandler]:
 
             if path == "/api/init":
                 qs = parse_qs(parsed.query)
+                phien = _lay_phien(self._lay_session_id(qs))
                 ban = (qs.get("ban") or [None])[0]
                 try:
                     self._gui_json(phien.thong_tin_khoi_tao(ban))
@@ -99,6 +129,7 @@ def tao_bo_xu_ly(phien: PhienLamViec) -> type[BaseHTTPRequestHandler]:
 
             if path == "/api/xuat-phieu":
                 qs = parse_qs(parsed.query)
+                phien = _lay_phien(self._lay_session_id(qs))
                 try:
                     luot_id = int((qs.get("luot_id") or ["0"])[0])
                 except ValueError:
@@ -141,10 +172,14 @@ def tao_bo_xu_ly(phien: PhienLamViec) -> type[BaseHTTPRequestHandler]:
                 return
 
             if parsed.path == "/api/bat-dau-lai":
+                qs = parse_qs(parsed.query)
+                phien = _lay_phien(self._lay_session_id(qs))
                 self._gui_json(phien.bat_dau_lai())
                 return
 
             if parsed.path == "/api/hoi":
+                qs = parse_qs(parsed.query)
+                phien = _lay_phien(self._lay_session_id(qs))
                 cau_hoi = data.get("cau_hoi", "")
                 if not isinstance(cau_hoi, str):
                     self._gui_json({"loi": "Câu hỏi phải là chuỗi văn bản."}, HTTPStatus.BAD_REQUEST)
@@ -155,6 +190,7 @@ def tao_bo_xu_ly(phien: PhienLamViec) -> type[BaseHTTPRequestHandler]:
                         ma_dang_chon=data.get("ma_dang_chon"),
                         ban_du_lieu=data.get("ban_du_lieu"),
                         bat_dau_lai=bool(data.get("bat_dau_lai", False)),
+                        che_do=str(data.get("che_do") or "hybrid"),
                     )
                     self._gui_json(ket_qua)
                 except ValueError as err:
@@ -167,8 +203,7 @@ def tao_bo_xu_ly(phien: PhienLamViec) -> type[BaseHTTPRequestHandler]:
 
 
 def khoi_chay_server(host: str = "127.0.0.1", port: int = 8000, mo_trinh_duyet: bool = True) -> None:
-    phien = PhienLamViec()
-    server = ThreadingHTTPServer((host, port), tao_bo_xu_ly(phien))
+    server = ThreadingHTTPServer((host, port), tao_bo_xu_ly())
     actual_port = server.server_address[1]
     url = f"http://{host}:{actual_port}"
     print(f"Đang chạy AI Financial Data Assistant tại {url}")
