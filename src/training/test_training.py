@@ -12,6 +12,8 @@ import pandas as pd
 from src.training.kiem_tra_ro_ri import kiem_tra_ro_ri, loc_mau_ro_ri
 from src.training.prompts import (
     SYSTEM_PROMPT_NLP_V2,
+    SYSTEM_PROMPT_QLORA,
+    SYSTEM_PROMPT_QLORA_SHA256,
     SYSTEM_PROMPT_SHA256,
     build_chatml_sample,
     build_user_prompt,
@@ -19,6 +21,8 @@ from src.training.prompts import (
 )
 from src.training.tao_du_lieu_sft import (
     ROOT_DIR,
+    _convfinqa_table_to_df,
+    _match_numeric_answer,
     build_sft_dataset,
     split_by_conversation,
     verify_code_in_sandbox,
@@ -29,7 +33,30 @@ class TestTrainingPipeline(unittest.TestCase):
     def test_modelfile_contains_exact_system_prompt(self) -> None:
         modelfile = (ROOT_DIR / "src" / "training" / "Modelfile").read_text(encoding="utf-8")
         self.assertIn(SYSTEM_PROMPT_NLP_V2, modelfile)
+        self.assertEqual(SYSTEM_PROMPT_NLP_V2, SYSTEM_PROMPT_QLORA)
+        self.assertEqual(SYSTEM_PROMPT_SHA256, SYSTEM_PROMPT_QLORA_SHA256)
         self.assertEqual(len(SYSTEM_PROMPT_SHA256), 64)
+
+    def test_no_df_head_stub_in_sft_generator_and_convfinqa_conversion(self) -> None:
+        src_text = (ROOT_DIR / "src" / "training" / "tao_du_lieu_sft.py").read_text(encoding="utf-8")
+        self.assertNotIn("return df.head(5)", src_text)
+
+        sample_rec = {
+            "id": "Single_AAPL/2002/page_23.pdf-1",
+            "table": [
+                ["", "2002", "2001"],
+                ["net sales", "$ 5742", "$ 5363"],
+                ["cost of sales", "4139", "4128"],
+            ],
+        }
+        converted = _convfinqa_table_to_df(sample_rec)
+        self.assertIsNotNone(converted)
+        conv_df, ticker, years, metrics_list = converted
+        self.assertEqual(ticker, "AAPL")
+        self.assertEqual(years, [2001, 2002])
+        self.assertEqual(metrics_list, ["net_sales", "cost_of_sales"])
+        self.assertEqual(len(conv_df), 4)
+        self.assertTrue(_match_numeric_answer([{"pct": 14.136}], 0.14136))
 
     def test_validate_nlp_v2_payload(self) -> None:
         valid = {

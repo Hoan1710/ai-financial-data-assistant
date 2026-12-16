@@ -3,15 +3,19 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import pandas as pd
 
 from src.doc_ai.extract_bctc import (
     BCTC_REPORTS,
     _SemanticAliasMatcher,
+    _call_openai_compatible_vlm,
+    _resolve_vlm_config,
     cham_ablation_vlm,
     chuan_hoa_chi_tieu,
     chuan_hoa_gia_tri_va_dau,
@@ -133,6 +137,71 @@ class TestDocAI(unittest.TestCase):
         )
         self.assertFalse(check["sign_ok"])
         self.assertFalse(check["hop_le"])
+
+    def test_resolve_vlm_config_and_openai_compatible_vlm_mock(self) -> None:
+        env = {
+            "GEMINI_API_KEY": "sk-test-dummy-key",
+            "VLM_BASE_URL": "https://api.vilao.ai/v1/",
+            "VLM_MODEL": "bfly/gemini-3.7-flash",
+        }
+        with patch.dict(os.environ, env, clear=True):
+            api_key, base_url, model = _resolve_vlm_config()
+            self.assertEqual(api_key, "sk-test-dummy-key")
+            self.assertEqual(base_url, "https://api.vilao.ai/v1")
+            self.assertEqual(model, "bfly/gemini-3.7-flash")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            img_path = Path(tmp) / "page7.png"
+            img_path.write_bytes(b"\x89PNG\r\n\x1a\nfake")
+
+            captured: dict[str, object] = {}
+
+            class _FakeResp:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, exc_type, exc, tb):
+                    return False
+
+                def read(self) -> bytes:
+                    payload = {
+                        "choices": [
+                            {
+                                "message": {
+                                    "content": '```json\n[{"ma_so":"270","gia_tri_so":100}]\n```'
+                                }
+                            }
+                        ]
+                    }
+                    return json.dumps(payload).encode("utf-8")
+
+            def _fake_urlopen(req, timeout=0):
+                captured["url"] = req.full_url
+                captured["auth"] = req.get_header("Authorization")
+                captured["body"] = json.loads(req.data.decode("utf-8"))
+                captured["timeout"] = timeout
+                return _FakeResp()
+
+            with patch("urllib.request.urlopen", side_effect=_fake_urlopen):
+                items = _call_openai_compatible_vlm(
+                    [(7, img_path)],
+                    "Trích bảng",
+                    api_key="sk-test-dummy-key",
+                    base_url="https://api.vilao.ai/v1",
+                    model_name="bfly/gemini-3.7-flash",
+                    max_retries=1,
+                )
+
+            self.assertEqual(captured["url"], "https://api.vilao.ai/v1/chat/completions")
+            self.assertEqual(captured["auth"], "Bearer sk-test-dummy-key")
+            body = captured["body"]
+            assert isinstance(body, dict)
+            self.assertEqual(body["model"], "bfly/gemini-3.7-flash")
+            self.assertEqual(body["temperature"], 0.0)
+            user_parts = body["messages"][1]["content"]
+            self.assertEqual(user_parts[2]["type"], "image_url")
+            self.assertTrue(user_parts[2]["image_url"]["url"].startswith("data:image/png;base64,"))
+            self.assertEqual(items, [{"ma_so": "270", "gia_tri_so": 100}])
 
 
 if __name__ == "__main__":

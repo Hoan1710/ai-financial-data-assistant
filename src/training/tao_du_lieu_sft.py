@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import ast
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import csv
 import importlib
 import json
@@ -34,6 +35,9 @@ import random
 import re
 from typing import Any
 import unicodedata
+import urllib.error
+import urllib.request
+import zipfile
 
 import numpy as np
 import pandas as pd
@@ -680,111 +684,355 @@ def generate_vn_bctc_candidates(
 
 # ==============================================================================
 # 3. Nạp nguồn Public Cross-domain CHỈ từ split `train` (ConvFinQA & DataBench)
+#    + Teacher Distillation + Execution-Verified Rejection Sampling trên bảng thật
 # ==============================================================================
 
-def load_public_train_samples(limit: int = 400, seed: int = DEFAULT_SEED) -> list[dict[str, Any]]:
-    """Tải CHỈ split `train` của DataBench & ConvFinQA (CẤM tuyệt đối `dev`/`test`) chuyển sang ChatML."""
+_CONVFINQA_ZIP_URL = "https://raw.githubusercontent.com/czyssrs/ConvFinQA/main/data.zip"
+_PUBLIC_CACHE_DIR = ROOT_DIR / "outputs" / "public_cache"
+
+
+def _parse_convfinqa_number(raw: Any) -> float | None:
+    txt = str(raw or "").strip()
+    if not txt or txt in {"-", "--", "—", "n/a", "N/A"}:
+        return None
+    neg = txt.startswith("(") and txt.endswith(")")
+    cleaned = re.sub(r"[^\d.\-]", "", txt.replace(",", "").replace("−", "-"))
+    if not cleaned or cleaned in {"-", "."}:
+        return None
+    try:
+        val = float(cleaned)
+    except ValueError:
+        return None
+    return -abs(val) if neg else val
+
+
+def _convfinqa_table_to_df(record: dict[str, Any]) -> tuple[pd.DataFrame, str, list[int], list[str]] | None:
+    """Chuyển bảng ConvFinQA `train` thành DataFrame chuẩn schema `df(ma, nam, pham_vi, chi_tieu, gia_tri_dong, ma_nguon)`."""
+    table = record.get("table") or []
+    if len(table) < 2 or len(table[0]) < 2:
+        return None
+
+    rec_id = str(record.get("id") or "")
+    ticker_m = re.search(r"Single_([A-Za-z0-9]+)/", rec_id)
+    ticker = ticker_m.group(1).upper() if ticker_m else "CORP"
+
+    header = table[0]
+    col_years: dict[int, int] = {}
+    for c_idx in range(1, len(header)):
+        ym = re.findall(r"\b(?:19|20)\d{2}\b", str(header[c_idx]))
+        if ym:
+            col_years[c_idx] = int(ym[-1])
+    if not col_years:
+        return None
+
+    rows: list[dict[str, Any]] = []
+    seen_keys: set[tuple[str, int, str]] = set()
+    metrics_list: list[str] = []
+    for row in table[1:]:
+        if not row:
+            continue
+        raw_name = str(row[0] or "").strip()
+        if not raw_name:
+            continue
+        slug = re.sub(r"[^a-z0-9]+", "_", raw_name.lower()).strip("_")[:48]
+        if not slug:
+            continue
+        for c_idx, year in col_years.items():
+            if c_idx >= len(row):
+                continue
+            val = _parse_convfinqa_number(row[c_idx])
+            if val is None:
+                continue
+            key = (ticker, year, slug)
+            if key in seen_keys:
+                continue
+            seen_keys.add(key)
+            if slug not in metrics_list:
+                metrics_list.append(slug)
+            rows.append(
+                {
+                    "ma": ticker,
+                    "nam": year,
+                    "pham_vi": "hop_nhat",
+                    "chi_tieu": slug,
+                    "gia_tri_dong": val,
+                    "ma_nguon": f"{ticker}_{year}_{slug}",
+                }
+            )
+    if len(rows) < 2:
+        return None
+    years_sorted = sorted(set(col_years.values()))
+    return pd.DataFrame(rows), ticker, years_sorted, metrics_list
+
+
+def _call_teacher_llm_json(system_prompt: str, user_prompt: str, *, max_tokens: int = 1800) -> Any:
+    """Gọi Teacher LLM qua OpenAI-compatible API trong `.env` (`VLM_BASE_URL`/`OPENAI_BASE_URL`)."""
+    api_key = (
+        os.environ.get("VLM_API_KEY")
+        or os.environ.get("OPENAI_API_KEY")
+        or os.environ.get("GEMINI_API_KEY")
+        or ""
+    ).strip()
+    base_url = (
+        os.environ.get("VLM_BASE_URL")
+        or os.environ.get("OPENAI_BASE_URL")
+        or ""
+    ).strip().rstrip("/")
+    model_name = (
+        os.environ.get("VLM_MODEL")
+        or os.environ.get("OPENAI_MODEL")
+        or "bfly/gemini-3.7-flash"
+    ).strip()
+    if not api_key or not base_url:
+        return None
+
+    payload = {
+        "model": model_name,
+        "temperature": 0.0,
+        "max_tokens": max_tokens,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
+    }
+    req = urllib.request.Request(
+        f"{base_url}/chat/completions",
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "ai-financial-data-assistant/2.0",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    content = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", str(content).strip())
+    return json.loads(cleaned)
+
+
+def _match_numeric_answer(rows: list[dict[str, Any]], gold_ans: Any) -> bool:
+    """Kiểm chứng kết quả chạy Pandas trong Sandbox khớp đáp án chuẩn ConvFinQA `exe_ans_list`."""
+    if not isinstance(gold_ans, (int, float)):
+        return len(rows) > 0
+    gold_f = float(gold_ans)
+    nums: list[float] = []
+    for r in rows:
+        for k, v in r.items():
+            if k in {"nam", "nam_goc", "hang"}:
+                continue
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                nums.append(float(v))
+    for n in nums:
+        for target in (gold_f, gold_f * 100.0):
+            tol = max(1e-2, abs(target) * 0.015)
+            if abs(n - target) <= tol:
+                return True
+    return False
+
+
+def _ensure_convfinqa_train_json(cache_dir: Path = _PUBLIC_CACHE_DIR) -> Path | None:
+    """Chỉ trích xuất đúng `train.json` từ `czyssrs/ConvFinQA` (TUYỆT ĐỐI không chạm `dev.json`/`test.json`)."""
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    train_path = cache_dir / "convfinqa_train.json"
+    if train_path.is_file():
+        return train_path
+    zip_path = cache_dir / "convfinqa_data.zip"
+    if not zip_path.is_file():
+        req = urllib.request.Request(_CONVFINQA_ZIP_URL, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            zip_path.write_bytes(resp.read())
+    with zipfile.ZipFile(zip_path) as zf:
+        for name in zf.namelist():
+            # Khóa cứng chỉ lấy đúng tệp train.json
+            if Path(name).name == "train.json":
+                train_path.write_bytes(zf.read(name))
+                return train_path
+    return None
+
+
+def _distill_one_convfinqa_dialogue(
+    rec: dict[str, Any],
+    hoan_sandbox_fn,
+) -> list[dict[str, Any]]:
+    """Chưng cất 1 chuỗi hội thoại ConvFinQA `train` thành các lượt ChatML đã kiểm chứng Sandbox."""
+    converted = _convfinqa_table_to_df(rec)
+    if converted is None:
+        return []
+    conv_df, ticker, years, metrics_list = converted
+    ann = rec.get("annotation") or {}
+    questions = ann.get("dialogue_break") or []
+    gold_answers = ann.get("exe_ans_list") or []
+    if not questions or len(questions) != len(gold_answers):
+        return []
+
+    teacher_sys = (
+        "You are a Financial Text-to-Pandas Teacher. Given a normalized financial DataFrame `df` "
+        "with columns ['ma', 'nam', 'pham_vi', 'chi_tieu', 'gia_tri_dong', 'ma_nguon'] and a multi-turn "
+        "conversation (up to 4 turns), output a JSON array of objects, one per turn, each having keys:\n"
+        '{"turn": 1, "rewritten_question": "...", "chi_tieu": ["..."], "nam": [2009], '
+        '"pandas_code": "def solve(df):\\n    ..."}\n'
+        "STRICT RULES:\n"
+        "1. `def solve(df):` must return a `pd.DataFrame`.\n"
+        "2. NO `import`, `with`, `while`, `eval`, `exec`, `open`, or attributes starting with `_` (`pd`, `np`, `math` exist).\n"
+        "3. Use suffix `*_dong` for monetary columns and `*_pct` (multiplied by 100) for percentage ratios/changes.\n"
+        "4. Protect division against `<= 0`."
+    )
+    table_preview = conv_df[["ma", "nam", "chi_tieu", "gia_tri_dong"]].to_dict(orient="records")
+    turns_input = [
+        {"turn": idx + 1, "question": q, "expected_numeric_answer": a}
+        for idx, (q, a) in enumerate(zip(questions, gold_answers))
+    ]
+    teacher_user = (
+        f"Ticker `ma`: {ticker} | Available years `nam`: {years}\n"
+        f"Available `chi_tieu` slugs: {metrics_list}\n"
+        f"Rows of `df`: {json.dumps(table_preview, ensure_ascii=False)}\n"
+        f"Dialogue turns: {json.dumps(turns_input, ensure_ascii=False)}"
+    )
+
+    try:
+        pred_turns = _call_teacher_llm_json(teacher_sys, teacher_user, max_tokens=2000)
+    except Exception:
+        return []
+    if not isinstance(pred_turns, list) or len(pred_turns) != len(questions):
+        return []
+
+    rec_slug = re.sub(r"[^A-Za-z0-9_]+", "_", str(rec.get("id") or "cf"))[:32]
+    conv_id = f"pub_cf_conv_{rec_slug}"
+    verified_samples: list[dict[str, Any]] = []
+    history: list[dict[str, Any]] = []
+
+    for idx, (q_orig, gold_ans, pt) in enumerate(zip(questions, gold_answers, pred_turns)):
+        if not isinstance(pt, dict):
+            break
+        code = pt.get("pandas_code")
+        if not isinstance(code, str) or "def solve(df):" not in code:
+            break
+        ok, _, rows = verify_code_in_sandbox(
+            code,
+            conv_df,
+            allow_empty=False,
+            hoan_sandbox_fn=hoan_sandbox_fn,
+        )
+        if not ok or not _match_numeric_answer(rows, gold_ans):
+            break
+
+        rw_q = str(pt.get("rewritten_question") or q_orig).strip()
+        used_metrics = [str(m) for m in (pt.get("chi_tieu") or []) if m in metrics_list] or metrics_list[:2]
+        used_years = [int(y) for y in (pt.get("nam") or years) if isinstance(y, (int, float))]
+        payload = _make_payload(
+            str(q_orig).strip(),
+            rw_q,
+            "san_sang",
+            don_vi="dong",
+            ma=[ticker],
+            nam=used_years,
+            chi_tieu=used_metrics,
+            pandas_code=code,
+        )
+        if validate_nlp_v2_payload(payload):
+            break
+
+        up = build_user_prompt(str(q_orig).strip(), [ticker], history, used_metrics)
+        verified_samples.append(
+            build_chatml_sample(
+                up,
+                payload,
+                sample_id=f"pub_cf_{rec_slug}_t{idx + 1}",
+                conversation_id=conv_id,
+                source="convfinqa_train",
+                category="public_cross_domain",
+                turn_index=idx + 1,
+            )
+        )
+        history.append(
+            {
+                "cau_hoi_viet_lai": rw_q,
+                "ma_da_xet": [ticker],
+                "ma_ket_qua": [ticker],
+                "nam": used_years,
+                "chi_tieu": used_metrics,
+                "tom_tat_bang": f"Kết quả lượt {idx + 1}: {rows[:1]}",
+            }
+        )
+    return verified_samples
+
+
+def load_public_train_samples(
+    limit: int = 400,
+    seed: int = DEFAULT_SEED,
+    *,
+    split: str = "train",
+    hoan_sandbox_fn=None,
+) -> list[dict[str, Any]]:
+    """Tải CHỈ `split == 'train'` của ConvFinQA/DataBench, chưng cất code thật & kiểm chứng Sandbox.
+
+    TUYỆT ĐỐI cấm đụng `dev`/`test`.
+    """
+    assert split == "train", f"Leakage Guard: CẤM tuyệt đối tải split '{split}' vào tập train!"
     if limit <= 0:
         return []
+
+    cache_jsonl = _PUBLIC_CACHE_DIR / f"public_distilled_seed{seed}.jsonl"
+    cached_samples: list[dict[str, Any]] = []
+    if cache_jsonl.is_file():
+        with cache_jsonl.open(encoding="utf-8") as handle:
+            for line in handle:
+                if line.strip():
+                    cached_samples.append(json.loads(line))
+        if len(cached_samples) >= int(limit * 0.75):
+            print(f"[PUBLIC] Nạp {len(cached_samples[:limit])} mẫu public đã kiểm chứng Sandbox từ cache {cache_jsonl.name}.")
+            return cached_samples[:limit]
+
+    samples: list[dict[str, Any]] = []
+    rng = random.Random(seed)
+
+    # 3.1. Thử DataBench `split='train'` (nếu HuggingFace Hub không rate-limit 429)
     try:
         from datasets import load_dataset
-    except ImportError:
-        print("[WARN] Chưa cài `datasets` — bỏ qua bước tải public train (chỉ dùng nguồn VN BCTC).")
-        return []
 
-    rng = random.Random(seed)
-    samples: list[dict[str, Any]] = []
-    half = limit // 2
-
-    # 3.1. DataBench `train` split ONLY
-    try:
-        ds = load_dataset("cardiffnlp/databench", name="qa", split="train")
-        indices = list(range(len(ds)))
-        rng.shuffle(indices)
-        count = 0
-        for idx in indices:
-            if count >= half:
-                break
-            row = ds[idx]
-            question = str(row.get("question") or "").strip()
-            answer = row.get("answer")
-            if not question or answer is None:
-                continue
-            # Lưu dưới dạng mẫu reasoning cấu trúc pandas tham khảo đa miền
-            code = (
-                "def solve(df):\n"
-                "    # Cross-domain tabular QA training pattern (DataBench train split)\n"
-                "    return df.head(5).reset_index(drop=True)"
-            )
-            payload = _make_payload(
-                question,
-                question,
-                "san_sang",
-                don_vi="dong",
-                ma=[],
-                nam=[],
-                chi_tieu=[],
-                pandas_code=code,
-            )
-            up = build_user_prompt(question, [], [], [])
-            samples.append(
-                build_chatml_sample(
-                    up,
-                    payload,
-                    sample_id=f"pub_db_{count:04d}",
-                    conversation_id=f"pub_db_conv_{count:04d}",
-                    source="databench_train",
-                    category="public_cross_domain",
-                )
-            )
-            count += 1
-        print(f"[PUBLIC] Đã nạp {count} mẫu từ DataBench split='train'.")
+        ds_db = load_dataset("cardiffnlp/databench", name="qa", split="train")
+        print(f"[PUBLIC] Đã kết nối DataBench split='train' ({len(ds_db)} câu).")
     except Exception as exc:
-        print(f"[WARN] Không thể tải DataBench split='train': {exc}")
+        print(f"[WARN] Không tải được DataBench split='train' (sẽ dồn quota sang ConvFinQA train): {exc}")
 
-    # 3.2. ConvFinQA `train` split ONLY
+    # 3.2. ConvFinQA `train.json` chính thức (3.037 hội thoại đa lượt kèm bảng & đáp án thật)
     try:
-        ds_cf = load_dataset("FinGPT/fingpt-convfinqa", split="train")
-        indices = list(range(len(ds_cf)))
-        rng.shuffle(indices)
-        count_cf = 0
-        for idx in indices:
-            if count_cf >= (limit - len(samples)):
-                break
-            row = ds_cf[idx]
-            question = str(row.get("input") or row.get("question") or "").strip()
-            if not question:
-                continue
-            code = (
-                "def solve(df):\n"
-                "    # Cross-domain financial dialogue pattern (ConvFinQA train split)\n"
-                "    return df.head(5).reset_index(drop=True)"
+        train_json_path = _ensure_convfinqa_train_json()
+        if train_json_path is not None:
+            raw_conv = json.loads(train_json_path.read_text(encoding="utf-8"))
+            indices = list(range(len(raw_conv)))
+            rng.shuffle(indices)
+
+            # Chọn tối đa ~260 chuỗi hội thoại (~800 lượt hỏi) để đạt đủ quota mẫu đã kiểm chứng Sandbox
+            max_dialogues = max(20, min(len(indices), int(limit * 0.85)))
+            selected_recs = [raw_conv[i] for i in indices[:max_dialogues]]
+            has_api = bool(
+                (os.environ.get("VLM_API_KEY") or os.environ.get("OPENAI_API_KEY") or os.environ.get("GEMINI_API_KEY"))
+                and (os.environ.get("VLM_BASE_URL") or os.environ.get("OPENAI_BASE_URL"))
             )
-            payload = _make_payload(
-                question,
-                question,
-                "san_sang",
-                don_vi="dong",
-                ma=[],
-                nam=[],
-                chi_tieu=[],
-                pandas_code=code,
-            )
-            up = build_user_prompt(question, [], [], [])
-            samples.append(
-                build_chatml_sample(
-                    up,
-                    payload,
-                    sample_id=f"pub_cf_{count_cf:04d}",
-                    conversation_id=f"pub_cf_conv_{count_cf:04d}",
-                    source="convfinqa_train",
-                    category="public_cross_domain",
-                )
-            )
-            count_cf += 1
-        print(f"[PUBLIC] Đã nạp {count_cf} mẫu từ ConvFinQA split='train'.")
+            if has_api:
+                print(f"[PUBLIC] Đang chưng cất {len(selected_recs)} chuỗi ConvFinQA train -> Sandbox verification...")
+                with ThreadPoolExecutor(max_workers=6) as pool:
+                    futures = [pool.submit(_distill_one_convfinqa_dialogue, rec, hoan_sandbox_fn) for rec in selected_recs]
+                    for fut in as_completed(futures):
+                        res_list = fut.result()
+                        if res_list:
+                            samples.extend(res_list)
+                        if len(samples) >= limit:
+                            break
+                samples = samples[:limit]
+                if samples:
+                    _PUBLIC_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+                    with cache_jsonl.open("w", encoding="utf-8") as handle:
+                        for s in samples:
+                            handle.write(json.dumps(s, ensure_ascii=False) + "\n")
+                print(f"[PUBLIC] Đã kiểm chứng Sandbox {len(samples)} lượt ConvFinQA split='train' (cache -> {cache_jsonl.name}).")
+            else:
+                print("[WARN] Thiếu cấu hình VLM_BASE_URL/API key để chưng cất ConvFinQA qua Teacher LLM.")
     except Exception as exc:
-        print(f"[WARN] Không thể tải ConvFinQA split='train': {exc}")
+        print(f"[WARN] Lỗi khi xử lý ConvFinQA split='train': {exc}")
 
     return samples
 
@@ -793,6 +1041,26 @@ def load_public_train_samples(limit: int = 400, seed: int = DEFAULT_SEED) -> lis
 # 4. Semantic Deduplication & Conversation-Grouped 90/10 Split
 # ==============================================================================
 
+def _extract_entity_signature(sample: dict[str, Any]) -> tuple[Any, ...]:
+    """Khóa thực thể `(category, trang_thai, don_vi, ma, nam, chi_tieu, code)` để chỉ gộp các paraphrase cùng tác vụ."""
+    category = str(sample.get("category") or "")
+    try:
+        payload = json.loads(sample["messages"][2]["content"])
+        scope = payload.get("pham_vi_su_dung") or {}
+        return (
+            category,
+            str(payload.get("trang_thai") or ""),
+            str(payload.get("don_vi_hien_thi") or ""),
+            tuple(sorted(str(x) for x in (scope.get("ma") or []))),
+            tuple(sorted(int(x) for x in (scope.get("nam") or []))),
+            tuple(sorted(str(x) for x in (scope.get("chi_tieu") or []))),
+            str(payload.get("pandas_code") or ""),
+            tuple(str(x) for x in (payload.get("truong_can_lam_ro") or [])),
+        )
+    except Exception:
+        return (category,)
+
+
 def deduplicate_samples(
     samples: list[dict[str, Any]],
     *,
@@ -800,7 +1068,7 @@ def deduplicate_samples(
     excluded_questions: list[str] | None = None,
     use_embeddings: bool = True,
 ) -> tuple[list[dict[str, Any]], int]:
-    """Loại mẫu trùng lặp ngữ nghĩa (`cosine_sim > threshold`) và mẫu trùng câu loại trừ (`cau_thu.csv`)."""
+    """Loại mẫu trùng lặp ngữ nghĩa (`sim > threshold` trong cùng nhóm thực thể, hoặc `sim > 0.985` toàn cục) & loại trùng `cau_thu.csv`."""
     if not samples:
         return [], 0
 
@@ -811,25 +1079,35 @@ def deduplicate_samples(
     excl_mat = all_mat[len(questions) :] if excl else None
 
     kept: list[dict[str, Any]] = []
-    kept_vecs: list[np.ndarray] = []
+    kept_vecs_by_sig: dict[tuple[Any, ...], list[np.ndarray]] = defaultdict(list)
+    kept_all_vecs: list[np.ndarray] = []
     dropped = 0
 
     for idx, sample in enumerate(samples):
         vec = q_mat[idx]
-        # Chặn trùng với bộ công khai `cau_thu.csv`
+        # Chặn trùng với bộ công khai `cau_thu.csv` (khớp ngưỡng 0.85 của kiem_tra_ro_ri.py)
         if excl_mat is not None and len(excl_mat) > 0:
             if float((excl_mat @ vec).max()) >= 0.85:
                 dropped += 1
                 continue
-        # Giữ nguyên toàn bộ lượt của các mẫu multi-turn (vì các lượt ngắn như "Còn năm 2024?" có thể giống nhau về mặt bề mặt giữa các hội thoại)
+        # Giữ nguyên toàn bộ lượt tiếp nối của multi-turn (vì câu ngắn kiểu "Còn năm 2024?" cần ngữ cảnh khác nhau)
         is_multiturn_followup = sample.get("category") == "multiturn" and int(sample.get("turn_index", 1)) > 1
-        if kept_vecs and not is_multiturn_followup:
-            sims = np.asarray(kept_vecs, dtype=np.float32) @ vec
-            if float(sims.max()) > threshold:
-                dropped += 1
-                continue
+        if not is_multiturn_followup:
+            sig = _extract_entity_signature(sample)
+            sig_vecs = kept_vecs_by_sig.get(sig)
+            if sig_vecs:
+                sims = np.asarray(sig_vecs, dtype=np.float32) @ vec
+                if float(sims.max()) > threshold:
+                    dropped += 1
+                    continue
+            if kept_all_vecs:
+                global_sims = np.asarray(kept_all_vecs, dtype=np.float32) @ vec
+                if float(global_sims.max()) > 0.985:
+                    dropped += 1
+                    continue
+            kept_vecs_by_sig[sig].append(vec)
+            kept_all_vecs.append(vec)
         kept.append(sample)
-        kept_vecs.append(vec)
 
     return kept, dropped
 
@@ -918,7 +1196,7 @@ def build_sft_dataset(
 
     rng = random.Random(seed)
     raw_vn = generate_vn_bctc_candidates(available_metrics, rng=rng, target_total=vn_target)
-    raw_pub = [] if skip_public else load_public_train_samples(limit=public_limit, seed=seed)
+    raw_pub = [] if skip_public else load_public_train_samples(limit=public_limit, seed=seed, split="train", hoan_sandbox_fn=hoan_sandbox)
     raw_all = raw_vn + raw_pub
 
     # Đọc câu hỏi công khai trong cau_thu.csv để chặn trùng
@@ -1023,9 +1301,10 @@ def main() -> None:
     parser.add_argument("--so-lieu", type=Path, default=DEFAULT_SO_LIEU_V2, help="Đường dẫn data/v2/so_lieu.csv.")
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR, help="Thư mục lưu train_sft.jsonl & val_sft.jsonl (mặc định: outputs/).")
     parser.add_argument("--audit-out", type=Path, default=DEFAULT_AUDIT_OUT, help="Đường dẫn xuất 50 mẫu audit (mặc định: data/sft_sample_50.jsonl).")
+    parser.add_argument("--no-audit-out", action="store_true", help="Không ghi tệp audit 50 mẫu (dùng khi chạy thử nghiệm dry-run).")
     parser.add_argument("--vn-target", type=int, default=1000, help="Số mẫu mục tiêu cho nguồn Tiếng Việt BCTC v2.")
     parser.add_argument("--public-limit", type=int, default=400, help="Số mẫu mục tiêu từ split train ConvFinQA & DataBench.")
-    parser.add_argument("--skip-public", action="store_true", help="Bỏ qua tải tập public HuggingFace (chạy 100% offline).")
+    parser.add_argument("--skip-public", action="store_true", help="Bỏ qua tải tập public HuggingFace (chạy 100%% offline).")
     parser.add_argument("--dedup-threshold", type=float, default=DEFAULT_DEDUP_THRESHOLD, help="Ngưỡng loại trùng cosine similarity (mặc định: 0.92).")
     parser.add_argument("--no-embeddings", action="store_true", help="Dùng fallback char 3-gram thay vì multilingual-e5-small.")
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED, help="Seed cố định (mặc định: 42).")
@@ -1034,7 +1313,7 @@ def main() -> None:
     stats = build_sft_dataset(
         so_lieu_path=args.so_lieu,
         out_dir=args.out_dir,
-        audit_out=args.audit_out,
+        audit_out=None if args.no_audit_out else args.audit_out,
         vn_target=args.vn_target,
         public_limit=args.public_limit,
         skip_public=args.skip_public,
