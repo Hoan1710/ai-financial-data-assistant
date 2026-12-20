@@ -58,5 +58,6 @@ PARAMETER temperature 0
 PARAMETER seed 42
 PARAMETER top_p 1
 PARAMETER num_ctx 4096
+PARAMETER num_predict 1024
 PARAMETER stop "<|im_end|>"
 PARAMETER stop "<|im_start|>"
