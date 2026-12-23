@@ -1,5 +1,6 @@
-"""Phân hệ hiểu câu hỏi tiếng Việt (Baseline M0 và chuẩn hợp đồng NLP v2)."""
+"""Phân hệ hiểu câu hỏi tiếng Việt (Baseline M0 và pipeline Neuro-Symbolic NLP v2)."""
 
+from .bo_dinh_tuyen import CHE_DO_HOP_LE, dinh_tuyen, xu_ly_hieu_cau_v2
 from .doc_cau_hoi import (
     CHI_TIEU,
     CONG_TY_TEN_GOI_KHAC,
@@ -13,6 +14,7 @@ from .doc_cau_hoi import (
 from .prompts import (
     CHI_TIEU_V2,
     MA_MAC_DINH_V2,
+    NLP_V2_REQUIRED_KEYS,
     PHIEN_BAN_NLP_V2,
     SYSTEM_PROMPT_DIRECT_COT,
     SYSTEM_PROMPT_FIX_PANDAS,
@@ -20,14 +22,39 @@ from .prompts import (
     SYSTEM_PROMPT_QLORA_SHA256,
     SYSTEM_PROMPT_REWRITER,
     lay_hash_system_prompt,
+    tao_user_prompt_qlora,
 )
+from .retriever import (
+    MODEL_EMBEDDING_MAC_DINH,
+    NGUONG_OOS_MAC_DINH,
+    SchemaRetriever,
+    lay_retriever,
+    tinh_chinh_nguong_tau,
+    truy_xuat_schema,
+)
+from .sinh_pandas import (
+    FEW_SHOT_M3,
+    _trich_json,
+    chuan_hoa_phan_hoi_nlp_v2,
+    kiem_tra_ollama_san_sang,
+    sinh_direct_cot,
+    sinh_pandas_llm_api,
+    sinh_pandas_qlora_local,
+    sua_code_pandas,
+)
+from .viet_lai_cau import co_tham_chieu_hoi_thoai, viet_lai_cau_hoi
 
 __all__ = [
+    "CHE_DO_HOP_LE",
     "CHI_TIEU",
     "CHI_TIEU_V2",
     "CONG_TY_TEN_GOI_KHAC",
+    "FEW_SHOT_M3",
     "MA_MAC_DINH",
     "MA_MAC_DINH_V2",
+    "MODEL_EMBEDDING_MAC_DINH",
+    "NGUONG_OOS_MAC_DINH",
+    "NLP_V2_REQUIRED_KEYS",
     "PHIEN_BAN",
     "PHIEN_BAN_NLP_V2",
     "SYSTEM_PROMPT_DIRECT_COT",
@@ -35,9 +62,25 @@ __all__ = [
     "SYSTEM_PROMPT_QLORA",
     "SYSTEM_PROMPT_QLORA_SHA256",
     "SYSTEM_PROMPT_REWRITER",
+    "SchemaRetriever",
     "VIET_TAT_HOP_LE",
+    "_trich_json",
+    "chuan_hoa_phan_hoi_nlp_v2",
+    "co_tham_chieu_hoi_thoai",
+    "dinh_tuyen",
     "doc_cau_hoi",
     "kiem_tra_csv",
+    "kiem_tra_ollama_san_sang",
     "lay_hash_system_prompt",
+    "lay_retriever",
     "nap_danh_muc_tu_csv",
+    "sinh_direct_cot",
+    "sinh_pandas_llm_api",
+    "sinh_pandas_qlora_local",
+    "sua_code_pandas",
+    "tao_user_prompt_qlora",
+    "tinh_chinh_nguong_tau",
+    "truy_xuat_schema",
+    "viet_lai_cau_hoi",
+    "xu_ly_hieu_cau_v2",
 ]

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import json
+from typing import Any
 
 
 PHIEN_BAN_NLP_V2 = "nlp-v2.0"
@@ -79,3 +81,37 @@ def lay_hash_system_prompt(prompt: str = SYSTEM_PROMPT_QLORA) -> str:
 
 
 SYSTEM_PROMPT_QLORA_SHA256 = lay_hash_system_prompt(SYSTEM_PROMPT_QLORA)
+
+NLP_V2_REQUIRED_KEYS = (
+    "phien_ban_mau",
+    "che_do",
+    "cau_hoi_goc",
+    "cau_hoi_viet_lai",
+    "trang_thai",
+    "truong_can_lam_ro",
+    "thong_diep",
+    "don_vi_hien_thi",
+    "pham_vi_su_dung",
+    "pandas_code",
+    "yeu_cau",
+)
+
+
+def tao_user_prompt_qlora(
+    cau_hoi: str,
+    ma_dang_chon: list[str] | None = None,
+    lich_su: list[dict[str, Any]] | None = None,
+    schema_hint: list[str] | None = None,
+) -> str:
+    """Định dạng phần `user` khớp nguyên văn với `src.training.prompts.build_user_prompt`."""
+    parts = [f"Câu hỏi: {cau_hoi.strip()}"]
+    selected = [str(m).strip().upper() for m in (ma_dang_chon or []) if str(m).strip()]
+    parts.append(f"Mã đang chọn trên giao diện: {json.dumps(selected, ensure_ascii=False)}")
+    if schema_hint:
+        parts.append(f"Chỉ tiêu gợi ý liên quan: {json.dumps(list(schema_hint), ensure_ascii=False)}")
+    if lich_su:
+        recent = lich_su[-4:]
+        parts.append(f"Lịch sử hội thoại gần nhất (tối đa 4 lượt): {json.dumps(recent, ensure_ascii=False)}")
+    else:
+        parts.append("Lịch sử hội thoại gần nhất (tối đa 4 lượt): []")
+    return "\n".join(parts)

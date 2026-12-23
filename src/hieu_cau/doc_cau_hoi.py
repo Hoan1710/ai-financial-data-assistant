@@ -164,8 +164,12 @@ def _co(text, phrases):
 
 
 def _don_vi(text):
-    # “Tỷ lệ”, “dòng tiền”, “Thế Giới Di Động”, “hoạt động”, “cổ đông” không phải đơn vị tiền.
-    text = re.sub(r'\b(?:ty le|dong tien|the gioi di dong|hoat dong|co dong)\b', '', text)
+    # “Tỷ lệ”, “tỷ suất”, “tỷ trọng”, “công ty”, “dòng tiền”, “Thế Giới Di Động”, “hoạt động”, “cổ đông” không phải đơn vị tiền.
+    text = re.sub(
+        r'\b(?:ty le|ty suat|ty trong|cong ty|dong tien|the gioi di dong|hoat dong|co dong)\b',
+        '',
+        text,
+    )
     for words, code in ((('ty', 'ti dong'), 'ty_dong'),
                         (('trieu',), 'trieu_dong'), (('dong',), 'dong')):
         if _co(text, words):
