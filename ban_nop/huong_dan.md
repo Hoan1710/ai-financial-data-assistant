@@ -7,7 +7,7 @@ Cập nhật 03/12/2026. Dự án đã có CSV thật của Đức, bộ nối c
 Mở CMD, chạy lần lượt:
 
 ```cmd
-cd /d C:\Users\Acer\Downloads\NLP-BTL\ai-financial-data-assistant
+cd ai-financial-data-assistant
 python -m pip install -r requirements.txt
 python -m app.man_hinh
 ```

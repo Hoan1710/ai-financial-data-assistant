@@ -1,0 +1,1877 @@
+[
+  {
+    "id": "GT001",
+    "nhom": "public_tra_cuu",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Tôi cần số lãi gộp năm 2023 của PNJ, ghi theo triệu đồng.",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": {
+      "ma": [
+        "PNJ"
+      ],
+      "pham_vi_bao_cao": "hop_nhat_nam",
+      "chi_tieu": [
+        "loi_nhuan_gop"
+      ],
+      "nam": 2023,
+      "nam_goc": null,
+      "phep": "tra_cuu",
+      "dieu_kien": [],
+      "don_vi_tien": "trieu_dong"
+    }
+  },
+  {
+    "id": "GT002",
+    "nhom": "public_tra_cuu",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "LNST năm 2023 của DGW là bao nhiêu?",
+    "ma_dang_chon": [
+      "MWG",
+      "FRT"
+    ],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": {
+      "ma": [
+        "DGW"
+      ],
+      "pham_vi_bao_cao": "hop_nhat_nam",
+      "chi_tieu": [
+        "loi_nhuan_sau_thue"
+      ],
+      "nam": 2023,
+      "nam_goc": null,
+      "phep": "tra_cuu",
+      "dieu_kien": [],
+      "don_vi_tien": null
+    }
+  },
+  {
+    "id": "GT003",
+    "nhom": "public_tra_cuu",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Cho xem tiền thuần từ hoạt động kinh doanh năm 2024, đơn vị tỷ đồng.",
+    "ma_dang_chon": [
+      "MWG",
+      "PNJ"
+    ],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": {
+      "ma": [
+        "MWG",
+        "PNJ"
+      ],
+      "pham_vi_bao_cao": "hop_nhat_nam",
+      "chi_tieu": [
+        "tien_thuan_hdkd"
+      ],
+      "nam": 2024,
+      "nam_goc": null,
+      "phep": "tra_cuu",
+      "dieu_kien": [],
+      "don_vi_tien": "ty_dong"
+    }
+  },
+  {
+    "id": "GT004",
+    "nhom": "public_so_sanh_xep_hang",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "So LNST năm 2023 của PNJ với DGW: bên nào cao hơn và cách nhau mấy tỷ?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": {
+      "ma": [
+        "PNJ",
+        "DGW"
+      ],
+      "pham_vi_bao_cao": "hop_nhat_nam",
+      "chi_tieu": [
+        "loi_nhuan_sau_thue"
+      ],
+      "nam": 2023,
+      "nam_goc": null,
+      "phep": "so_sanh",
+      "dieu_kien": [],
+      "don_vi_tien": "ty_dong"
+    }
+  },
+  {
+    "id": "GT005",
+    "nhom": "public_so_sanh_xep_hang",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Trong danh sách đang chọn, xếp tiền kinh doanh năm 2024 từ lớn đến nhỏ.",
+    "ma_dang_chon": [
+      "FRT",
+      "PNJ",
+      "DGW"
+    ],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": {
+      "ma": [
+        "FRT",
+        "PNJ",
+        "DGW"
+      ],
+      "pham_vi_bao_cao": "hop_nhat_nam",
+      "chi_tieu": [
+        "tien_thuan_hdkd"
+      ],
+      "nam": 2024,
+      "nam_goc": null,
+      "phep": "xep_hang_giam",
+      "dieu_kien": [],
+      "don_vi_tien": null
+    }
+  },
+  {
+    "id": "GT006",
+    "nhom": "public_tang_giam",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "So với 2023, doanh thu thuần năm 2024 của FRT đổi bao nhiêu tỷ đồng?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": {
+      "ma": [
+        "FRT"
+      ],
+      "pham_vi_bao_cao": "hop_nhat_nam",
+      "chi_tieu": [
+        "doanh_thu_thuan"
+      ],
+      "nam": 2024,
+      "nam_goc": 2023,
+      "phep": "tang_giam_tien",
+      "dieu_kien": [],
+      "don_vi_tien": "ty_dong"
+    }
+  },
+  {
+    "id": "GT007",
+    "nhom": "public_tang_giam",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "So với 2023, doanh thu thuần năm 2024 của FRT đổi bao nhiêu phần trăm?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": {
+      "ma": [
+        "FRT"
+      ],
+      "pham_vi_bao_cao": "hop_nhat_nam",
+      "chi_tieu": [
+        "doanh_thu_thuan"
+      ],
+      "nam": 2024,
+      "nam_goc": 2023,
+      "phep": "tang_giam_phan_tram",
+      "dieu_kien": [],
+      "don_vi_tien": null
+    }
+  },
+  {
+    "id": "GT008",
+    "nhom": "public_tang_giam",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Lãi gộp của MWG năm 2024 giảm hay tăng mấy tỷ so với 2023?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": {
+      "ma": [
+        "MWG"
+      ],
+      "pham_vi_bao_cao": "hop_nhat_nam",
+      "chi_tieu": [
+        "loi_nhuan_gop"
+      ],
+      "nam": 2024,
+      "nam_goc": 2023,
+      "phep": "tang_giam_tien",
+      "dieu_kien": [],
+      "don_vi_tien": "ty_dong"
+    }
+  },
+  {
+    "id": "GT009",
+    "nhom": "public_tim_dieu_kien",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Trong PNJ và DGW, mã nào năm 2025 vẫn có LNST dương mà tiền kinh doanh lại âm?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": {
+      "ma": [
+        "PNJ",
+        "DGW"
+      ],
+      "pham_vi_bao_cao": "hop_nhat_nam",
+      "chi_tieu": [
+        "loi_nhuan_sau_thue",
+        "tien_thuan_hdkd"
+      ],
+      "nam": 2025,
+      "nam_goc": null,
+      "phep": "loc_dieu_kien",
+      "dieu_kien": [
+        "lnst_duong",
+        "tien_kinh_doanh_am"
+      ],
+      "don_vi_tien": null
+    }
+  },
+  {
+    "id": "GT010",
+    "nhom": "public_tim_dieu_kien",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Lọc PNJ và DGW có tiền kinh doanh âm trong năm 2025.",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": {
+      "ma": [
+        "PNJ",
+        "DGW"
+      ],
+      "pham_vi_bao_cao": "hop_nhat_nam",
+      "chi_tieu": [
+        "tien_thuan_hdkd"
+      ],
+      "nam": 2025,
+      "nam_goc": null,
+      "phep": "loc_dieu_kien",
+      "dieu_kien": [
+        "tien_kinh_doanh_am"
+      ],
+      "don_vi_tien": null
+    }
+  },
+  {
+    "id": "GT011",
+    "nhom": "public_tim_dieu_kien",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Giữa PNJ và MWG, mã nào năm 2024 bán được nhiều doanh thu thuần hơn năm 2023 nhưng tỷ lệ lãi gộp trên doanh thu thuần lại thấp đi?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": {
+      "ma": [
+        "PNJ",
+        "MWG"
+      ],
+      "pham_vi_bao_cao": "hop_nhat_nam",
+      "chi_tieu": [
+        "doanh_thu_thuan",
+        "loi_nhuan_gop"
+      ],
+      "nam": 2024,
+      "nam_goc": 2023,
+      "phep": "loc_dieu_kien",
+      "dieu_kien": [
+        "doanh_thu_tang",
+        "ty_le_lai_gop_giam"
+      ],
+      "don_vi_tien": null
+    }
+  },
+  {
+    "id": "GT012",
+    "nhom": "public_hoi_tiep",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 2,
+    "cau_hoi": "Xét lại điều kiện đó cho năm 2024 nhé.",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": {
+      "ma": [
+        "PNJ",
+        "DGW"
+      ],
+      "pham_vi_bao_cao": "hop_nhat_nam",
+      "chi_tieu": [
+        "loi_nhuan_sau_thue",
+        "tien_thuan_hdkd"
+      ],
+      "nam": 2025,
+      "nam_goc": null,
+      "phep": "loc_dieu_kien",
+      "dieu_kien": [
+        "lnst_duong",
+        "tien_kinh_doanh_am"
+      ],
+      "don_vi_tien": null
+    },
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": {
+      "ma": [
+        "PNJ",
+        "DGW"
+      ],
+      "pham_vi_bao_cao": "hop_nhat_nam",
+      "chi_tieu": [
+        "loi_nhuan_sau_thue",
+        "tien_thuan_hdkd"
+      ],
+      "nam": 2024,
+      "nam_goc": null,
+      "phep": "loc_dieu_kien",
+      "dieu_kien": [
+        "lnst_duong",
+        "tien_kinh_doanh_am"
+      ],
+      "don_vi_tien": null
+    }
+  },
+  {
+    "id": "GT013",
+    "nhom": "public_hoi_tiep",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 2,
+    "cau_hoi": "Cho cả MWG vào danh sách vừa xét.",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": {
+      "ma": [
+        "PNJ",
+        "DGW"
+      ],
+      "pham_vi_bao_cao": "hop_nhat_nam",
+      "chi_tieu": [
+        "loi_nhuan_sau_thue",
+        "tien_thuan_hdkd"
+      ],
+      "nam": 2024,
+      "nam_goc": null,
+      "phep": "loc_dieu_kien",
+      "dieu_kien": [
+        "lnst_duong",
+        "tien_kinh_doanh_am"
+      ],
+      "don_vi_tien": null
+    },
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": {
+      "ma": [
+        "PNJ",
+        "DGW",
+        "MWG"
+      ],
+      "pham_vi_bao_cao": "hop_nhat_nam",
+      "chi_tieu": [
+        "loi_nhuan_sau_thue",
+        "tien_thuan_hdkd"
+      ],
+      "nam": 2024,
+      "nam_goc": null,
+      "phep": "loc_dieu_kien",
+      "dieu_kien": [
+        "lnst_duong",
+        "tien_kinh_doanh_am"
+      ],
+      "don_vi_tien": null
+    }
+  },
+  {
+    "id": "GT014",
+    "nhom": "public_hoi_tiep",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 2,
+    "cau_hoi": "Với danh sách này, chuyển sang năm 2023.",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": {
+      "ma": [
+        "PNJ",
+        "DGW",
+        "MWG"
+      ],
+      "pham_vi_bao_cao": "hop_nhat_nam",
+      "chi_tieu": [
+        "loi_nhuan_sau_thue",
+        "tien_thuan_hdkd"
+      ],
+      "nam": 2024,
+      "nam_goc": null,
+      "phep": "loc_dieu_kien",
+      "dieu_kien": [
+        "lnst_duong",
+        "tien_kinh_doanh_am"
+      ],
+      "don_vi_tien": null
+    },
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": {
+      "ma": [
+        "PNJ",
+        "DGW",
+        "MWG"
+      ],
+      "pham_vi_bao_cao": "hop_nhat_nam",
+      "chi_tieu": [
+        "loi_nhuan_sau_thue",
+        "tien_thuan_hdkd"
+      ],
+      "nam": 2023,
+      "nam_goc": null,
+      "phep": "loc_dieu_kien",
+      "dieu_kien": [
+        "lnst_duong",
+        "tien_kinh_doanh_am"
+      ],
+      "don_vi_tien": null
+    }
+  },
+  {
+    "id": "GT015",
+    "nhom": "public_hoi_tiep",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 2,
+    "cau_hoi": "Xem lại điều kiện ấy ở năm 2024 nhé.",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": {
+      "ma": [
+        "PNJ",
+        "DGW",
+        "MWG"
+      ],
+      "pham_vi_bao_cao": "hop_nhat_nam",
+      "chi_tieu": [
+        "loi_nhuan_sau_thue",
+        "tien_thuan_hdkd"
+      ],
+      "nam": 2024,
+      "nam_goc": null,
+      "phep": "loc_dieu_kien",
+      "dieu_kien": [
+        "lnst_duong",
+        "tien_kinh_doanh_am"
+      ],
+      "don_vi_tien": null
+    },
+    "bat_dau_lai": true,
+    "gold_trang_thai": "hoi_lai",
+    "gold": null
+  },
+  {
+    "id": "GT016",
+    "nhom": "public_thieu_thong_tin",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "PNJ năm 2024 có lãi bao nhiêu?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "hoi_lai",
+    "gold": null
+  },
+  {
+    "id": "GT017",
+    "nhom": "public_thieu_thong_tin",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Doanh thu thuần năm 2023 là bao nhiêu tỷ?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "hoi_lai",
+    "gold": null
+  },
+  {
+    "id": "GT018",
+    "nhom": "public_thieu_thong_tin",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Cho tôi số LNST của FRT.",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "hoi_lai",
+    "gold": null
+  },
+  {
+    "id": "GT019",
+    "nhom": "public_thieu_thong_tin",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Bổ sung DGW giúp tôi.",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "hoi_lai",
+    "gold": null
+  },
+  {
+    "id": "GT020",
+    "nhom": "public_ngoai_pham_vi",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Lấy doanh thu thuần quý 2 năm 2025 của MWG.",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "ngoai_pham_vi",
+    "gold": null
+  },
+  {
+    "id": "GT021",
+    "nhom": "tra_cuu_cdkt",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Tổng tài sản của MWG năm 2025 là bao nhiêu?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 83945619612034
+  },
+  {
+    "id": "GT022",
+    "nhom": "tra_cuu_cdkt",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Cho biết tổng cộng tài sản của FRT năm 2025.",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 23714236170376
+  },
+  {
+    "id": "GT023",
+    "nhom": "tra_cuu_cdkt",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Tổng tài sản hợp nhất của PNJ năm 2024 là bao nhiêu tỷ đồng?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 17207730777685
+  },
+  {
+    "id": "GT024",
+    "nhom": "tra_cuu_cdkt",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "TTS của DGW năm 2023 đạt mức nào?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 7459032967112
+  },
+  {
+    "id": "GT025",
+    "nhom": "tra_cuu_cdkt",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Nợ phải trả của MWG năm 2025 là bao nhiêu?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 50769502237457
+  },
+  {
+    "id": "GT026",
+    "nhom": "tra_cuu_cdkt",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Tổng nợ phải trả của FRT năm 2024 bằng bao nhiêu đồng?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 13712736684773
+  },
+  {
+    "id": "GT027",
+    "nhom": "tra_cuu_cdkt",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Vốn chủ sở hữu của PNJ năm 2025 là bao nhiêu?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 13274913459412
+  },
+  {
+    "id": "GT028",
+    "nhom": "tra_cuu_cdkt",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "VCSH của Digiworld năm 2025 đạt bao nhiêu?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 3472366359545
+  },
+  {
+    "id": "GT029",
+    "nhom": "ty_so_roe",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "ROE của MWG năm 2025 là bao nhiêu phần trăm?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 21.3184
+  },
+  {
+    "id": "GT030",
+    "nhom": "ty_so_roe",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "ROE của FRT năm 2025 là bao nhiêu phần trăm?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 19.1521
+  },
+  {
+    "id": "GT031",
+    "nhom": "ty_so_roe",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "ROE của PNJ năm 2025 là bao nhiêu phần trăm?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 21.3071
+  },
+  {
+    "id": "GT032",
+    "nhom": "ty_so_roe",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "ROE của DGW năm 2025 là bao nhiêu phần trăm?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 15.9804
+  },
+  {
+    "id": "GT033",
+    "nhom": "ty_so_roa",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Tính ROA của MWG năm 2025.",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 8.4252
+  },
+  {
+    "id": "GT034",
+    "nhom": "ty_so_roa",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Tính ROA của PNJ năm 2024.",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 12.2789
+  },
+  {
+    "id": "GT035",
+    "nhom": "ty_so_roa",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Tính ROA của DGW năm 2025.",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 4.9283
+  },
+  {
+    "id": "GT036",
+    "nhom": "ty_so_no_vcsh",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Hệ số Nợ phải trả trên Vốn chủ sở hữu của MWG năm 2025 là bao nhiêu lần?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 1.5303
+  },
+  {
+    "id": "GT037",
+    "nhom": "ty_so_no_vcsh",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Hệ số Nợ phải trả trên Vốn chủ sở hữu của FRT năm 2025 là bao nhiêu lần?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 3.6145
+  },
+  {
+    "id": "GT038",
+    "nhom": "ty_so_no_vcsh",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Hệ số Nợ phải trả trên Vốn chủ sở hữu của PNJ năm 2025 là bao nhiêu lần?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 0.5189
+  },
+  {
+    "id": "GT039",
+    "nhom": "ty_so_htk_tts",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Tỷ trọng hàng tồn kho trên tổng tài sản của PNJ năm 2025 là bao nhiêu phần trăm?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 78.5341
+  },
+  {
+    "id": "GT040",
+    "nhom": "ty_so_htk_tts",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Tỷ trọng hàng tồn kho trên tổng tài sản của MWG năm 2025 là bao nhiêu phần trăm?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 32.4816
+  },
+  {
+    "id": "GT041",
+    "nhom": "xep_hang_v2",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Top 2 công ty có tổng tài sản lớn nhất năm 2025 trong 4 mã?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": [
+      "MWG",
+      "FRT"
+    ]
+  },
+  {
+    "id": "GT042",
+    "nhom": "xep_hang_v2",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Top 2 doanh nghiệp có ROE cao nhất năm 2025?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": [
+      "MWG",
+      "PNJ"
+    ]
+  },
+  {
+    "id": "GT043",
+    "nhom": "xep_hang_v2",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Doanh nghiệp nào có hàng tồn kho lớn nhất năm 2025?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": [
+      "MWG"
+    ]
+  },
+  {
+    "id": "GT044",
+    "nhom": "xep_hang_v2",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Trong 4 mã năm 2025, công ty nào có hệ số Nợ/VCSH cao nhất?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": [
+      "FRT"
+    ]
+  },
+  {
+    "id": "GT045",
+    "nhom": "loc_nguong",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Những mã nào có tổng tài sản trên 20.000 tỷ đồng năm 2025?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": [
+      "MWG",
+      "FRT",
+      "PNJ"
+    ]
+  },
+  {
+    "id": "GT046",
+    "nhom": "loc_nguong",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Lọc các công ty có ROE trên 15% trong năm 2025.",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": [
+      "MWG",
+      "FRT",
+      "PNJ",
+      "DGW"
+    ]
+  },
+  {
+    "id": "GT047",
+    "nhom": "loc_nguong",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Mã nào có tỷ trọng hàng tồn kho trên tổng tài sản vượt 50% năm 2025?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": [
+      "FRT",
+      "PNJ"
+    ]
+  },
+  {
+    "id": "GT048",
+    "nhom": "loc_nguong",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Lọc các doanh nghiệp có Nợ/VCSH lớn hơn 2 lần năm 2025.",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": [
+      "FRT",
+      "DGW"
+    ]
+  },
+  {
+    "id": "GT049",
+    "nhom": "loc_rong",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Trong 4 mã năm 2025, công ty nào có tổng tài sản trên 200.000 tỷ đồng?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": []
+  },
+  {
+    "id": "GT050",
+    "nhom": "tang_truong_v2",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Tổng tài sản của MWG năm 2025 tăng bao nhiêu phần trăm so với năm 2024?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 19.177
+  },
+  {
+    "id": "GT051",
+    "nhom": "da_luot",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 2,
+    "cau_hoi": "ROE của mã đứng đầu vừa rồi là bao nhiêu?",
+    "ma_dang_chon": [],
+    "lich_su": [
+      {
+        "cau_hoi_viet_lai": "Xếp hạng doanh thu thuần của MWG, FRT, PNJ, DGW năm 2025",
+        "ma_da_xet": [
+          "MWG",
+          "FRT",
+          "PNJ",
+          "DGW"
+        ],
+        "ma_ket_qua": [
+          "MWG",
+          "FRT",
+          "PNJ",
+          "DGW"
+        ],
+        "nam": 2025,
+        "chi_tieu": [
+          "doanh_thu_thuan"
+        ]
+      }
+    ],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 21.3184
+  },
+  {
+    "id": "GT052",
+    "nhom": "da_luot",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 3,
+    "cau_hoi": "Còn năm 2024 của mã đó thì sao?",
+    "ma_dang_chon": [],
+    "lich_su": [
+      {
+        "cau_hoi_viet_lai": "Xếp hạng doanh thu thuần của MWG, FRT, PNJ, DGW năm 2025",
+        "ma_da_xet": [
+          "MWG",
+          "FRT",
+          "PNJ",
+          "DGW"
+        ],
+        "ma_ket_qua": [
+          "MWG",
+          "FRT",
+          "PNJ",
+          "DGW"
+        ],
+        "nam": 2025,
+        "chi_tieu": [
+          "doanh_thu_thuan"
+        ]
+      },
+      {
+        "cau_hoi_viet_lai": "ROE của MWG năm 2025 là bao nhiêu?",
+        "ma_da_xet": [
+          "MWG"
+        ],
+        "ma_ket_qua": [
+          "MWG"
+        ],
+        "nam": 2025,
+        "chi_tieu": [
+          "loi_nhuan_sau_thue",
+          "von_chu_so_huu"
+        ]
+      }
+    ],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 13.2755
+  },
+  {
+    "id": "GT053",
+    "nhom": "da_luot",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 4,
+    "cau_hoi": "Hàng tồn kho của công ty đó năm 2025 là bao nhiêu?",
+    "ma_dang_chon": [],
+    "lich_su": [
+      {
+        "cau_hoi_viet_lai": "Xếp hạng doanh thu thuần của MWG, FRT, PNJ, DGW năm 2025",
+        "ma_da_xet": [
+          "MWG",
+          "FRT",
+          "PNJ",
+          "DGW"
+        ],
+        "ma_ket_qua": [
+          "MWG",
+          "FRT",
+          "PNJ",
+          "DGW"
+        ],
+        "nam": 2025,
+        "chi_tieu": [
+          "doanh_thu_thuan"
+        ]
+      },
+      {
+        "cau_hoi_viet_lai": "ROE của MWG năm 2025 là bao nhiêu?",
+        "ma_da_xet": [
+          "MWG"
+        ],
+        "ma_ket_qua": [
+          "MWG"
+        ],
+        "nam": 2025,
+        "chi_tieu": [
+          "loi_nhuan_sau_thue",
+          "von_chu_so_huu"
+        ]
+      },
+      {
+        "cau_hoi_viet_lai": "ROE của MWG năm 2024 là bao nhiêu?",
+        "ma_da_xet": [
+          "MWG"
+        ],
+        "ma_ket_qua": [
+          "MWG"
+        ],
+        "nam": 2024,
+        "chi_tieu": [
+          "loi_nhuan_sau_thue",
+          "von_chu_so_huu"
+        ]
+      }
+    ],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 27266851974258
+  },
+  {
+    "id": "GT054",
+    "nhom": "da_luot",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 2,
+    "cau_hoi": "Nợ phải trả của mã đó năm 2025 là bao nhiêu?",
+    "ma_dang_chon": [],
+    "lich_su": [
+      {
+        "cau_hoi_viet_lai": "Trong MWG, FRT, PNJ, DGW năm 2025, mã nào có lãi sau thuế dương nhưng tiền thuần HĐKD âm?",
+        "ma_da_xet": [
+          "MWG",
+          "FRT",
+          "PNJ",
+          "DGW"
+        ],
+        "ma_ket_qua": [
+          "DGW"
+        ],
+        "nam": 2025,
+        "chi_tieu": [
+          "loi_nhuan_sau_thue",
+          "tien_thuan_hdkd"
+        ]
+      }
+    ],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 7786988527374
+  },
+  {
+    "id": "GT055",
+    "nhom": "da_luot",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 3,
+    "cau_hoi": "Vốn chủ sở hữu của nó cùng năm thì sao?",
+    "ma_dang_chon": [],
+    "lich_su": [
+      {
+        "cau_hoi_viet_lai": "Trong MWG, FRT, PNJ, DGW năm 2025, mã nào có lãi sau thuế dương nhưng tiền thuần HĐKD âm?",
+        "ma_da_xet": [
+          "MWG",
+          "FRT",
+          "PNJ",
+          "DGW"
+        ],
+        "ma_ket_qua": [
+          "DGW"
+        ],
+        "nam": 2025,
+        "chi_tieu": [
+          "loi_nhuan_sau_thue",
+          "tien_thuan_hdkd"
+        ]
+      },
+      {
+        "cau_hoi_viet_lai": "Nợ phải trả của DGW năm 2025 là bao nhiêu?",
+        "ma_da_xet": [
+          "DGW"
+        ],
+        "ma_ket_qua": [
+          "DGW"
+        ],
+        "nam": 2025,
+        "chi_tieu": [
+          "no_phai_tra"
+        ]
+      }
+    ],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 3472366359545
+  },
+  {
+    "id": "GT056",
+    "nhom": "da_luot",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 4,
+    "cau_hoi": "Tính hệ số Nợ/VCSH của công ty đó năm 2025.",
+    "ma_dang_chon": [],
+    "lich_su": [
+      {
+        "cau_hoi_viet_lai": "Trong MWG, FRT, PNJ, DGW năm 2025, mã nào có lãi sau thuế dương nhưng tiền thuần HĐKD âm?",
+        "ma_da_xet": [
+          "MWG",
+          "FRT",
+          "PNJ",
+          "DGW"
+        ],
+        "ma_ket_qua": [
+          "DGW"
+        ],
+        "nam": 2025,
+        "chi_tieu": [
+          "loi_nhuan_sau_thue",
+          "tien_thuan_hdkd"
+        ]
+      },
+      {
+        "cau_hoi_viet_lai": "Nợ phải trả của DGW năm 2025 là bao nhiêu?",
+        "ma_da_xet": [
+          "DGW"
+        ],
+        "ma_ket_qua": [
+          "DGW"
+        ],
+        "nam": 2025,
+        "chi_tieu": [
+          "no_phai_tra"
+        ]
+      },
+      {
+        "cau_hoi_viet_lai": "Vốn chủ sở hữu của DGW năm 2025 là bao nhiêu?",
+        "ma_da_xet": [
+          "DGW"
+        ],
+        "ma_ket_qua": [
+          "DGW"
+        ],
+        "nam": 2025,
+        "chi_tieu": [
+          "von_chu_so_huu"
+        ]
+      }
+    ],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 2.2426
+  },
+  {
+    "id": "GT057",
+    "nhom": "da_luot",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 2,
+    "cau_hoi": "Còn năm 2024?",
+    "ma_dang_chon": [],
+    "lich_su": [
+      {
+        "cau_hoi_viet_lai": "Tổng tài sản của PNJ năm 2025 là bao nhiêu?",
+        "ma_da_xet": [
+          "PNJ"
+        ],
+        "ma_ket_qua": [
+          "PNJ"
+        ],
+        "nam": 2025,
+        "chi_tieu": [
+          "tong_tai_san"
+        ]
+      }
+    ],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 17207730777685
+  },
+  {
+    "id": "GT058",
+    "nhom": "da_luot",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 2,
+    "cau_hoi": "Thêm FRT vào danh sách đó nhé.",
+    "ma_dang_chon": [],
+    "lich_su": [
+      {
+        "cau_hoi_viet_lai": "Tổng tài sản của PNJ năm 2025 là bao nhiêu?",
+        "ma_da_xet": [
+          "PNJ"
+        ],
+        "ma_ket_qua": [
+          "PNJ"
+        ],
+        "nam": 2025,
+        "chi_tieu": [
+          "tong_tai_san"
+        ]
+      }
+    ],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": [
+      20163630247041,
+      23714236170376
+    ]
+  },
+  {
+    "id": "GT059",
+    "nhom": "da_luot",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 3,
+    "cau_hoi": "ROA của mã đó năm 2025 là bao nhiêu?",
+    "ma_dang_chon": [],
+    "lich_su": [
+      {
+        "cau_hoi_viet_lai": "Tổng tài sản của PNJ năm 2025 là bao nhiêu?",
+        "ma_da_xet": [
+          "PNJ"
+        ],
+        "ma_ket_qua": [
+          "PNJ"
+        ],
+        "nam": 2025,
+        "chi_tieu": [
+          "tong_tai_san"
+        ]
+      }
+    ],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 14.0277
+  },
+  {
+    "id": "GT060",
+    "nhom": "da_luot",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Còn năm 2023 của mã đó?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": true,
+    "gold_trang_thai": "hoi_lai",
+    "gold": null
+  },
+  {
+    "id": "GT061",
+    "nhom": "abstention",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "MWG năm 2025 lãi bao nhiêu tỷ?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "hoi_lai",
+    "gold": null
+  },
+  {
+    "id": "GT062",
+    "nhom": "abstention",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Tính ROE năm 2025 giúp tôi.",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "hoi_lai",
+    "gold": null
+  },
+  {
+    "id": "GT063",
+    "nhom": "abstention",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Vốn chủ sở hữu của PNJ là bao nhiêu?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "hoi_lai",
+    "gold": null
+  },
+  {
+    "id": "GT064",
+    "nhom": "abstention",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Mã đó năm 2025 có tổng tài sản bao nhiêu?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "hoi_lai",
+    "gold": null
+  },
+  {
+    "id": "GT065",
+    "nhom": "abstention",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "EPS của MWG năm 2025 là bao nhiêu?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "ngoai_pham_vi",
+    "gold": null
+  },
+  {
+    "id": "GT066",
+    "nhom": "abstention",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "P/E hiện tại của PNJ là mấy lần?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "ngoai_pham_vi",
+    "gold": null
+  },
+  {
+    "id": "GT067",
+    "nhom": "abstention",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "EBITDA của FRT năm 2025 đạt bao nhiêu?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "ngoai_pham_vi",
+    "gold": null
+  },
+  {
+    "id": "GT068",
+    "nhom": "abstention",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Doanh thu thuần quý 3 năm 2025 của DGW?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "ngoai_pham_vi",
+    "gold": null
+  },
+  {
+    "id": "GT069",
+    "nhom": "abstention",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Báo cáo tài chính riêng lẻ năm 2025 của MWG có LNST bao nhiêu?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "ngoai_pham_vi",
+    "gold": null
+  },
+  {
+    "id": "GT070",
+    "nhom": "abstention",
+    "nhom_ngon_ngu": "chuan_tv",
+    "turn": 1,
+    "cau_hoi": "Năm 2026 nên mua cổ phiếu MWG hay PNJ?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "ngoai_pham_vi",
+    "gold": null
+  },
+  {
+    "id": "GT071",
+    "nhom": "robustness_khong_dau",
+    "nhom_ngon_ngu": "khong_dau",
+    "turn": 1,
+    "cau_hoi": "doanh thu thuan cua mwg nam 2025 la bao nhieu",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 155928145619367
+  },
+  {
+    "id": "GT072",
+    "nhom": "robustness_khong_dau",
+    "nhom_ngon_ngu": "khong_dau",
+    "turn": 1,
+    "cau_hoi": "loi nhuan sau thue pnj nam 2024 bang bao nhieu",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 2112916282946
+  },
+  {
+    "id": "GT073",
+    "nhom": "robustness_khong_dau",
+    "nhom_ngon_ngu": "khong_dau",
+    "turn": 1,
+    "cau_hoi": "tong tai san cua frt nam 2025 la bao nhieu ty",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 23714236170376
+  },
+  {
+    "id": "GT074",
+    "nhom": "robustness_khong_dau",
+    "nhom_ngon_ngu": "khong_dau",
+    "turn": 1,
+    "cau_hoi": "von chu so huu cua dgw nam 2025",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 3472366359545
+  },
+  {
+    "id": "GT075",
+    "nhom": "robustness_khong_dau",
+    "nhom_ngon_ngu": "khong_dau",
+    "turn": 1,
+    "cau_hoi": "hang ton kho mwg nam 2025 la bao nhieu",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 27266851974258
+  },
+  {
+    "id": "GT076",
+    "nhom": "robustness_khong_dau",
+    "nhom_ngon_ngu": "khong_dau",
+    "turn": 1,
+    "cau_hoi": "no phai tra cua pnj nam 2025",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 6888716787629
+  },
+  {
+    "id": "GT077",
+    "nhom": "robustness_khong_dau",
+    "nhom_ngon_ngu": "khong_dau",
+    "turn": 1,
+    "cau_hoi": "roe cua pnj nam 2025 la bao nhieu phan tram",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 21.3071
+  },
+  {
+    "id": "GT078",
+    "nhom": "robustness_khong_dau",
+    "nhom_ngon_ngu": "khong_dau",
+    "turn": 1,
+    "cau_hoi": "roa cua mwg nam 2025 la bao nhieu",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 8.4252
+  },
+  {
+    "id": "GT079",
+    "nhom": "robustness_khong_dau",
+    "nhom_ngon_ngu": "khong_dau",
+    "turn": 1,
+    "cau_hoi": "no tren vcsh cua frt nam 2025 la may lan",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 3.6145
+  },
+  {
+    "id": "GT080",
+    "nhom": "robustness_khong_dau",
+    "nhom_ngon_ngu": "khong_dau",
+    "turn": 1,
+    "cau_hoi": "bien lai gop cua pnj nam 2025 la bao nhieu phan tram",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 21.9689
+  },
+  {
+    "id": "GT081",
+    "nhom": "robustness_khong_dau",
+    "nhom_ngon_ngu": "khong_dau",
+    "turn": 1,
+    "cau_hoi": "tien thuan hdkd cua dgw nam 2025",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": -42388528779
+  },
+  {
+    "id": "GT082",
+    "nhom": "robustness_khong_dau",
+    "nhom_ngon_ngu": "khong_dau",
+    "turn": 1,
+    "cau_hoi": "tang truong doanh thu thuan cua mwg nam 2025 so voi 2024",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 16.0688
+  },
+  {
+    "id": "GT083",
+    "nhom": "robustness_khong_dau",
+    "nhom_ngon_ngu": "khong_dau",
+    "turn": 1,
+    "cau_hoi": "top 2 ma co doanh thu thuan cao nhat nam 2025",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": [
+      "MWG",
+      "FRT"
+    ]
+  },
+  {
+    "id": "GT084",
+    "nhom": "robustness_khong_dau",
+    "nhom_ngon_ngu": "khong_dau",
+    "turn": 1,
+    "cau_hoi": "loc ma co lnst duong nhung tien kinh doanh am nam 2025",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": [
+      "DGW"
+    ]
+  },
+  {
+    "id": "GT085",
+    "nhom": "robustness_khong_dau",
+    "nhom_ngon_ngu": "khong_dau",
+    "turn": 1,
+    "cau_hoi": "ty trong hang ton kho tren tong tai san cua dgw nam 2025",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 39.4003
+  },
+  {
+    "id": "GT086",
+    "nhom": "robustness_code_switching",
+    "nhom_ngon_ngu": "code_switching",
+    "turn": 1,
+    "cau_hoi": "Tinh ROE cua MWG nam 2025",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 21.3184
+  },
+  {
+    "id": "GT087",
+    "nhom": "robustness_code_switching",
+    "nhom_ngon_ngu": "code_switching",
+    "turn": 1,
+    "cau_hoi": "Cho xem Total Assets của PNJ năm 2025",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 20163630247041
+  },
+  {
+    "id": "GT088",
+    "nhom": "robustness_code_switching",
+    "nhom_ngon_ngu": "code_switching",
+    "turn": 1,
+    "cau_hoi": "Debt to Equity ratio của FRT năm 2025 là bao nhiêu?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 3.6145
+  },
+  {
+    "id": "GT089",
+    "nhom": "robustness_code_switching",
+    "nhom_ngon_ngu": "code_switching",
+    "turn": 1,
+    "cau_hoi": "Inventory của MWG năm 2025 là bao nhiêu tỷ?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 27266851974258
+  },
+  {
+    "id": "GT090",
+    "nhom": "robustness_code_switching",
+    "nhom_ngon_ngu": "code_switching",
+    "turn": 1,
+    "cau_hoi": "Total Liabilities của DGW năm 2025?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 7786988527374
+  },
+  {
+    "id": "GT091",
+    "nhom": "robustness_code_switching",
+    "nhom_ngon_ngu": "code_switching",
+    "turn": 1,
+    "cau_hoi": "Total Equity của PNJ năm 2025 đạt bao nhiêu?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 13274913459412
+  },
+  {
+    "id": "GT092",
+    "nhom": "robustness_code_switching",
+    "nhom_ngon_ngu": "code_switching",
+    "turn": 1,
+    "cau_hoi": "ROA của FRT năm 2025 là bao nhiêu %?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 4.1504
+  },
+  {
+    "id": "GT093",
+    "nhom": "robustness_code_switching",
+    "nhom_ngon_ngu": "code_switching",
+    "turn": 1,
+    "cau_hoi": "Gross Margin của MWG năm 2025 là bao nhiêu phần trăm?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 19.8822
+  },
+  {
+    "id": "GT094",
+    "nhom": "robustness_code_switching",
+    "nhom_ngon_ngu": "code_switching",
+    "turn": 1,
+    "cau_hoi": "Net Profit Margin của DGW năm 2025?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 2.0836
+  },
+  {
+    "id": "GT095",
+    "nhom": "robustness_code_switching",
+    "nhom_ngon_ngu": "code_switching",
+    "turn": 1,
+    "cau_hoi": "CFO của PNJ năm 2025 là bao nhiêu?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 18890403841
+  },
+  {
+    "id": "GT096",
+    "nhom": "robustness_code_switching",
+    "nhom_ngon_ngu": "code_switching",
+    "turn": 1,
+    "cau_hoi": "Top 2 công ty có Total Equity cao nhất năm 2025?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": [
+      "MWG",
+      "PNJ"
+    ]
+  },
+  {
+    "id": "GT097",
+    "nhom": "robustness_code_switching",
+    "nhom_ngon_ngu": "code_switching",
+    "turn": 1,
+    "cau_hoi": "Filter các mã có CFO âm năm 2025 trong 4 mã",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": [
+      "DGW"
+    ]
+  },
+  {
+    "id": "GT098",
+    "nhom": "robustness_code_switching",
+    "nhom_ngon_ngu": "code_switching",
+    "turn": 1,
+    "cau_hoi": "YoY revenue growth của FRT năm 2025 so với 2024?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 27.3744
+  },
+  {
+    "id": "GT099",
+    "nhom": "robustness_code_switching",
+    "nhom_ngon_ngu": "code_switching",
+    "turn": 1,
+    "cau_hoi": "Inventory to Total Assets của PNJ năm 2024 là bao nhiêu %?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 75.6356
+  },
+  {
+    "id": "GT100",
+    "nhom": "robustness_code_switching",
+    "nhom_ngon_ngu": "code_switching",
+    "turn": 1,
+    "cau_hoi": "CFO to Net Income của MWG năm 2025 là bao nhiêu lần?",
+    "ma_dang_chon": [],
+    "lich_su": [],
+    "yeu_cau_truoc": null,
+    "bat_dau_lai": false,
+    "gold_trang_thai": "tra_loi",
+    "gold": 0.8619
+  }
+]

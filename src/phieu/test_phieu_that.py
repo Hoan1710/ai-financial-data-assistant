@@ -30,8 +30,8 @@ class TestPhieuThat(unittest.TestCase):
         _, html = sinh_phieu_html(record)
         self.assertEqual(record, before)
         self.assertEqual(snapshot(html), record["ket_qua"])
-        self.assertIn("554,8972 tỷ đồng", html)
-        self.assertIn("-42,3885 tỷ đồng", html)
+        self.assertIn("554,90 tỷ đồng", html)
+        self.assertIn("-42,39 tỷ đồng", html)
         self.assertIn("DGW_2025_tien_thuan_hdkd", html)
         self.assertNotIn("SỐ MINH HỌA", html)
 

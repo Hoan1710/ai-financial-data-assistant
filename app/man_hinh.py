@@ -101,6 +101,11 @@ def tao_bo_xu_ly(phien_mac_dinh: PhienLamViec | None = None) -> type[BaseHTTPReq
             parsed = urlparse(self.path)
             path = parsed.path
 
+            if path == "/favicon.ico":
+                self.send_response(HTTPStatus.NO_CONTENT)
+                self.end_headers()
+                return
+
             if path == "/" or path == "/index.html":
                 self._gui_tep(STATIC_DIR / "index.html", "text/html; charset=utf-8")
                 return
@@ -109,7 +114,7 @@ def tao_bo_xu_ly(phien_mac_dinh: PhienLamViec | None = None) -> type[BaseHTTPReq
                 rel = path[len("/static/"):]
                 tep = (STATIC_DIR / rel).resolve()
                 if STATIC_DIR.resolve() not in tep.parents or not tep.is_file():
-                    self.send_error(HTTPStatus.NOT_FOUND, "Không tìm thấy tệp tĩnh")
+                    self._gui_json({"loi": "Không tìm thấy tệp tĩnh"}, HTTPStatus.NOT_FOUND)
                     return
                 ctype = "text/css; charset=utf-8" if tep.suffix == ".css" else (
                     "application/javascript; charset=utf-8" if tep.suffix == ".js" else None
@@ -133,11 +138,11 @@ def tao_bo_xu_ly(phien_mac_dinh: PhienLamViec | None = None) -> type[BaseHTTPReq
                 try:
                     luot_id = int((qs.get("luot_id") or ["0"])[0])
                 except ValueError:
-                    self.send_error(HTTPStatus.BAD_REQUEST, "Mã lượt không hợp lệ")
+                    self._gui_json({"loi": "Mã lượt không hợp lệ"}, HTTPStatus.BAD_REQUEST)
                     return
                 ban_ghi = phien.lay_luot(luot_id)
                 if not ban_ghi:
-                    self.send_error(HTTPStatus.NOT_FOUND, "Không tìm thấy lượt kết quả để xuất phiếu")
+                    self._gui_json({"loi": "Không tìm thấy lượt kết quả để xuất phiếu"}, HTTPStatus.NOT_FOUND)
                     return
                 ten_file, noi_dung = sinh_phieu_html(ban_ghi)
                 body = noi_dung.encode("utf-8")
@@ -154,12 +159,12 @@ def tao_bo_xu_ly(phien_mac_dinh: PhienLamViec | None = None) -> type[BaseHTTPReq
                 ten_file = unquote(path[len("/api/pdf/"):])
                 tep = (PDF_DIR / ten_file).resolve()
                 if PDF_DIR.resolve() not in tep.parents or not tep.is_file():
-                    self.send_error(HTTPStatus.NOT_FOUND, "Không tìm thấy báo cáo PDF cục bộ")
+                    self._gui_json({"loi": "Không tìm thấy báo cáo PDF cục bộ"}, HTTPStatus.NOT_FOUND)
                     return
                 self._gui_tep(tep, "application/pdf")
                 return
 
-            self.send_error(HTTPStatus.NOT_FOUND, "Đường dẫn không tồn tại")
+            self._gui_json({"loi": "Đường dẫn không tồn tại"}, HTTPStatus.NOT_FOUND)
 
         def do_POST(self) -> None:  # noqa: N802
             parsed = urlparse(self.path)
@@ -197,7 +202,7 @@ def tao_bo_xu_ly(phien_mac_dinh: PhienLamViec | None = None) -> type[BaseHTTPReq
                     self._gui_json({"loi": str(err)}, HTTPStatus.BAD_REQUEST)
                 return
 
-            self.send_error(HTTPStatus.NOT_FOUND, "API không tồn tại")
+            self._gui_json({"loi": "API không tồn tại"}, HTTPStatus.NOT_FOUND)
 
     return ManHinhHandler
 
