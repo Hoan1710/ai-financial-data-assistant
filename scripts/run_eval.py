@@ -20,6 +20,7 @@ import time
 from typing import Any
 
 import numpy as np
+import pandas as pd
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
@@ -27,6 +28,7 @@ if str(ROOT_DIR) not in sys.path:
 
 from src.tinh_so.du_lieu import nap_danh_muc_ma, nap_du_lieu
 from src.tinh_so.ket_noi import xu_ly_cau_hoi_v2
+from src.tinh_so.sandbox_pandas import thuc_thi_sandbox
 
 
 VALID_SUITES = ("vn_bctc", "databench_lite", "convfinqa")
@@ -55,11 +57,23 @@ def _chon_thu_muc_du_lieu(data_dir: str | None) -> tuple[Path, str]:
     return ROOT_DIR / "data" / "v1", "v1"
 
 
-def _nap_bo_de_vn_bctc(golden_path: Path, limit: int | None, seed: int) -> list[dict[str, Any]]:
-    """Nạp `golden_test_100.json` hoặc fallback sang `src/hieu_cau/cau_thu.csv` khi smoke-test."""
+def _nap_bo_de_vn_bctc(
+    golden_path: Path,
+    limit: int | None,
+    seed: int,
+    ext_mod: Any | None = None,
+) -> list[dict[str, Any]]:
+    """Nạp `golden_test_100.json` (qua `external_eval.nap_vn_bctc`) hoặc fallback `cau_thu.csv`."""
     if golden_path.is_file() and golden_path.suffix.lower() == ".json":
-        raw = json.loads(golden_path.read_text(encoding="utf-8-sig"))
-        items = raw["items"] if isinstance(raw, dict) and "items" in raw else raw
+        if ext_mod is not None and callable(getattr(ext_mod, "nap_vn_bctc", None)):
+            try:
+                items = ext_mod.nap_vn_bctc(golden_path)
+            except ValueError:
+                raw = json.loads(golden_path.read_text(encoding="utf-8-sig"))
+                items = raw["items"] if isinstance(raw, dict) and "items" in raw else raw
+        else:
+            raw = json.loads(golden_path.read_text(encoding="utf-8-sig"))
+            items = raw["items"] if isinstance(raw, dict) and "items" in raw else raw
         records = []
         for idx, item in enumerate(items, start=1):
             records.append({
@@ -69,7 +83,7 @@ def _nap_bo_de_vn_bctc(golden_path: Path, limit: int | None, seed: int) -> list[
                 "lich_su": item.get("lich_su") or [],
                 "yeu_cau_truoc": item.get("yeu_cau_truoc"),
                 "bat_dau_lai": bool(item.get("bat_dau_lai", False)),
-                "gold": item.get("gold"),
+                "gold": item.get("gold") if "gold" in item else item.get("dap_an"),
                 "gold_trang_thai": item.get("gold_trang_thai") or item.get("trang_thai_mong_doi"),
                 "turn": int(item.get("turn", 1)),
                 "nhom_ngon_ngu": item.get("nhom_ngon_ngu", "chuan_tv"),
@@ -156,10 +170,11 @@ def _cham_mau_vn_bctc(
 
     bang = ket_qua.get("bang") or []
     gold = item.get("gold")
+    khop_fn = getattr(ext_mod, "khop_gia_tri", None) if ext_mod is not None else None
     ea_ok = False
     if isinstance(gold, (int, float)) and not isinstance(gold, bool):
         ea_ok = any(
-            _so_khop_so(v, gold)
+            (khop_fn(v, gold) if callable(khop_fn) else _so_khop_so(v, gold))
             for row in bang if isinstance(row, dict)
             for v in row.values()
         )
@@ -276,8 +291,8 @@ def chay_suite_vn_bctc(
     so_lieu, nguon = nap_du_lieu(thu_muc_dl)
     ma_hop_le = nap_danh_muc_ma(ROOT_DIR / "data" / "danh_muc.csv")
     golden_path = Path(golden_file) if golden_file else (ROOT_DIR / "danh_gia" / "golden_test_100.json")
-    items = _nap_bo_de_vn_bctc(golden_path, limit=limit, seed=seed)
     ext_mod = _tai_external_eval()
+    items = _nap_bo_de_vn_bctc(golden_path, limit=limit, seed=seed, ext_mod=ext_mod)
 
     log_dir.mkdir(parents=True, exist_ok=True)
     bang_tong_hop: list[dict[str, Any]] = []
@@ -359,32 +374,158 @@ def chay_suite_vn_bctc(
     return bang_tong_hop
 
 
+def _bang_sang_dataframe(table_obj: Any) -> pd.DataFrame:
+    """Chuyển bảng từ DataBench/ConvFinQA (list[list], list[dict], dict) sang DataFrame."""
+    if isinstance(table_obj, pd.DataFrame):
+        return table_obj.copy()
+    if isinstance(table_obj, list) and table_obj:
+        if isinstance(table_obj[0], dict):
+            return pd.DataFrame(table_obj)
+        if isinstance(table_obj[0], list) and len(table_obj) >= 2:
+            headers = [str(h).strip() or f"col_{i}" for i, h in enumerate(table_obj[0])]
+            return pd.DataFrame(table_obj[1:], columns=headers)
+    if isinstance(table_obj, dict):
+        return pd.DataFrame(table_obj)
+    return pd.DataFrame()
+
+
+def _trich_gia_tri_du_doan(bang: list[dict[str, Any]] | None) -> Any:
+    if not bang:
+        return None
+    if len(bang) == 1 and isinstance(bang[0], dict):
+        vals = list(bang[0].values())
+        return vals[-1] if vals else None
+    return bang
+
+
 def chay_external_suite(
     suite: str,
     modes: list[str],
     *,
     seed: int,
     limit: int | None,
+    input_file: str | None,
     log_dir: Path,
     resume: bool,
+    timeout_s: float,
+    use_subprocess: bool,
 ) -> list[dict[str, Any]]:
-    """Ủy quyền nạp đề và chấm chuẩn cho `danh_gia/external_eval.py` của Hưởng."""
+    """Nạp đề và chấm chuẩn qua `danh_gia/external_eval.py` của Hưởng."""
     _dat_seed(seed)
     ext_mod = _tai_external_eval()
     if ext_mod is None:
         raise RuntimeError(
-            f"Chưa tìm thấy `danh_gia/external_eval.py` để chạy suite `{suite}`. "
-            "Cần đồng bộ nhánh của Hưởng trước khi chạy external benchmark."
+            f"Chưa tìm thấy `danh_gia/external_eval.py` để chạy suite `{suite}`."
         )
-    runner = getattr(ext_mod, f"chay_{suite}", None) or getattr(ext_mod, f"run_{suite}", None)
-    if not callable(runner):
-        raise RuntimeError(
-            f"`danh_gia/external_eval.py` chưa có hàm `chay_{suite}` / `run_{suite}`."
-        )
-    return runner(modes=modes, seed=seed, limit=limit, log_dir=str(log_dir), resume=resume)
+
+    if suite == "databench_lite":
+        gioi_han = limit if limit is not None else 250
+        items = ext_mod.nap_databench_lite(input_file, gioi_han=gioi_han, seed=seed)
+    elif suite == "convfinqa":
+        if not input_file:
+            default_cfq = ROOT_DIR / "danh_gia" / "convfinqa_dev.json"
+            if not default_cfq.is_file():
+                raise RuntimeError(
+                    "Cần truyền `--input-file <đường_dẫn_convfinqa_dev.json>` "
+                    "hoặc đặt tệp tại `danh_gia/convfinqa_dev.json`."
+                )
+            input_file = str(default_cfq)
+        gioi_han = limit if limit is not None else 200
+        items = ext_mod.nap_convfinqa_dev(input_file, gioi_han_luot=gioi_han, seed=seed)
+    else:
+        raise ValueError(f"External suite không hợp lệ: {suite}")
+
+    from src.hieu_cau.bo_dinh_tuyen import dinh_tuyen
+
+    khop_fn = ext_mod.khop_gia_tri
+    log_dir.mkdir(parents=True, exist_ok=True)
+    bang_tong_hop: list[dict[str, Any]] = []
+
+    for mode in modes:
+        log_path = log_dir / f"{suite}_{mode}_preds.jsonl"
+        da_chay = _doc_jsonl_da_chay(log_path) if resume else {}
+        open_mode = "a" if resume and log_path.is_file() else "w"
+        ket_qua_mode: list[dict[str, Any]] = []
+
+        with log_path.open(open_mode, encoding="utf-8") as log_f:
+            for idx, item in enumerate(items, start=1):
+                item_id = str(item.get("id") or f"{suite}_{item.get('doc_id', idx)}_{item.get('turn', idx)}")
+                if resume and item_id in da_chay:
+                    ket_qua_mode.append(da_chay[item_id])
+                    continue
+
+                question = str(item.get("question") or item.get("cau_hoi") or "")
+                gold = item.get("answer") if "answer" in item else item.get("gold")
+                history = item.get("history") or []
+                df_item = _bang_sang_dataframe(item.get("table"))
+
+                t0 = time.perf_counter()
+                loi_str: str | None = None
+                pred_val: Any = None
+                pandas_code: str | None = None
+                cau_hoi_viet_lai = question
+                ea_ok = False
+                pa_ok = False
+                hallucinated = False
+
+                try:
+                    phan_hoi = dinh_tuyen(
+                        cau_hoi=question,
+                        lich_su=history,
+                        che_do=mode,
+                    )
+                    cau_hoi_viet_lai = str(phan_hoi.get("cau_hoi_viet_lai") or question)
+                    pandas_code = phan_hoi.get("pandas_code")
+                    if mode == "direct_cot":
+                        pred_val = phan_hoi.get("dap_an") or _trich_gia_tri_du_doan(phan_hoi.get("bang"))
+                    elif isinstance(pandas_code, str) and pandas_code.strip():
+                        bang = thuc_thi_sandbox(
+                            pandas_code,
+                            df_item,
+                            timeout_s=timeout_s,
+                            use_subprocess=use_subprocess,
+                        )
+                        pred_val = _trich_gia_tri_du_doan(bang)
+                    ea_ok = bool(khop_fn(pred_val, gold))
+                    pa_ok = ea_ok and (mode != "direct_cot")
+                    hallucinated = (mode == "direct_cot") and not ea_ok
+                except Exception as exc:  # noqa: BLE001 — mọi lỗi tính 0 điểm trong mẫu số
+                    loi_str = f"{type(exc).__name__}: {exc}"[:500]
+
+                latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+                rec = {
+                    "id": item_id,
+                    "suite": suite,
+                    "mode": mode,
+                    "cau_hoi": question,
+                    "cau_hoi_viet_lai": cau_hoi_viet_lai,
+                    "pandas_code": pandas_code,
+                    "so_vong_sua": 0,
+                    "pred": pred_val,
+                    "gold": gold,
+                    "pa_ok": pa_ok,
+                    "ea_ok": ea_ok,
+                    "hallucinated": hallucinated,
+                    "abstention_pred": False,
+                    "abstention_gold": False,
+                    "turn": int(item.get("turn", 1)),
+                    "latency_ms": latency_ms,
+                    "loi": loi_str,
+                }
+                log_f.write(json.dumps(rec, ensure_ascii=False, allow_nan=False) + "\n")
+                log_f.flush()
+                ket_qua_mode.append(rec)
+
+        bang_tong_hop.append(_tong_hop_chi_so(suite, mode, seed, ket_qua_mode))
+
+    return bang_tong_hop
 
 
 def ghi_csv_tong_hop(out_path: Path, rows: list[dict[str, Any]]) -> None:
+    ext_mod = _tai_external_eval()
+    if ext_mod is not None and callable(getattr(ext_mod, "xuat_bao_cao_csv", None)):
+        ext_mod.xuat_bao_cao_csv(rows, out_path)
+        return
     out_path.parent.mkdir(parents=True, exist_ok=True)
     if not rows:
         return
@@ -403,6 +544,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--data-dir", default=None)
     parser.add_argument("--golden-file", default=None)
+    parser.add_argument("--input-file", default=None, help="Tệp JSON/JSONL cục bộ cho databench_lite / convfinqa")
     parser.add_argument("--log-dir", default=str(ROOT_DIR / "danh_gia" / "logs"))
     parser.add_argument("--out", required=True)
     parser.add_argument("--resume", action="store_true")
@@ -434,8 +576,11 @@ def main(argv: list[str] | None = None) -> int:
             modes,
             seed=args.seed,
             limit=args.limit,
+            input_file=args.input_file,
             log_dir=log_dir,
             resume=args.resume,
+            timeout_s=args.timeout,
+            use_subprocess=args.use_subprocess,
         )
 
     out_path = Path(args.out)
