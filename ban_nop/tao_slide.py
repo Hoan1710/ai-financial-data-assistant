@@ -23,12 +23,12 @@ def main():
     noi = Path(__file__).resolve().parent
     slides = json.loads((noi / "slide_noi_dung.json").read_text(encoding="utf-8-sig"))
     c = canvas.Canvas(str(noi / "slide.pdf"), pagesize=(1280, 720))
-    c.setTitle("AI Financial Data Assistant - Dữ liệu thật v1")
-    c.setAuthor("Đỗ Duy Hưng - 24022346")
+    c.setTitle("AI Financial Data Assistant - Neuro-Symbolic v2")
+    c.setAuthor("Nhom AI Financial Data Assistant")
     styles = {
-        "title": ParagraphStyle("title", fontName="ArialBold", fontSize=36, leading=46, textColor=HexColor("#133641")),
-        "sub": ParagraphStyle("sub", fontName="Arial", fontSize=21, leading=30, textColor=HexColor("#28656a")),
-        "body": ParagraphStyle("body", fontName="Arial", fontSize=25, leading=36, textColor=HexColor("#233b49")),
+        "title": ParagraphStyle("title", fontName="ArialBold", fontSize=34, leading=44, textColor=HexColor("#133641")),
+        "sub": ParagraphStyle("sub", fontName="Arial", fontSize=20, leading=28, textColor=HexColor("#28656a")),
+        "body": ParagraphStyle("body", fontName="Arial", fontSize=22, leading=32, textColor=HexColor("#233b49")),
         "source": ParagraphStyle("source", fontName="Arial", fontSize=12, leading=17, textColor=HexColor("#536776")),
     }
 
@@ -48,11 +48,18 @@ def main():
         y = text(s["title"], "title", 628)
         y = text(s["subtitle"], "sub", y - 20) - 34
         if s.get("table"):
-            t = Table(s["table"], colWidths=[680, 220, 220], rowHeights=49)
+            n_cols = len(s["table"][0])
+            if n_cols == 3:
+                col_widths = [680, 220, 220]
+            elif n_cols == 4:
+                col_widths = [476, 220, 220, 220]
+            else:
+                col_widths = [int(1136 / n_cols)] * n_cols
+            t = Table(s["table"], colWidths=col_widths, rowHeights=42)
             t.setStyle(TableStyle([
                 ("FONTNAME", (0, 0), (-1, -1), "Arial"),
                 ("FONTNAME", (0, 0), (-1, 0), "ArialBold"),
-                ("FONTSIZE", (0, 0), (-1, -1), 22),
+                ("FONTSIZE", (0, 0), (-1, -1), 19),
                 ("TEXTCOLOR", (0, 0), (-1, -1), HexColor("#133641")),
                 ("BACKGROUND", (0, 0), (-1, 0), HexColor("#e2eeeb")),
                 ("LINEBELOW", (0, 0), (-1, -1), 0.5, HexColor("#c4d3d1")),

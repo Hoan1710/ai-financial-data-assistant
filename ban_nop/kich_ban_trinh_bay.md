@@ -1,13 +1,24 @@
-# Kịch bản 9 phút với dữ liệu thật v1
+# Kịch bản Trình bày 9 phút 30 giây — Phiên bản v2 (Neuro-Symbolic NLP / LLM)
 
-Cập nhật 03/12/2026. Nội dung ở `slide_noi_dung.json`, bản trình chiếu `slide.pdf`. Các ví dụ DGW và PNJ lấy từ CSV thật; công ty A chỉ dùng kiểm tình huống giả lập.
+> Nội dung trình chiếu tại `ban_nop/slide_noi_dung.json` và `ban_nop/slide.pdf` (8 slide 16:9). Toàn bộ số liệu trích từ kết quả thực nghiệm thật (`seed = 42`) tại `danh_gia/ket_qua_ablation.csv`, `data/v2/` và `ban_nop/error_taxonomy.csv`.
 
-1. **Hoan · 0:00–1:00 · trang 1–2.** Nêu nhu cầu chuẩn bị bản tin. Chạy `python -m app.man_hinh`, mở địa chỉ được in, chọn dữ liệu v1 và bốn mã. Giải thích luồng hiểu câu → tính → nguồn → phiếu.
-2. **Đức · 1:00–2:15 · trang 3.** Nêu 48 ô hợp lệ, mở CSV nguồn. Chỉ hai dòng DGW 2025: lãi sau thuế mã 60, trang PDF 10 và tiền kinh doanh mã 20, trang PDF 12, cột Năm nay. Phân biệt trang PDF với số in ở chân trang.
-3. **Hưởng · 2:15–3:30 · trang 4.** Hỏi “Trong MWG, FRT, PNJ, DGW năm 2023, mã nào vẫn có LNST dương mà tiền kinh doanh lại âm?”. Kết quả đủ 4/4 và không có mã phù hợp. Hỏi tiếp “Còn năm 2024 thì sao?” để trả DGW, giữ điều kiện và danh sách.
-4. **Hưng · 3:30–6:30 · trang 5–7.** Hỏi cùng điều kiện cho 2025, mở phiếu và chỉ 554,8972/-42,3885 tỷ đồng của DGW cùng hai nguồn. Mở phiếu PNJ 2023–2024: doanh thu 33.136,9292 → 37.822,8372 tỷ; biên 18,2835% → 17,6441%, giảm 0,6394 điểm phần trăm. Đóng ứng dụng rồi mở HTML đã tải. Nếu cần thiếu số/chuyển bản, dùng mẫu A có nhãn MINH_HOA.
-5. **Đức Anh · 6:30–9:00 · trang 8.** Trình bày kết quả kỹ thuật 40 kiểm thử, tách khỏi đánh giá người dùng. Hiện chưa có điểm chấm 24 câu hay thời gian thực: nêu kế hoạch đo, không báo đã đạt 20/24. Khi có đo, cập nhật trang này bằng kết quả và bằng chứng. Kết thúc bằng một câu hỏi trong phạm vi CSV v1.
+1. **Nguyễn Tiến Hoan · 0:00–1:45 · Slide 1–2 (Mở màn — Kiến trúc & Bảo mật):**
+   - Nêu bài toán thực tế chuẩn bị bản tin doanh nghiệp và 4 hạn chế của LLM tính nhẩm (*Direct CoT*).
+   - Giới thiệu kiến trúc Neuro-Symbolic kế thừa FinQA, ConvFinQA, DataBench, ViNumQA.
+   - Trình bày **AST Security Sandbox 3 lớp** (12/12 test bảo mật), **Self-Correction 2 vòng** và **Provenance Auto-Tracker**.
 
-Trước buổi diễn tập, chuyển cả thư mục `ban_nop/` sang máy khác, mở PDF và HTML, kiểm tiếng Việt, dấu âm, nguồn và bản in A4 ngang. Phiếu thật nằm trong `phieu_that/`, mở `index_*.html` để tìm từng tình huống. Link báo cáo trực tuyến cần mạng, còn số và vị trí nguồn không cần ứng dụng đang chạy.
+2. **Trịnh Minh Đức · 1:45–3:45 · Slide 3 (Dữ liệu v2 & QLoRA Offline):**
+   - Giới thiệu 12 BCTC hợp nhất kiểm toán (`MWG, FRT, PNJ, DGW`, `2023–2025`) và bản `data/v2/` gồm **96 ô hợp lệ** thỏa **12/12** đẳng thức `tong_tai_san == no_phai_tra + von_chu_so_huu` (lệch 0 đồng).
+   - Trình bày pipeline Fine-tune **QLoRA `Qwen2.5-Coder-3B-Instruct`** (4-bit NF4, Response-Only Loss, lọc qua AST Sandbox) và đóng gói **GGUF `Q4_K_M` (~2 GB)** chạy 100% offline qua Ollama (`vnfin-3b`).
 
-Quan sát người đọc tìm số và nguồn, ghi lời họ nói, thời gian thực và chỗ cần trợ giúp vào biểu mẫu tiếp nhận. Không dùng kiểm thử tự động thay số đo người dùng.
+3. **Lê Đức Anh · 3:45–5:30 · Slide 4 (NLP v2 & Demo live):**
+   - Giải thích **ConvFinQA Query Rewriter (4 lượt)**, **FinQA Retriever & Abstention** và **Hybrid Router 5 chế độ**.
+   - Demo sống trên `python -m app.man_hinh` (chọn bản `v2`, chế độ `hybrid`): hỏi *"ROE của DGW năm 2025 là bao nhiêu?"*, hỏi nối tiếp *"Còn năm 2024 thì sao?"*, và thử 1 câu mơ hồ (*"MWG năm 2025 lãi bao nhiêu?"*) để thấy cơ chế hỏi lại an toàn.
+
+4. **Nguyễn Tiến Hưởng · 5:30–7:30 · Slide 5–6 (Thực nghiệm Ablation & Robustness):**
+   - Trình bày bảng Ablation 100 câu (`seed = 42`): `M1 Direct CoT` bị **26,0% Hallucination**, trong khi nhánh Neuro-Symbolic chỉ `0–1%`; `M4 QLoRA 3B offline` đạt **72,0% EA**, **`Hybrid` offline đạt 77,0% EA & Abstention F1 = 0,7805 cao nhất**, `M3 LLM API` đạt **82,0% EA**.
+   - Trình bày độ bền ngôn ngữ (TV chuẩn / Không dấu / Code-switching) và đối chiếu số thật DGW 2025 (`554,90` tỷ / `−42,39` tỷ) & PNJ 2023–2024 (biên giảm `0,64` đpt).
+
+5. **Đỗ Duy Hưng · 7:30–9:30 · Slide 7–8 (Phiếu HTML v2, Error Taxonomy & Kết luận):**
+   - Tắt server, mở phiếu HTML v2 ngoại tuyến trong `ban_nop/phieu_that/` cho thấy mã Pandas đã escape XSS, đơn vị chuẩn 2 chữ số, JSON snapshot và **Grounded NLG Verifier (`0%` NLG Hallucination)**; nêu mốc **98/98 unit test pass**.
+   - Tóm tắt **69 lỗi thật** trong `ban_nop/error_taxonomy.csv`, nêu trung thực các giới hạn hiện tại và cam kết đạo đức AI (**không khuyến nghị đầu tư**).

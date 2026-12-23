@@ -1,60 +1,103 @@
 [
   {
-    "title": "AI Financial Data Assistant",
-    "subtitle": "Phiếu so sánh dùng được sau khi đóng ứng dụng",
-    "body": ["Câu hỏi tiếng Việt → số liệu → nguồn → phiếu HTML", "Dữ liệu thật v1 · MWG, FRT, PNJ, DGW · 2023–2025", "Bàn giao phần phiếu của Đỗ Duy Hưng · 03/12/2026"],
-    "source": "data/v1/; src/phieu/; ban_nop/bao_cao.md",
-    "notes": "Hoan mở đầu: người chuẩn bị bản tin cần kết quả có thể mang vào buổi họp và kiểm lại nguồn."
+    "title": "AI Financial Data Assistant (FinSight VN)",
+    "subtitle": "Hỏi đáp BCTC Việt Nam theo kiến trúc Neuro-Symbolic NLP / LLM (v2)",
+    "body": [
+      "Câu hỏi tiếng Việt tự do (đơn lượt / đa lượt 4 lượt) → Mã Pandas an toàn → Truy vết trang PDF → Phiếu HTML ngoại tuyến.",
+      "Dữ liệu thật v2: 4 doanh nghiệp HOSE (MWG, FRT, PNJ, DGW) · 2023–2025 · 96 ô hợp lệ.",
+      "Kế thừa 4 công trình: FinQA (EMNLP 2021), ConvFinQA (EMNLP 2022), DataBench (SemEval-2025), ViNumQA (VLSP 2025)."
+    ],
+    "source": "AGENTS.md; README.md; ban_nop/bao_cao.md",
+    "notes": "Hoan mở màn (0:00–0:45): bài toán thực tế chuẩn bị bản tin tài chính và vì sao cần tách Neural + Symbolic."
   },
   {
-    "title": "Luồng chạy trên dữ liệu thật",
-    "subtitle": "Bốn chỉ tiêu trên báo cáo hợp nhất năm",
-    "body": ["Hưởng đọc câu hỏi; Hoan chuẩn hóa yêu cầu và tính bằng Pandas.", "Đức cung cấp CSV số liệu và vị trí nguồn; Đức Anh làm giao diện, Hưng xuất phiếu.", "Phiếu lưu đúng kết quả từng lượt, không đọc lại số khi CSV thay đổi."],
-    "source": "src/tinh_so/ket_noi.py; app/; src/phieu/",
-    "notes": "Hoan chạy python -m app.man_hinh, chọn bản v1 và bốn mã. Phân biệt kết quả kỹ thuật với đánh giá người dùng chưa thực hiện."
+    "title": "Kiến trúc Neuro-Symbolic & AST Sandbox 3 lớp",
+    "subtitle": "Chống ảo giác số học, chống Code Injection & tự truy vết nguồn PDF",
+    "body": [
+      "AST Security Sandbox 3 lớp: chặn Import/While/With/_dunder/IO/eval, timeout Windows 3s trên df.copy(), chặn NaN/Inf (12/12 test bảo mật pass).",
+      "Execution-Feedback Self-Correction: tự sửa lỗi runtime tối đa 2 vòng kèm schema hợp lệ; vẫn lỗi thì báo rõ, không bịa số.",
+      "Provenance Auto-Tracker: gom thực thể từ NLP + bảng kết quả + AST để gắn đúng ma_nguon → trang PDF và độ phủ du/tong."
+    ],
+    "source": "src/tinh_so/sandbox_pandas.py; src/tinh_so/ket_noi.py; test_sandbox.py",
+    "notes": "Hoan trình bày (0:45–1:45): trả lời câu hỏi bảo mật khi chạy code LLM và cơ chế truy vết nguồn."
   },
   {
-    "title": "48 ô số và 48 dòng nguồn",
-    "subtitle": "4 mã × 3 năm × 4 chỉ tiêu trong CSV v1",
-    "body": ["Doanh thu thuần · Lãi gộp · Lãi sau thuế · Tiền kinh doanh", "Nguồn mỗi ô: tài liệu, trang PDF, dòng, cột năm và đơn vị gốc.", "Trang PDF tính từ 1, có thể khác số trang in. Độ phủ CSV chưa thay thế chấm độc lập."],
-    "source": "data/v1/so_lieu.csv; data/v1/nguon.csv",
-    "notes": "Đức mở nguồn DGW 2025 tại trang PDF 10 và 12 (số trang in là 8 và 10), chỉ hai dòng tạo điều kiện."
+    "title": "Dữ liệu BCTC Kiểm toán v2 & Huấn luyện QLoRA 3B",
+    "subtitle": "96 ô hợp lệ (100% TTS == Nợ + VCSH) & mô hình offline GGUF Q4_K_M",
+    "body": [
+      "12 BCTC hợp nhất kiểm toán (EY, PwC, KPMG) 2023–2025 · 8 chỉ tiêu chuẩn TT200 (4 BCKQKD/BCLCTT + 4 CĐKT).",
+      "12/12 cặp mã–năm thỏa tuyệt đối tong_tai_san == no_phai_tra + von_chu_so_huu (lệch 0 đồng), lưu SHA-256 tại lich_su_cap_nhat.md.",
+      "Fine-tune QLoRA Qwen2.5-Coder-3B-Instruct (4-bit NF4, Response-Only Loss) → GGUF Q4_K_M (~2 GB) chạy 100% offline qua Ollama (vnfin-3b)."
+    ],
+    "source": "data/v2/; data/lich_su_cap_nhat.md; src/training/; notebooks/finetune_qwen25_coder_3b_qlora.ipynb",
+    "notes": "Đức trình bày (1:45–3:45): quy trình Document-AI, kiểm định bất biến kế toán và đóng gói QLoRA offline."
   },
   {
-    "title": "Câu hỏi và lượt hỏi tiếp",
-    "subtitle": "Lãi sau thuế dương và tiền kinh doanh âm trong cùng năm",
-    "body": ["Chọn MWG, FRT, PNJ, DGW; hỏi điều kiện cho năm 2023: đủ số 4/4, không mã nào phù hợp.", "Hỏi “Còn năm 2024 thì sao?”: giữ bốn mã, giữ điều kiện; trả DGW.", "Thiếu thông tin hoặc ngoài phạm vi: hiện lời làm rõ, không suy kết luận từ bảng rỗng."],
-    "source": "Phiếu khong_khop và hoi_tiep trong ban_nop/phieu_that/",
-    "notes": "Hưởng demo hai câu liên tiếp, chỉ phạm vi mã/năm trên giao diện rồi mở phiếu hỏi tiếp."
+    "title": "Tầng Hiểu câu tiếng Việt v2 & Hybrid Router",
+    "subtitle": "ConvFinQA Rewriter · FinQA Retriever & Abstention · 5 chế độ suy luận",
+    "body": [
+      "Query Rewriter (lịch sử 4 lượt): giải tham chiếu 'mã đó', 'còn năm 2024?', 'thêm FRT'; chặn bịa ngữ cảnh khi thiếu lịch sử.",
+      "Retriever & Abstention: gợi ý Top-k chỉ tiêu; hỏi lại khi mơ hồ ('lãi'), từ chối ngoài phạm vi (EPS, P/E, EBITDA, báo cáo quý).",
+      "Hybrid Router: chạy nhánh Rule M0 (<5 ms) cho câu v1 chuẩn; chuyển câu tự do/v2/đa lượt sang QLoRA 3B offline (hoặc fallback LLM API)."
+    ],
+    "source": "src/hieu_cau/viet_lai_cau.py; retriever.py; sinh_pandas.py; bo_dinh_tuyen.py",
+    "notes": "Đức Anh trình bày & demo live (3:45–5:30): so sánh M0 vs Hybrid/QLoRA trên ROE, đa lượt và câu không dấu."
   },
   {
-    "title": "DGW: lãi dương, tiền kinh doanh âm",
-    "subtitle": "Dữ liệu thật · Đơn vị: tỷ đồng · Làm tròn 4 chữ số",
-    "table": [["Chỉ tiêu", "2024", "2025"], ["Lợi nhuận sau thuế", "448,5473", "554,8972"], ["Tiền từ hoạt động kinh doanh", "-107,5517", "-42,3885"]],
-    "body": ["Năm 2025: chỉ DGW thỏa trong 4 mã đủ số đã xét.", "Mở nguồn để tìm hiểu thêm; chưa kết luận nguyên nhân biến động."],
-    "source": "CSV v1; BCTC DGW 2025, trang PDF 10 và 12; phiếu lai_duong_tien_am",
-    "notes": "Hưng mở phiếu lãi dương/tiền âm. Số đồng chính xác: lãi 554897159618, tiền -42388528779. Đã đối chiếu PDF cục bộ."
+    "title": "Kết quả Ablation 5 chế độ trên VN-BCTC (100 câu)",
+    "subtitle": "Thực nghiệm tái lập seed = 42 · temperature = 0.0 · 0 lỗi runtime",
+    "table": [
+      ["Chế độ", "EA (%)", "Halluc. (%)", "Abst. F1"],
+      ["M0 — Rule Baseline", "49,0%", "0,0%", "0,4250"],
+      ["M1 — Direct CoT (LLM)", "70,0%", "26,0%", "0,6897"],
+      ["M4 — QLoRA 3B Offline", "72,0%", "1,0%", "0,7619"],
+      ["Hybrid (M0+M4 Offline)", "77,0%", "1,0%", "0,7805"],
+      ["M3 — LLM API + Sandbox", "82,0%", "0,0%", "0,7083"]
+    ],
+    "body": [
+      "Direct CoT bị 26,0% ảo giác số học; nhánh Neuro-Symbolic giảm còn 0–1%.",
+      "Hybrid (100% offline) đạt 77,0% EA (chỉ kém Cloud LLM 5 đpt) và Abstention F1 cao nhất (0,7805)."
+    ],
+    "source": "danh_gia/ket_qua_ablation.csv; ban_nop/hinh/hinh1_ablation_pa_ea.png",
+    "notes": "Hưởng trình bày (5:30–6:45): phân tích bảng Ablation 5 chế độ và ý nghĩa khoa học của Neuro-Symbolic."
   },
   {
-    "title": "PNJ: doanh thu tăng, tỷ lệ lãi gộp giảm",
-    "subtitle": "Dữ liệu thật · 2023 → 2024 · Tiền theo tỷ đồng",
-    "table": [["Chỉ tiêu", "2023", "2024"], ["Doanh thu thuần", "33.136,9292", "37.822,8372"], ["Tỷ lệ lãi gộp", "18,2835%", "17,6441%"]],
-    "body": ["Tỷ lệ lãi gộp giảm 0,6394 điểm phần trăm.", "PNJ là mã thỏa điều kiện trong 4/4 mã đủ số; phiếu giữ bốn số gốc và nguồn hai năm."],
-    "source": "CSV v1; BCTC PNJ 2024 trang PDF 10; phiếu bien_giam",
-    "notes": "Hưng mở phiếu biên giảm. Đối chiếu doanh thu, lãi gộp và hai tỷ lệ. Không viết giảm 0,6394% thay cho điểm phần trăm."
+    "title": "Độ bền ngôn ngữ & Minh họa số liệu thật v2",
+    "subtitle": "Tiếng Việt chuẩn · Không dấu · Code-switching Anh–Việt",
+    "table": [
+      ["Chế độ", "TV chuẩn", "Không dấu", "Code-switch"],
+      ["M0 — Rule Baseline", "54,3%", "40,0%", "33,3%"],
+      ["M4 — QLoRA 3B Offline", "72,9%", "73,3%", "66,7%"],
+      ["Hybrid (Offline)", "80,0%", "73,3%", "66,7%"],
+      ["M3 — LLM API", "81,4%", "86,7%", "80,0%"]
+    ],
+    "body": [
+      "Ví dụ thật v2: DGW 2025 có LNST 554,90 tỷ đồng, tiền HĐKD −42,39 tỷ đồng, ROE = 15,98% (trang PDF 10 & 12).",
+      "PNJ 2023→2024: doanh thu tăng từ 33.136,93 lên 37.822,84 tỷ đồng; biên lãi gộp giảm 0,64 đpt."
+    ],
+    "source": "danh_gia/logs/; ban_nop/hinh/hinh3_robustness.png; data/v2/",
+    "notes": "Hưởng tiếp tục (6:45–7:30): phân tích robustness tiếng Việt và mở Web UI đa phiên xem kết quả thật."
   },
   {
-    "title": "Phiếu giữ số và nguồn của từng lượt",
-    "subtitle": "HTML tự chứa · Dùng được khi đóng ứng dụng",
-    "body": ["Lưu câu hỏi, phạm vi, bảng, số đồng, nguồn, bản dữ liệu, thời điểm và JSON kết quả.", "CSV v1 đủ số: dùng bộ công ty A riêng để thử thiếu số và chuyển phiên bản; các phiếu đó có nhãn MINH_HOA.", "Tên tệp và danh mục riêng cho từng lần xuất. Link báo cáo cần mạng, vị trí nguồn luôn đọc được."],
-    "source": "src/phieu/xuat_phieu.py; src/phieu/chay_thu.py; phieu_that/ và phieu_mau/",
-    "notes": "Hưng mở HTML khi đóng ứng dụng; tách ví dụ giả lập khỏi phiếu doanh nghiệp thật. Cho thấy mục số đồng và snapshot JSON."
+    "title": "Phiếu HTML v2 Ngoại tuyến & Grounded NLG Verifier",
+    "subtitle": "Đồng bộ đơn vị (đồng/triệu/tỷ · 2 chữ số) & 0% NLG Hallucination",
+    "body": [
+      "Phiếu HTML tự chứa: đóng app và ngắt mạng vẫn mở xem được bảng, mã Pandas (escape XSS), nguồn PDF và JSON snapshot.",
+      "Grounded NLG Verifier (verify_commentary_numbers): đối chiếu mọi con số trong nhận xét với bảng kết quả, chặn hoàn toàn số bịa.",
+      "Hệ thống đạt 98/98 unit & integration test pass trên toàn bộ mô-đun v1 + v2."
+    ],
+    "source": "src/phieu/loi_nhan_xet.py; xuat_phieu.py; test_phieu_v2.py; ban_nop/phieu_that/",
+    "notes": "Hưng trình bày (7:30–8:30): mở phiếu HTML v2 khi tắt app, cho thấy mã Pandas đã escape và nguồn PDF."
   },
   {
-    "title": "Kiểm thử kỹ thuật và đánh giá người dùng",
-    "subtitle": "40 kiểm thử thành công · Chưa có điểm 24 câu độc lập",
-    "body": ["Đã kiểm đường tải HTTP trả đúng phiếu lượt cũ sau câu hỏi tiếp; đã đối chiếu các số ví dụ DGW/PNJ với PDF cục bộ.", "Đức Anh tiếp tục chấm 24 câu, thử hai người và ghi thời gian/độ đúng với thứ tự làm tay/dùng ứng dụng đảo nhau.", "Mục tiêu ≥20/24 chưa phải kết quả đo. Cần kiểm tải, bản in và ngoại tuyến trên máy thứ hai."],
-    "source": "src/phieu/test_phieu_that.py; AGENTS.md §7; ban_nop/tiep_nhan_ket_qua.csv",
-    "notes": "Đức Anh nêu giới hạn. Chỉ cập nhật kết quả đánh giá khi có phiếu chấm và dữ liệu thời gian thực, giữ kết quả lần chấm đầu."
+    "title": "Phân tích Lỗi (69 lỗi), Giới hạn & Đạo đức AI",
+    "subtitle": "Manual Error Taxonomy · Trung thực khoa học · Không khuyến nghị đầu tư",
+    "body": [
+      "69 lỗi thật (ban_nop/error_taxonomy.csv): Abstention 43,5%, Logic Pandas 33,3%, Thuật ngữ 10,1%, Đa lượt 8,7%, Đơn vị 4,3%.",
+      "Giới hạn: 4 doanh nghiệp bán lẻ (2023–2025, BCTC hợp nhất năm); chưa chạy đầy đủ DataBench/ConvFinQA & dùng thử 2 người.",
+      "Đạo đức AI: chỉ hỗ trợ tra cứu & kiểm chứng nguồn, tuyệt đối không tư vấn hay khuyến nghị đầu tư chứng khoán."
+    ],
+    "source": "ban_nop/error_taxonomy.csv; ban_nop/bao_cao.md (Chương 7–8)",
+    "notes": "Hưng chốt bài (8:30–9:30): phân tích lỗi hướng tới QLoRA Run 2, giới hạn và cam kết trung thực khoa học."
   }
 ]

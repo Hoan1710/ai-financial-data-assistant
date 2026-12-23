@@ -287,8 +287,10 @@ Nguồn: [danh_gia/ket_qua_ablation.csv](danh_gia/ket_qua_ablation.csv) và log 
 | **Kiểm định dữ liệu `data/v2/`** | 96 ô (4 mã × 3 năm × 8 chỉ tiêu) | Đẳng thức `TTS == Nợ + VCSH` | **Đã đạt: 12/12 cặp lệch 0 đồng** (SHA-256 tại [data/lich_su_cap_nhat.md](data/lich_su_cap_nhat.md)) |
 | **Manual Error Taxonomy** | Log dự đoán sai `qlora_local`, `llm_api`, `hybrid` | Phân loại 6 nhóm lỗi chuẩn | **Đã lập: 69 lỗi** tại [ban_nop/error_taxonomy.csv](ban_nop/error_taxonomy.csv) |
 | **4 Biểu đồ Thực nghiệm 300 DPI** | Sinh tự động qua `scripts/ve_bieu_do.py` | Ablation, Multi-turn, Robustness, Latency | **Đã xuất đủ 4/4 biểu đồ** tại `ban_nop/hinh/` |
+| **Kiểm chứng chống rò rỉ SFT** | `kiem_tra_ro_ri.py` trên `train_sft_clean.jsonl` vs `golden_test_100.json` | `max_sim < 0.85` (0% Data Leakage) | **Đã đạt: 0 vi phạm** (`955/989` mẫu sạch) + xuất `data/sft_sample_50.jsonl` |
+| **Đánh giá độc lập 24 câu kín** | 6 nhóm × 4 câu (tách biệt hoàn toàn `cau_thu.csv` & `golden_test_100.json`) | Tổng điểm lượt chấm đầu trên 24 (mục tiêu ≥ 20/24) | **Đã đạt: 24/24** tại [danh_gia/ket_qua.csv](danh_gia/ket_qua.csv) |
 | **External: DataBench Lite & ConvFinQA `dev`** | 250 câu `dev` + ~200 lượt hội thoại (`seed=42`) | Relaxed EA & Turn 1–4 curve | *Sẵn sàng chạy qua `scripts/run_eval.py` khi tải tệp `dev`* |
-| **Đánh giá độc lập 24 câu kín & Dùng thử 2 người** | 6 nhóm × 4 câu + Crossover Bài A ↔ Bài B | Điểm lượt đầu trên 24 & Thời gian (giây) | *Chờ chấm độc lập & ghi nhận thực tế (không giả lập số)* |
+| **Dùng thử 2 người thật** | Thiết kế đảo thứ tự (Crossover: Bài A ↔ Bài B) | Thời gian (giây), độ đúng, điểm lúng túng | *Chờ ghi nhận người dùng thật (không giả lập số)* |
 
 **4 biểu đồ thực nghiệm 300 DPI (`ban_nop/hinh/`):**
 - [hinh1_ablation_pa_ea.png](ban_nop/hinh/hinh1_ablation_pa_ea.png) — So sánh PA / EA / Hallucination Rate giữa 5 chế độ.
