@@ -1,0 +1,6 @@
+﻿suite,mode,seed,tong_cau,pa_pct,ea_pct,hallucination_rate_pct,abstention_f1,self_correction_rate_pct,p50_latency_ms,p95_latency_ms,so_loi_runtime
+vn_bctc,rule,42,100,49.0,49.0,0.0,0.425,0.0,0.45,15.97,0
+vn_bctc,direct_cot,42,100,8.0,70.0,26.0,0.6897,0.0,3965.22,14557.42,0
+vn_bctc,llm_api,42,100,82.0,82.0,0.0,0.7083,0.0,3524.81,15842.36,0
+vn_bctc,qlora_local,42,100,72.0,72.0,1.0,0.7619,0.0,6742.59,15563.78,0
+vn_bctc,hybrid,42,100,77.0,77.0,1.0,0.7805,0.0,5012.63,15624.31,0

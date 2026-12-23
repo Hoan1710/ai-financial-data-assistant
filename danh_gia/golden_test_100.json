@@ -996,7 +996,9 @@
           "PNJ",
           "DGW"
         ],
-        "nam": 2025,
+        "nam": [
+          2025
+        ],
         "chi_tieu": [
           "doanh_thu_thuan"
         ]
@@ -1029,7 +1031,9 @@
           "PNJ",
           "DGW"
         ],
-        "nam": 2025,
+        "nam": [
+          2025
+        ],
         "chi_tieu": [
           "doanh_thu_thuan"
         ]
@@ -1042,7 +1046,9 @@
         "ma_ket_qua": [
           "MWG"
         ],
-        "nam": 2025,
+        "nam": [
+          2025
+        ],
         "chi_tieu": [
           "loi_nhuan_sau_thue",
           "von_chu_so_huu"
@@ -1076,7 +1082,9 @@
           "PNJ",
           "DGW"
         ],
-        "nam": 2025,
+        "nam": [
+          2025
+        ],
         "chi_tieu": [
           "doanh_thu_thuan"
         ]
@@ -1089,7 +1097,9 @@
         "ma_ket_qua": [
           "MWG"
         ],
-        "nam": 2025,
+        "nam": [
+          2025
+        ],
         "chi_tieu": [
           "loi_nhuan_sau_thue",
           "von_chu_so_huu"
@@ -1103,7 +1113,9 @@
         "ma_ket_qua": [
           "MWG"
         ],
-        "nam": 2024,
+        "nam": [
+          2024
+        ],
         "chi_tieu": [
           "loi_nhuan_sau_thue",
           "von_chu_so_huu"
@@ -1134,7 +1146,9 @@
         "ma_ket_qua": [
           "DGW"
         ],
-        "nam": 2025,
+        "nam": [
+          2025
+        ],
         "chi_tieu": [
           "loi_nhuan_sau_thue",
           "tien_thuan_hdkd"
@@ -1165,7 +1179,9 @@
         "ma_ket_qua": [
           "DGW"
         ],
-        "nam": 2025,
+        "nam": [
+          2025
+        ],
         "chi_tieu": [
           "loi_nhuan_sau_thue",
           "tien_thuan_hdkd"
@@ -1179,7 +1195,9 @@
         "ma_ket_qua": [
           "DGW"
         ],
-        "nam": 2025,
+        "nam": [
+          2025
+        ],
         "chi_tieu": [
           "no_phai_tra"
         ]
@@ -1209,7 +1227,9 @@
         "ma_ket_qua": [
           "DGW"
         ],
-        "nam": 2025,
+        "nam": [
+          2025
+        ],
         "chi_tieu": [
           "loi_nhuan_sau_thue",
           "tien_thuan_hdkd"
@@ -1223,7 +1243,9 @@
         "ma_ket_qua": [
           "DGW"
         ],
-        "nam": 2025,
+        "nam": [
+          2025
+        ],
         "chi_tieu": [
           "no_phai_tra"
         ]
@@ -1236,7 +1258,9 @@
         "ma_ket_qua": [
           "DGW"
         ],
-        "nam": 2025,
+        "nam": [
+          2025
+        ],
         "chi_tieu": [
           "von_chu_so_huu"
         ]
@@ -1263,7 +1287,9 @@
         "ma_ket_qua": [
           "PNJ"
         ],
-        "nam": 2025,
+        "nam": [
+          2025
+        ],
         "chi_tieu": [
           "tong_tai_san"
         ]
@@ -1290,7 +1316,9 @@
         "ma_ket_qua": [
           "PNJ"
         ],
-        "nam": 2025,
+        "nam": [
+          2025
+        ],
         "chi_tieu": [
           "tong_tai_san"
         ]
@@ -1320,7 +1348,9 @@
         "ma_ket_qua": [
           "PNJ"
         ],
-        "nam": 2025,
+        "nam": [
+          2025
+        ],
         "chi_tieu": [
           "tong_tai_san"
         ]

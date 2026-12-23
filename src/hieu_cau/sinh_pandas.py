@@ -570,6 +570,33 @@ def sinh_pandas_llm_api(
     )
 
 
+_CO_NAM_RE = re.compile(r"\b(?:2023|2024|2025)\b")
+_CO_MA_HOAC_TAP_RE = re.compile(
+    r"\b(?:mwg|frt|pnj|dgw|the gioi di dong|fpt retail|digiworld|top\s*\d|4 ma|cac ma|ma nao|cong ty nao|doanh nghiep nao|nhung ma nao)\b",
+    re.IGNORECASE,
+)
+
+
+def _du_thong_tin_chong_hoi_lai_nham(
+    cau_hoi: str,
+    ma_dang_chon: list[str] | None,
+    schema_hint: list[str] | None,
+) -> bool:
+    if not schema_hint:
+        return False
+    if not _CO_NAM_RE.search(cau_hoi):
+        return False
+    if ma_dang_chon:
+        return True
+    # Chuan hoa bo dau nhe de bat ca "cong ty nao", "4 ma"
+    import unicodedata
+    norm = "".join(
+        c for c in unicodedata.normalize("NFD", cau_hoi.lower().replace("đ", "d"))
+        if not unicodedata.combining(c)
+    )
+    return bool(_CO_MA_HOAC_TAP_RE.search(norm))
+
+
 def sinh_pandas_qlora_local(
     cau_hoi_goc: str,
     cau_hoi_viet_lai: str | None = None,
@@ -579,9 +606,14 @@ def sinh_pandas_qlora_local(
     schema_hint: list[str] | None = None,
     model: str | None = None,
     host: str | None = None,
+    use_few_shot: bool = True,
     llm_fn: Callable[[list[dict[str, str]]], str] | None = None,
 ) -> dict[str, Any]:
-    """Chế độ M4 (`qlora_local` — Ollama `vnfin-3b`, khớp byte-for-byte prompt train của Đức)."""
+    """Chế độ M4 (`qlora_local` — Ollama `vnfin-3b`, khớp byte-for-byte system prompt train).
+
+    Hỗ trợ ChatML few-shot (`use_few_shot=True`) và 1 vòng chống over-abstention khi
+    Retriever đã xác định đầy đủ mã, năm và chỉ tiêu.
+    """
     q_eff = cau_hoi_viet_lai or cau_hoi_goc
     user_prompt = tao_user_prompt_qlora(
         q_eff,
@@ -589,21 +621,57 @@ def sinh_pandas_qlora_local(
         lich_su=lich_su,
         schema_hint=schema_hint,
     )
-    messages = [
+    messages: list[dict[str, str]] = [
         {"role": "system", "content": SYSTEM_PROMPT_QLORA},
-        {"role": "user", "content": user_prompt},
     ]
-    if callable(llm_fn):
-        raw = llm_fn(messages)
-    else:
-        raw = goi_ollama_chat(messages, model=model, host=host)
+    if use_few_shot:
+        for ex in FEW_SHOT_M3[:4]:
+            messages.append({"role": "user", "content": ex["user"]})
+            messages.append({"role": "assistant", "content": ex["assistant"]})
+    messages.append({"role": "user", "content": user_prompt})
+
+    call_fn = llm_fn if callable(llm_fn) else (lambda msgs: goi_ollama_chat(msgs, model=model, host=host))
+    raw = call_fn(messages)
     parsed = _trich_json(raw)
-    return chuan_hoa_phan_hoi_nlp_v2(
+    result = chuan_hoa_phan_hoi_nlp_v2(
         parsed,
         che_do="qlora_local",
         cau_hoi_goc=cau_hoi_goc,
         cau_hoi_viet_lai=q_eff,
     )
+
+    # Chống over-abstention: khi Retriever đã xác định đủ mã + năm + chỉ tiêu nhưng 3B lại trả `can_hoi_lai`
+    if (
+        result["trang_thai"] == "can_hoi_lai"
+        and _du_thong_tin_chong_hoi_lai_nham(q_eff, ma_dang_chon, schema_hint)
+    ):
+        retry_messages = list(messages) + [
+            {"role": "assistant", "content": raw},
+            {
+                "role": "user",
+                "content": (
+                    "Câu hỏi đã có đầy đủ mã doanh nghiệp, năm và chỉ tiêu hợp lệ trong `df` "
+                    f"(chỉ tiêu liên quan: {json.dumps(list(schema_hint or []), ensure_ascii=False)}). "
+                    'Không hỏi lại; hãy đặt "trang_thai": "san_sang" và viết hàm `def solve(df):` hợp lệ '
+                    "theo đúng JSON `nlp-v2.0`."
+                ),
+            },
+        ]
+        try:
+            raw_retry = call_fn(retry_messages)
+            parsed_retry = _trich_json(raw_retry)
+            result_retry = chuan_hoa_phan_hoi_nlp_v2(
+                parsed_retry,
+                che_do="qlora_local",
+                cau_hoi_goc=cau_hoi_goc,
+                cau_hoi_viet_lai=q_eff,
+            )
+            if result_retry["trang_thai"] == "san_sang" and result_retry.get("pandas_code"):
+                return result_retry
+        except Exception:
+            pass
+
+    return result
 
 
 def sua_code_pandas(

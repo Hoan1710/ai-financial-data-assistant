@@ -13,6 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import math
 import mimetypes
+import os
 from pathlib import Path
 import threading
 from typing import Any
@@ -21,6 +22,24 @@ import webbrowser
 
 from .phien_lam_viec import PDF_DIR, PhienLamViec
 from .phieu_adapter import sinh_phieu_html
+
+
+def _nap_env() -> None:
+    env_path = Path(__file__).resolve().parents[1] / ".env"
+    if not env_path.is_file():
+        return
+    for raw in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        k = k.strip()
+        v = v.strip().strip('"').strip("'")
+        if k and k not in os.environ:
+            os.environ[k] = v
+
+
+_nap_env()
 
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"

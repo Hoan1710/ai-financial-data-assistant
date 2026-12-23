@@ -13,6 +13,7 @@ import csv
 import importlib
 import json
 import math
+import os
 from pathlib import Path
 import random
 import sys
@@ -25,6 +26,23 @@ import pandas as pd
 ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
+
+
+def _nap_env(env_path: Path = ROOT_DIR / ".env") -> None:
+    if not env_path.is_file():
+        return
+    for raw in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        k = k.strip()
+        v = v.strip().strip('"').strip("'")
+        if k and k not in os.environ:
+            os.environ[k] = v
+
+
+_nap_env()
 
 from src.tinh_so.du_lieu import nap_danh_muc_ma, nap_du_lieu
 from src.tinh_so.ket_noi import xu_ly_cau_hoi_v2

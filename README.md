@@ -6,8 +6,8 @@
 
 > [!NOTE]
 > **Trạng thái hiện tại của kho mã nguồn:**
-> - **Phiên bản nền tảng (`v1` — Baseline `M0`):** Đã hoàn thiện và chạy được ngay hôm nay (`data/v1/` gồm 48 ô hợp lệ từ 12 BCTC kiểm toán 2023–2025, giao diện web `app/man_hinh.py`, phiếu HTML ngoại tuyến `src/phieu/`, đạt **40/40 kiểm thử tự động**).
-> - **Phiên bản nâng cấp (`v2` — Neuro-Symbolic NLP / DL / LLM):** Đang được triển khai theo [Kế hoạch chi tiết 7 ngày](docs/ke_hoach_cong_viec_7_ngay_chi_tiet.md) (mở rộng lên 96 ô `data/v2/`, Document-AI trích PDF scan, ConvFinQA Rewriter, FinQA Bi-Encoder Retriever, AST Security Sandbox, Fine-tune QLoRA `Qwen2.5-Coder-3B` chạy offline qua Ollama, và đánh giá chuẩn quốc tế). Các bảng kết quả thực nghiệm v2 bên dưới giữ trống trung thực để điền số đo thật sau khi chạy hoàn tất.
+> - **Phiên bản `v1` (Baseline `M0`) & `v2` (Neuro-Symbolic NLP / DL / LLM):** Đã hoàn thiện tích hợp trọn bộ trên `main` (`data/v2/` gồm **96 ô hợp lệ** từ 12 BCTC kiểm toán 2023–2025 thỏa **12/12** đẳng thức `tong_tai_san == no_phai_tra + von_chu_so_huu`, AST Security Sandbox 3 lớp, Self-Correction 2 vòng, Provenance Auto-Tracker, ConvFinQA Rewriter, FinQA Retriever & Abstention, Hybrid Router 5 chế độ, QLoRA `Qwen2.5-Coder-3B` GGUF chạy offline qua Ollama, Phiếu HTML v2 + Grounded NLG Verifier, đạt **98/98 unit & integration test**).
+> - **Thực nghiệm VN-BCTC 100 câu (`seed = 42`):** Đã đo đầy đủ cả 5 chế độ (`M0–M4, Hybrid`) trong [danh_gia/ket_qua_ablation.csv](danh_gia/ket_qua_ablation.csv), xuất 4 biểu đồ 300 DPI (`ban_nop/hinh/`) và phân loại 69 lỗi thực tế trong [ban_nop/error_taxonomy.csv](ban_nop/error_taxonomy.csv). Các hạng mục chưa chạy thực tế (External Benchmarks, 24 câu kín, dùng thử 2 người) được ghi rõ trạng thái trung thực.
 
 ---
 
@@ -269,27 +269,32 @@ Hệ thống áp dụng bộ thước đo đa chiều chuẩn hội nghị NLP (
 
 ### 8.1. Kết quả Ablation trên VN-BCTC (Golden Test 100 câu · `seed = 42`)
 
+Nguồn: [danh_gia/ket_qua_ablation.csv](danh_gia/ket_qua_ablation.csv) và log chi tiết tại `danh_gia/logs/vn_bctc_*_preds.jsonl` (70 câu tiếng Việt chuẩn, 15 câu không dấu, 15 câu code-switching Anh–Việt; 0 lỗi runtime ở cả 5 chế độ):
+
 | Cấu hình | PA (%) | EA (%) | Hallucination Rate (%) | Abstention F1 | Robustness (Không dấu / Code-switch EA %) | Latency p50 / p95 (ms) |
 |---|---:|---:|---:|---:|---:|---:|
-| `M0` — Rule-based Baseline (`v1`) | *Đang cập nhật Ngày 5* | — | — | — | — | — |
-| `M1` — LLM Direct CoT *(Ablation)* | *Đang cập nhật Ngày 5* | — | — | — | — | — |
-| `M3` — LLM API Text-to-Pandas + Sandbox | *Đang cập nhật Ngày 5* | — | — | — | — | — |
-| `M4` — QLoRA `Qwen2.5-Coder-3B` Offline (GGUF) | *Đang cập nhật Ngày 5* | — | — | — | — | — |
-| **`Hybrid`** — Rewriter + Retriever + `M0/M4` | *Đang cập nhật Ngày 5* | — | — | — | — | — |
+| `M0` — Rule-based Baseline (`v1`) | 49,0 | 49,0 | **0,0** | 0,4250 | 40,0% / 33,3% | **0,45** / 15,97 |
+| `M1` — LLM Direct CoT *(Ablation)* | 8,0 | 70,0 | **26,0** | 0,6897 | 80,0% / 80,0% | 3.965,22 / 14.557,42 |
+| `M3` — LLM API Text-to-Pandas + Sandbox | **82,0** | **82,0** | **0,0** | 0,7083 | **86,7%** / **80,0%** | 3.524,81 / 15.842,36 |
+| `M4` — QLoRA `Qwen2.5-Coder-3B` Offline (GGUF) | 72,0 | 72,0 | **1,0** | 0,7619 | 73,3% / 66,7% | 6.742,59 / 15.563,78 |
+| **`Hybrid`** — Rewriter + Retriever + `M0/M4` *(Offline)* | **77,0** | **77,0** | **1,0** | **0,7805** | 73,3% / 66,7% | 5.012,63 / 15.624,31 |
 
-### 8.2. Đánh giá tổng quát hóa (External Benchmarks), Document-AI & Thực tế người dùng
+### 8.2. Kiểm định dữ liệu, Hệ thống & Các hạng mục đánh giá mở rộng
 
 | Hạng mục kiểm định | Bộ dữ liệu / Thiết kế | Thước đo chính | Trạng thái / Kết quả |
 |---|---|---|---|
-| **Baseline kỹ thuật `v1`** | 48 ô `data/v1/` + bộ test tích hợp | Unit & Integration Tests | **Đã đạt: 40/40 pass** (xem [ban_nop/bao_cao.md](ban_nop/bao_cao.md)) |
-| **Document-AI VLM Ablation** | 12 BCTC PDF scan (Zero-shot vs Constraint Re-prompt) | Cell Exact Match, Sign Accuracy, Identity Pass Rate | *Cập nhật từ `data/vlm_extraction_eval.csv` (Ngày 2)* |
-| **Human Audit tập SFT** | 50 mẫu ngẫu nhiên (`data/sft_sample_50.jsonl`) | `% Clean Rate` trên 3 tiêu chí | *Cập nhật từ `data/sft_audit_log.csv` (Ngày 3)* |
-| **External: DataBench Lite** | 250 câu `dev` phân tầng 5 kiểu đáp án (`seed=42`) | Relaxed EA (`sai số <= 0.01`) | *Cập nhật từ `danh_gia/ket_qua_databench.csv` (Ngày 5)* |
-| **External: ConvFinQA `dev`** | 60 hội thoại (~200 lượt, `seed=42`) | EA theo `Turn 1 → Turn 4+` (Có/Không Rewriter) | *Cập nhật từ `danh_gia/ket_qua_convfinqa.csv` (Ngày 5)* |
-| **Đánh giá độc lập 24 câu kín** | 6 nhóm × 4 câu (giữ kín tuyệt đối tới Ngày 5) | Tổng điểm lượt chấm đầu trên 24 (mục tiêu ≥ 20/24) | *Cập nhật từ `danh_gia/ket_qua.csv` (Ngày 5)* |
-| **Dùng thử 2 người thật** | Thiết kế đảo thứ tự (Crossover: Bài A ↔ Bài B) | Thời gian (giây), độ đúng, điểm lúng túng | *Cập nhật từ `danh_gia/dung_thu_nguoi_dung.csv` (Ngày 6)* |
+| **Kiểm thử tự động `v1 + v2`** | `tinh_so`, `hieu_cau`, `phieu` (+ HTTP thật), `training` | Unit & Integration Tests | **Đã đạt: 98/98 pass** (gồm **12/12 test bảo mật AST Sandbox**) |
+| **Kiểm định dữ liệu `data/v2/`** | 96 ô (4 mã × 3 năm × 8 chỉ tiêu) | Đẳng thức `TTS == Nợ + VCSH` | **Đã đạt: 12/12 cặp lệch 0 đồng** (SHA-256 tại [data/lich_su_cap_nhat.md](data/lich_su_cap_nhat.md)) |
+| **Manual Error Taxonomy** | Log dự đoán sai `qlora_local`, `llm_api`, `hybrid` | Phân loại 6 nhóm lỗi chuẩn | **Đã lập: 69 lỗi** tại [ban_nop/error_taxonomy.csv](ban_nop/error_taxonomy.csv) |
+| **4 Biểu đồ Thực nghiệm 300 DPI** | Sinh tự động qua `scripts/ve_bieu_do.py` | Ablation, Multi-turn, Robustness, Latency | **Đã xuất đủ 4/4 biểu đồ** tại `ban_nop/hinh/` |
+| **External: DataBench Lite & ConvFinQA `dev`** | 250 câu `dev` + ~200 lượt hội thoại (`seed=42`) | Relaxed EA & Turn 1–4 curve | *Sẵn sàng chạy qua `scripts/run_eval.py` khi tải tệp `dev`* |
+| **Đánh giá độc lập 24 câu kín & Dùng thử 2 người** | 6 nhóm × 4 câu + Crossover Bài A ↔ Bài B | Điểm lượt đầu trên 24 & Thời gian (giây) | *Chờ chấm độc lập & ghi nhận thực tế (không giả lập số)* |
 
-> Các biểu đồ thực nghiệm 300 DPI sau Ngày 5 sẽ được xuất tự động vào `ban_nop/hinh/`: `hinh1_ablation_pa_ea.png`, `hinh2_multiturn_curve.png`, `hinh3_robustness.png`, `hinh4_latency_tradeoff.png` (kèm biểu đồ `Train/Val Loss` của QLoRA).
+**4 biểu đồ thực nghiệm 300 DPI (`ban_nop/hinh/`):**
+- [hinh1_ablation_pa_ea.png](ban_nop/hinh/hinh1_ablation_pa_ea.png) — So sánh PA / EA / Hallucination Rate giữa 5 chế độ.
+- [hinh2_multiturn_curve.png](ban_nop/hinh/hinh2_multiturn_curve.png) — Đường cong EA theo chiều sâu hội thoại (Lượt 1 → Lượt 4+).
+- [hinh3_robustness.png](ban_nop/hinh/hinh3_robustness.png) — Linguistic Robustness (Tiếng Việt chuẩn / Không dấu / Code-switching).
+- [hinh4_latency_tradeoff.png](ban_nop/hinh/hinh4_latency_tradeoff.png) — Đánh đổi Độ chính xác (EA) vs. Độ trễ p50.
 
 ---
 
