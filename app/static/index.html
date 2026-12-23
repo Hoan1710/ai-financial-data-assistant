@@ -18,6 +18,13 @@
       </div>
 
       <div class="version-control">
+        <label class="version-label" for="modeSelect">Chế độ NLP:</label>
+        <select class="version-select" id="modeSelect">
+          <option value="hybrid">Hybrid (Mặc định)</option>
+          <option value="qlora_local">QLoRA 3B Local (Ollama)</option>
+          <option value="llm_api">LLM Text-to-Pandas (API)</option>
+          <option value="rule">Rule-based Baseline (M0)</option>
+        </select>
         <label class="version-label" for="versionSelect">Bản dữ liệu:</label>
         <select class="version-select" id="versionSelect"></select>
         <span class="version-meta" id="versionMeta">Đang nạp...</span>
@@ -83,6 +90,9 @@
         <span id="coverageLabel" style="font-weight:600;color:var(--text-muted);"></span>
       </div>
 
+      <div class="exec-badge" id="execBadge" style="display:none;"></div>
+      <div class="rewritten-box" id="rewrittenQueryBox" style="display:none;"></div>
+
       <div class="summary-banner" id="summaryBanner">
         Chưa có kết quả. Hãy chọn gợi ý ở Bước 2 hoặc nhập câu hỏi bất kỳ về 4 chỉ tiêu hợp nhất năm.
       </div>
@@ -97,6 +107,10 @@
           <details class="pandas-box" id="pandasBox" style="display:none;">
             <summary>Xem các bước lọc &amp; công thức Pandas đã dùng</summary>
             <pre id="pandasStepsPre"></pre>
+          </details>
+          <details class="pandas-box" id="pandasCodeDetails" style="display:none;">
+            <summary>Xem mã Python Pandas (def solve(df))</summary>
+            <pre class="pandas-code-pre" id="pandasCodePre"></pre>
           </details>
         </div>
 

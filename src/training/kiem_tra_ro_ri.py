@@ -103,10 +103,26 @@ def encode_texts(
         try:
             from sentence_transformers import SentenceTransformer
 
-            model = SentenceTransformer(model_name)
-            prefixed = [f"query: {t}" for t in texts]
+            model = None
+            used_name = model_name
+            # Ưu tiên nạp từ cache cục bộ (tránh bị HuggingFace 429 treo hàng phút)
+            for candidate in (
+                model_name,
+                "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            ):
+                try:
+                    model = SentenceTransformer(candidate, local_files_only=True)
+                    used_name = candidate
+                    break
+                except Exception:
+                    continue
+            if model is None:
+                model = SentenceTransformer(model_name)
+                used_name = model_name
+
+            prefixed = [f"query: {t}" for t in texts] if "e5" in used_name.lower() else list(texts)
             emb = model.encode(prefixed, batch_size=batch_size, normalize_embeddings=True, show_progress_bar=False)
-            return np.asarray(emb, dtype=np.float32), model_name
+            return np.asarray(emb, dtype=np.float32), used_name
         except Exception:
             pass
 

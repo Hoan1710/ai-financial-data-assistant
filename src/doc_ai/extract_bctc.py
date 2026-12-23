@@ -28,6 +28,7 @@ Cách chạy từ thư mục gốc dự án:
 from __future__ import annotations
 
 import argparse
+import base64
 import csv
 from dataclasses import dataclass
 import json
@@ -37,6 +38,8 @@ import re
 import time
 from typing import Any, Callable
 import unicodedata
+import urllib.error
+import urllib.request
 
 import numpy as np
 import pandas as pd
@@ -120,18 +123,18 @@ class ReportSpec:
 
 
 BCTC_REPORTS: tuple[ReportSpec, ...] = (
-    ReportSpec("MWG", 2023, "MWG_2023_BCTC_HN_KT.pdf", "20240320---mwg---bctc-hop-nhat-kiem-toan-nam-2023.pdf.pdf", (7, 8), (9,), (10, 11)),
-    ReportSpec("MWG", 2024, "MWG_2024_BCTC_HN_KT.pdf", "821b68c3835c8f3045f95798fa4df401.pdf.pdf", (7, 8), (9,), (10, 11)),
-    ReportSpec("MWG", 2025, "MWG_2025_BCTC_HN_KT.pdf", "8d2c28cb4822955f98e31dcfe587f1d7.pdf.pdf", (7, 8), (9,), (10, 11)),
+    ReportSpec("MWG", 2023, "MWG_2023_BCTC_HN_KT.pdf", "20240320---mwg---bctc-hop-nhat-kiem-toan-nam-2023.pdf.pdf", (7, 8), (9,), (10,)),
+    ReportSpec("MWG", 2024, "MWG_2024_BCTC_HN_KT.pdf", "821b68c3835c8f3045f95798fa4df401.pdf.pdf", (7, 8), (9,), (10,)),
+    ReportSpec("MWG", 2025, "MWG_2025_BCTC_HN_KT.pdf", "8d2c28cb4822955f98e31dcfe587f1d7.pdf.pdf", (7, 8), (9,), (10,)),
     ReportSpec("FRT", 2023, "FRT_2023_BCTC_HN_KT.pdf", "20240307_FRT_Bao_cao_tai_chinh_Hop_nhat_kiem_toan_nam_2023_signed_91738a5612.pdf.pdf", (9, 10), (11,), (12,)),
     ReportSpec("FRT", 2024, "FRT_2024_BCTC_HN_KT.pdf", "20250307_FRT_BCTC_kiem_toan_hop_nhat_nam_2024_signed_82d4abdc52.pdf.pdf", (9, 10), (11,), (12,)),
     ReportSpec("FRT", 2025, "FRT_2025_BCTC_HN_KT.pdf", "20260326_FRT_BCTC_Hop_nhat_da_kiem_toan_nam_2025_signed_1a099dc8af.pdf.pdf", (9, 10), (11,), (12,)),
-    ReportSpec("PNJ", 2023, "PNJ_2023_BCTC_HN_KT.pdf", "14b-20240326-PNJ-BCTC-nam-2023-da-duoc-kiem-toan-Hop-nhat.pdf.pdf", (7, 8, 9), (10,), (11, 12)),
+    ReportSpec("PNJ", 2023, "PNJ_2023_BCTC_HN_KT.pdf", "14b-20240326-PNJ-BCTC-nam-2023-da-duoc-kiem-toan-Hop-nhat.pdf.pdf", (7, 8, 9), (10,), (12,)),
     ReportSpec("PNJ", 2024, "PNJ_2024_BCTC_HN_KT.pdf", "16b-20250328-PNJ-BCTC-nam-2024-da-duoc-kiem-toan-boi-PwC-Hop-nhat_Signed.pdf.pdf", (7, 8, 9), (10,), (11,)),
     ReportSpec("PNJ", 2025, "PNJ_2025_BCTC_HN_KT.pdf", "21b-20260319-PNJ-BCTC-kiem-toan-nam-2025-Hop-nhat-VN-EN.pdf.pdf", (7, 8, 9), (10,), (11,)),
-    ReportSpec("DGW", 2023, "DGW_2023_BCTC_HN_KT.pdf", "báo-cáo-tài-chính-hợp-nhất-năm-2023-sau-kiểm-toán.pdf", (7, 8, 9), (10,), (11, 12)),
-    ReportSpec("DGW", 2024, "DGW_2024_BCTC_HN_KT.pdf", "báo-cáo-tài-chính-hợp-nhất-năm-2024-sau-kiểm-toán.pdf", (7, 8, 9), (10,), (11, 12)),
-    ReportSpec("DGW", 2025, "DGW_2025_BCTC_HN_KT.pdf", "báo-cáo-tài-chính-hợp-nhất-năm-2025-sau-kiểm-toán.pdf", (7, 8, 9), (10,), (11, 12)),
+    ReportSpec("DGW", 2023, "DGW_2023_BCTC_HN_KT.pdf", "báo-cáo-tài-chính-hợp-nhất-năm-2023-sau-kiểm-toán.pdf", (7, 8, 9), (10,), (12,)),
+    ReportSpec("DGW", 2024, "DGW_2024_BCTC_HN_KT.pdf", "báo-cáo-tài-chính-hợp-nhất-năm-2024-sau-kiểm-toán.pdf", (7, 8, 9), (10,), (12,)),
+    ReportSpec("DGW", 2025, "DGW_2025_BCTC_HN_KT.pdf", "báo-cáo-tài-chính-hợp-nhất-năm-2025-sau-kiểm-toán.pdf", (7, 8, 9), (10,), (12,)),
 )
 
 VLM_SYSTEM_PROMPT = """Bạn là chuyên gia kiểm toán Việt Nam đọc bảng Báo cáo Tài chính hợp nhất theo Thông tư 200 (EY, PwC, KPMG) từ ảnh scan.
@@ -509,17 +512,184 @@ def _parse_vlm_json_array(raw_text: str) -> list[dict[str, Any]]:
     return []
 
 
+def _resolve_vlm_config(
+    model_name: str | None = None,
+    base_url: str | None = None,
+) -> tuple[str, str, str]:
+    """Lấy `(api_key, base_url, model_name)` từ tham số hoặc biến môi trường (ưu tiên OpenAI-compatible nếu có base URL)."""
+    api_key = (
+        os.environ.get("VLM_API_KEY")
+        or os.environ.get("OPENAI_API_KEY")
+        or os.environ.get("GEMINI_API_KEY")
+        or ""
+    ).strip()
+    resolved_base_url = (
+        (base_url if base_url is not None else "")
+        or os.environ.get("VLM_BASE_URL")
+        or os.environ.get("OPENAI_BASE_URL")
+        or ""
+    ).strip().rstrip("/")
+    resolved_model = (
+        (model_name or "").strip()
+        or os.environ.get("VLM_MODEL")
+        or os.environ.get("OPENAI_MODEL")
+        or DEFAULT_VLM_MODEL
+    )
+    return api_key, resolved_base_url, resolved_model
+
+
+def _extract_message_text(content: Any) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts: list[str] = []
+        for item in content:
+            if isinstance(item, dict) and item.get("type") == "text":
+                parts.append(str(item.get("text") or ""))
+            elif isinstance(item, str):
+                parts.append(item)
+        return "\n".join(parts)
+    return str(content or "")
+
+
+_USAGE_TOTALS: dict[str, int] = {
+    "requests": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "total_tokens": 0,
+}
+
+
+def reset_usage_totals() -> None:
+    for k in _USAGE_TOTALS:
+        _USAGE_TOTALS[k] = 0
+
+
+def get_usage_totals() -> dict[str, int]:
+    return dict(_USAGE_TOTALS)
+
+
+def _post_openai_chat_completions(
+    *,
+    api_key: str,
+    base_url: str,
+    payload: dict[str, Any],
+    timeout_s: int = 120,
+    max_retries: int = 3,
+) -> dict[str, Any]:
+    """Gửi POST `{base_url}/chat/completions` kèm retry exponential backoff."""
+    url = f"{base_url.rstrip('/')}/chat/completions"
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "User-Agent": "ai-financial-data-assistant/2.0",
+    }
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+
+    last_err: Exception | None = None
+    for attempt in range(max_retries):
+        req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                usage = data.get("usage") or {}
+                _USAGE_TOTALS["requests"] += 1
+                _USAGE_TOTALS["prompt_tokens"] += int(usage.get("prompt_tokens") or 0)
+                _USAGE_TOTALS["completion_tokens"] += int(usage.get("completion_tokens") or 0)
+                _USAGE_TOTALS["total_tokens"] += int(usage.get("total_tokens") or 0)
+                return data
+        except urllib.error.HTTPError as exc:
+            err_body = exc.read().decode("utf-8", errors="replace")[:400]
+            last_err = RuntimeError(f"HTTP {exc.code}: {err_body}")
+            if exc.code in {400, 401, 403, 404}:
+                break
+        except Exception as exc:  # pragma: no cover - phụ thuộc mạng ngoài
+            last_err = exc
+        if attempt < max_retries - 1:
+            time.sleep(2.0 * (2**attempt))
+    raise RuntimeError(f"Gọi OpenAI-compatible VLM thất bại sau {max_retries} lần thử: {last_err}")
+
+
+def _encode_image_data_url(img_path: Path) -> str:
+    """Mã hóa ảnh sang `data:image/...;base64,...`; nén JPEG chất lượng cao (`quality=95`) nếu > 1.2 MB để tránh HTTP 413."""
+    raw_bytes = img_path.read_bytes()
+    if len(raw_bytes) > 1_200_000:
+        try:
+            import pymupdf
+
+            pix = pymupdf.Pixmap(str(img_path))
+            jpg_bytes = pix.tobytes("jpeg", jpg_quality=95)
+            b64 = base64.b64encode(jpg_bytes).decode("ascii")
+            return f"data:image/jpeg;base64,{b64}"
+        except Exception:
+            pass
+    b64 = base64.b64encode(raw_bytes).decode("ascii")
+    mime = "image/jpeg" if img_path.suffix.lower() in {".jpg", ".jpeg"} else "image/png"
+    return f"data:{mime};base64,{b64}"
+
+
+def _call_openai_compatible_vlm(
+    image_paths: list[tuple[int, Path]],
+    user_prompt: str,
+    *,
+    api_key: str,
+    base_url: str,
+    model_name: str,
+    max_retries: int = 3,
+) -> list[dict[str, Any]]:
+    """Gọi Vision LLM qua endpoint OpenAI-compatible (`/chat/completions`)."""
+    user_content: list[dict[str, Any]] = [{"type": "text", "text": user_prompt}]
+    for page_num, img_path in image_paths:
+        user_content.append({"type": "text", "text": f"[Ảnh trang PDF số {page_num}]"})
+        user_content.append(
+            {"type": "image_url", "image_url": {"url": _encode_image_data_url(img_path)}}
+        )
+
+    payload = {
+        "model": model_name,
+        "temperature": 0.0,
+        "messages": [
+            {"role": "system", "content": VLM_SYSTEM_PROMPT},
+            {"role": "user", "content": user_content},
+        ],
+    }
+    data = _post_openai_chat_completions(
+        api_key=api_key,
+        base_url=base_url,
+        payload=payload,
+        timeout_s=120,
+        max_retries=max_retries,
+    )
+    choices = data.get("choices") or []
+    if not choices:
+        return []
+    raw_text = _extract_message_text((choices[0].get("message") or {}).get("content"))
+    return _parse_vlm_json_array(raw_text or "[]")
+
+
 def _default_gemini_caller(
     image_paths: list[tuple[int, Path]],
     user_prompt: str,
-    model_name: str = DEFAULT_VLM_MODEL,
+    model_name: str | None = None,
     max_retries: int = 3,
+    base_url: str | None = None,
 ) -> list[dict[str, Any]]:
-    """Gọi `google.genai` (`gemini-2.5-flash`, `temperature=0.0`, JSON mode) với exponential backoff."""
-    api_key = os.environ.get("GEMINI_API_KEY")
+    """Gọi VLM qua OpenAI-compatible API (nếu có `VLM_BASE_URL`/`OPENAI_BASE_URL`) hoặc fallback `google.genai`."""
+    api_key, resolved_base_url, resolved_model = _resolve_vlm_config(model_name, base_url)
     if not api_key:
         raise RuntimeError(
-            "Thiếu biến môi trường GEMINI_API_KEY. Hãy tạo tệp .env ở thư mục gốc với GEMINI_API_KEY=... trước khi chạy --extract."
+            "Thiếu biến môi trường API key (VLM_API_KEY / OPENAI_API_KEY / GEMINI_API_KEY). "
+            "Hãy cấu hình trong tệp .env trước khi chạy --extract."
+        )
+
+    if resolved_base_url:
+        return _call_openai_compatible_vlm(
+            image_paths,
+            user_prompt,
+            api_key=api_key,
+            base_url=resolved_base_url,
+            model_name=resolved_model,
+            max_retries=max_retries,
         )
 
     from google import genai
@@ -541,7 +711,7 @@ def _default_gemini_caller(
     for attempt in range(max_retries):
         try:
             resp = client.models.generate_content(
-                model=model_name,
+                model=resolved_model,
                 contents=contents,
                 config=config,
             )
@@ -597,7 +767,8 @@ def extract_single_report(
     matcher: _SemanticAliasMatcher,
     vlm_caller: Callable[..., list[dict[str, Any]]] = _default_gemini_caller,
     include_v1: bool = False,
-    model_name: str = DEFAULT_VLM_MODEL,
+    model_name: str | None = None,
+    base_url: str | None = None,
 ) -> dict[str, Any]:
     """Chạy trích xuất Zero-shot (vòng 0) và Accounting Constraint Re-prompt (tối đa 1 vòng) cho 1 BCTC."""
     target_metrics = ALL_V2_METRICS if include_v1 else CDKT_METRICS
@@ -617,7 +788,39 @@ def extract_single_report(
         f"Ghi rõ `trang_pdf` theo đúng số trang trong thẻ [Ảnh trang PDF số X]."
     )
 
-    raw_r0 = vlm_caller(rendered_pages, prompt_round0, model_name=model_name)
+    caller_kwargs: dict[str, Any] = {"model_name": model_name or DEFAULT_VLM_MODEL}
+    if base_url is not None or vlm_caller is _default_gemini_caller:
+        caller_kwargs["base_url"] = base_url
+
+    if len(rendered_pages) > 1 and vlm_caller is _default_gemini_caller:
+        raw_r0: list[dict[str, Any]] = []
+        for page_num, img_path in rendered_pages:
+            if page_num in spec.cdkt_pages:
+                page_hint = (
+                    "Bảng Cân đối Kế toán hợp nhất (chỉ lấy cột 'Số cuối năm' / '31/12/{0}' cho "
+                    "Mã 140 Hàng tồn kho, Mã 270 Tổng cộng tài sản, Mã 300 Nợ phải trả, Mã 400 Vốn chủ sở hữu)."
+                ).format(spec.nam)
+            elif page_num in spec.kqkd_pages:
+                page_hint = (
+                    "Báo cáo Kết quả Hoạt động Kinh doanh hợp nhất (chỉ lấy cột 'Năm nay' / '{0}' cho "
+                    "Mã 10 Doanh thu thuần, Mã 20 Lợi nhuận gộp, Mã 60 LNST toàn doanh nghiệp — KHÔNG lấy Mã 61)."
+                ).format(spec.nam)
+            else:
+                page_hint = (
+                    "Báo cáo Lưu chuyển Tiền tệ hợp nhất (chỉ lấy cột 'Năm nay' / '{0}' cho "
+                    "Mã 20 Lưu chuyển tiền thuần từ hoạt động kinh doanh; chú ý số trong ngoặc đơn là số âm)."
+                ).format(spec.nam)
+
+            page_prompt = (
+                f"Công ty: {spec.ma_ck} | Năm tài chính: {spec.nam} | Trang PDF số {page_num}.\n"
+                f"Loại bảng dự kiến trên trang này: {page_hint}\n"
+                f"Đọc thật cẩn thận từng chữ số không bỏ sót chữ số nào, ghi `trang_pdf`: {page_num}."
+            )
+            page_items = vlm_caller([(page_num, img_path)], page_prompt, **caller_kwargs)
+            raw_r0.extend(page_items)
+    else:
+        raw_r0 = vlm_caller(rendered_pages, prompt_round0, **caller_kwargs)
+
     zero_shot = _aggregate_extracted_items(raw_r0, matcher=matcher, target_metrics=target_metrics)
     check_r0 = kiem_tra_rang_buoc_ke_toan(zero_shot, require_v1_checks=include_v1)
 
@@ -628,6 +831,12 @@ def extract_single_report(
     if not check_r0["hop_le"]:
         reprompted = True
         feedback = "\n".join(f"- {msg}" for msg in check_r0["loi"])
+        need_v1_reprompt = include_v1 and any(m not in zero_shot for m in V1_METRICS)
+        reprompt_pages = (
+            rendered_pages
+            if (need_v1_reprompt or not rendered_pages)
+            else [p for p in rendered_pages if p[0] in spec.cdkt_pages] or rendered_pages
+        )
         prompt_round1 = (
             f"CẢNH BÁO KIỂM ĐỊNH KẾ TOÁN — {spec.ma_ck} năm {spec.nam}:\n"
             f"Kết quả trích xuất vòng trước bị sai lệch:\n{feedback}\n\n"
@@ -637,7 +846,7 @@ def extract_single_report(
             f"Mã 300 (Nợ phải trả) và Mã 400 (Vốn chủ sở hữu) sao cho Mã 270 == Mã 300 + Mã 400, "
             f"và đảm bảo số trong ngoặc đơn (...) mang dấu âm. Trả lại mảng JSON đầy đủ."
         )
-        raw_r1 = vlm_caller(rendered_pages, prompt_round1, model_name=model_name)
+        raw_r1 = vlm_caller(reprompt_pages, prompt_round1, **caller_kwargs)
         reprompt_items = _aggregate_extracted_items(raw_r1, matcher=matcher, target_metrics=target_metrics)
         # Chỉ ghi đè các chỉ tiêu đọc được ở vòng 1
         final_records.update(reprompt_items)
@@ -838,7 +1047,7 @@ def cham_ablation_vlm(
 
     summary_rows: list[dict[str, Any]] = []
     for method_key, method_label in (
-        ("zero_shot", "VLM Zero-shot (Gemini 2.5 Flash)"),
+        ("zero_shot", "VLM Zero-shot"),
         ("final", "VLM + Accounting Constraint Re-prompt"),
     ):
         total_cells = 0
@@ -893,22 +1102,87 @@ def cham_ablation_vlm(
     return df_out
 
 
+def kiem_tra_ket_noi_api(
+    model_name: str | None = None,
+    base_url: str | None = None,
+) -> dict[str, Any]:
+    """Kiểm tra nhanh kết nối & xác thực API key (không in key)."""
+    api_key, resolved_base_url, resolved_model = _resolve_vlm_config(model_name, base_url)
+    if not api_key:
+        raise RuntimeError("Thiếu API key trong môi trường hoặc tệp .env.")
+
+    if resolved_base_url:
+        payload = {
+            "model": resolved_model,
+            "temperature": 0.0,
+            "max_tokens": 32,
+            "messages": [{"role": "user", "content": 'Trả về JSON: {"ok": true}'}],
+        }
+        data = _post_openai_chat_completions(
+            api_key=api_key,
+            base_url=resolved_base_url,
+            payload=payload,
+            timeout_s=30,
+            max_retries=1,
+        )
+        content = _extract_message_text(((data.get("choices") or [{}])[0].get("message") or {}).get("content"))
+        return {
+            "ok": True,
+            "backend": "openai_compatible",
+            "base_url": resolved_base_url,
+            "model_requested": resolved_model,
+            "model_returned": data.get("model"),
+            "response_preview": content.strip(),
+            "usage": data.get("usage"),
+        }
+
+    from google import genai
+    from google.genai import types
+
+    client = genai.Client(api_key=api_key)
+    resp = client.models.generate_content(
+        model=resolved_model,
+        contents='Trả về JSON: {"ok": true}',
+        config=types.GenerateContentConfig(temperature=0.0, response_mime_type="application/json"),
+    )
+    return {
+        "ok": True,
+        "backend": "google_genai",
+        "base_url": "https://generativelanguage.googleapis.com",
+        "model_requested": resolved_model,
+        "model_returned": resolved_model,
+        "response_preview": (resp.text or "").strip(),
+        "usage": None,
+    }
+
+
 def main() -> None:
     if load_dotenv is not None:
-        load_dotenv(ROOT_DIR / ".env")
+        load_dotenv(ROOT_DIR / ".env", override=False)
+
+    default_model = os.environ.get("VLM_MODEL") or os.environ.get("OPENAI_MODEL") or DEFAULT_VLM_MODEL
+    default_base_url = os.environ.get("VLM_BASE_URL") or os.environ.get("OPENAI_BASE_URL") or ""
 
     parser = argparse.ArgumentParser(
         description="Document-AI: Render 12 BCTC PDF scan, trích xuất VLM + Constraint Re-prompt & chấm Ablation."
     )
+    parser.add_argument("--check-api", action="store_true", help="Kiểm tra nhanh kết nối API key và model VLM.")
     parser.add_argument("--render-only", action="store_true", help="Chỉ render ảnh PNG trang CĐKT vào data/tmp_pages/ (không gọi VLM).")
-    parser.add_argument("--extract", action="store_true", help="Render PNG + gọi Gemini VLM trích xuất & xuất data/v2/*_draft.csv.")
+    parser.add_argument("--extract", action="store_true", help="Render PNG + gọi VLM trích xuất & xuất log + data/v2/*_draft.csv.")
+    parser.add_argument("--skip-draft-csv", action="store_true", help="Khi chạy --extract, chỉ ghi log runs JSON để chấm Ablation mà không ghi đè data/v2/*_draft.csv.")
     parser.add_argument("--eval-ablation", action="store_true", help="Chấm Ablation Zero-shot vs Constraint Re-prompt xuất data/vlm_extraction_eval.csv.")
     parser.add_argument("--include-v1", action="store_true", help="Trích thêm cả 4 chỉ tiêu BCKQKD/BCLCTT (tổng 96 ô) để đối chiếu.")
     parser.add_argument("--dpi", type=int, default=200, help="Độ phân giải render PNG (mặc định: 200).")
-    parser.add_argument("--model", default=DEFAULT_VLM_MODEL, help=f"Tên model Gemini VLM (mặc định: {DEFAULT_VLM_MODEL}).")
+    parser.add_argument("--model", default=default_model, help=f"Tên model VLM (mặc định: {default_model}).")
+    parser.add_argument("--base-url", default=default_base_url, help="Base URL OpenAI-compatible (bỏ trống để dùng Google Gemini SDK).")
     parser.add_argument("--tickers", nargs="*", help="Lọc chạy thử theo mã (vd: --tickers MWG DGW).")
     parser.add_argument("--no-embeddings", action="store_true", help="Tắt multilingual-e5-small khi đối chiếu tên dòng.")
     args = parser.parse_args()
+
+    if args.check_api:
+        info = kiem_tra_ket_noi_api(model_name=args.model, base_url=args.base_url or None)
+        print(json.dumps(info, ensure_ascii=False, indent=2))
+        return
 
     selected_reports = [
         r for r in BCTC_REPORTS
@@ -927,19 +1201,21 @@ def main() -> None:
         return
 
     if args.extract:
+        reset_usage_totals()
         matcher = _SemanticAliasMatcher(use_embeddings=not args.no_embeddings)
         all_results: list[dict[str, Any]] = []
         for spec in selected_reports:
             pdf_path = resolve_pdf_path(spec)
             pages = list(spec.cdkt_pages) + (list(spec.kqkd_pages) + list(spec.lctt_pages) if args.include_v1 else [])
             rendered = render_pdf_pages(pdf_path, pages, DEFAULT_TMP_PAGES_DIR, f"{spec.ma_ck}_{spec.nam}", dpi=args.dpi)
-            print(f"[VLM] Đang trích {spec.ma_ck} {spec.nam} ({len(rendered)} trang)...")
+            print(f"[VLM] Đang trích {spec.ma_ck} {spec.nam} ({len(rendered)} trang | model={args.model})...")
             res = extract_single_report(
                 spec=spec,
                 rendered_pages=rendered,
                 matcher=matcher,
                 include_v1=args.include_v1,
                 model_name=args.model,
+                base_url=args.base_url or None,
             )
             all_results.append(res)
             status = "PASS" if res["final_check"]["hop_le"] else f"CHECK_FAILED ({res['final_check']['loi']})"
@@ -947,9 +1223,11 @@ def main() -> None:
 
         DEFAULT_RUNS_LOG.parent.mkdir(parents=True, exist_ok=True)
         DEFAULT_RUNS_LOG.write_text(json.dumps(all_results, ensure_ascii=False, indent=2), encoding="utf-8")
-        so_path, ng_path = xuat_ban_nhap_v2(all_results)
         print(f"[DONE] Đã lưu log VLM tại {DEFAULT_RUNS_LOG}")
-        print(f"[DONE] Đã xuất bản nháp giao Hưng: {so_path} và {ng_path}")
+        print(f"[USAGE] {json.dumps(get_usage_totals(), ensure_ascii=False)}")
+        if not args.skip_draft_csv:
+            so_path, ng_path = xuat_ban_nhap_v2(all_results)
+            print(f"[DONE] Đã xuất bản nháp giao Hưng: {so_path} và {ng_path}")
         return
 
     if args.eval_ablation:
