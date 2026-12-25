@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -19,6 +20,8 @@ import requests
 from .prompts import (
     PHIEN_BAN_NLP_V2,
     SYSTEM_PROMPT_DIRECT_COT,
+    SYSTEM_PROMPT_EXTERNAL_TABLE,
+    SYSTEM_PROMPT_FIX_EXTERNAL_TABLE,
     SYSTEM_PROMPT_FIX_PANDAS,
     SYSTEM_PROMPT_QLORA,
     tao_user_prompt_qlora,
@@ -606,6 +609,255 @@ def sinh_pandas_qlora_local(
     )
 
 
+def _lam_sach_o_mau(val: Any, *, max_cell_chars: int = 120) -> Any:
+    """Chuyển ô mẫu của DataFrame về kiểu Python/JSON an toàn (không NaN/Inf, cắt chuỗi dài)."""
+    if val is None:
+        return None
+    try:
+        import pandas as pd  # type: ignore
+
+        if val is pd.NA or val is pd.NaT:
+            return None
+        if isinstance(val, pd.Timestamp):
+            return val.isoformat()
+    except ImportError:
+        pass
+
+    if isinstance(val, bool):
+        return val
+    if hasattr(val, "item") and callable(val.item):
+        try:
+            val = val.item()
+        except Exception:
+            pass
+    if isinstance(val, bool):
+        return val
+    if isinstance(val, int):
+        return val
+    if isinstance(val, float):
+        return val if math.isfinite(val) else None
+    try:
+        if val != val:  # kiểm tra NaN tổng quát cho float/numpy scalar
+            return None
+    except Exception:
+        pass
+    text = str(val)
+    if len(text) > max_cell_chars:
+        return text[: max_cell_chars - 3] + "..."
+    return text
+
+
+def tom_tat_bang_ngoai(
+    df_hoac_schema: Any,
+    *,
+    so_dong_mau: int = 5,
+    max_cell_chars: int = 120,
+) -> str:
+    """Tóm tắt schema (kích thước, cột + dtype, tối đa `so_dong_mau` dòng mẫu) của bảng ngoài.
+
+    Hỗ trợ linh hoạt 3 dạng đầu vào: `pd.DataFrame`, `dict`, hoặc `str`.
+    """
+    if isinstance(df_hoac_schema, str):
+        return df_hoac_schema.strip()
+
+    if isinstance(df_hoac_schema, dict):
+        return json.dumps(df_hoac_schema, ensure_ascii=False, default=str)
+
+    if (
+        hasattr(df_hoac_schema, "columns")
+        and hasattr(df_hoac_schema, "head")
+        and hasattr(df_hoac_schema, "dtypes")
+    ):
+        cols = [str(c) for c in df_hoac_schema.columns]
+        dtypes = {str(k): str(v) for k, v in df_hoac_schema.dtypes.items()}
+        n_rows, n_cols = getattr(df_hoac_schema, "shape", (len(df_hoac_schema), len(cols)))
+        sample_df = df_hoac_schema.head(max(0, int(so_dong_mau)))
+        sample_rows = [
+            {str(k): _lam_sach_o_mau(v, max_cell_chars=max_cell_chars) for k, v in row.items()}
+            for row in sample_df.to_dict(orient="records")
+        ]
+        summary = {
+            "shape": [int(n_rows), int(n_cols)],
+            "columns": cols,
+            "dtypes": dtypes,
+            "sample_rows": sample_rows,
+        }
+        return json.dumps(summary, ensure_ascii=False, allow_nan=False)
+
+    return str(df_hoac_schema).strip()
+
+
+def _chuan_hoa_lich_su_ngoai(lich_su: list[dict[str, Any]] | None) -> list[dict[str, str]]:
+    """Chuẩn hóa lịch sử hội thoại bảng ngoài (ConvFinQA hoặc nội bộ), tối đa 6 lượt gần nhất."""
+    if not lich_su:
+        return []
+    out: list[dict[str, str]] = []
+    for item in list(lich_su)[-6:]:
+        if not isinstance(item, dict):
+            continue
+        q = item.get("question") or item.get("cau_hoi") or item.get("cau_hoi_viet_lai") or ""
+        a = item.get("answer")
+        if a is None:
+            a = item.get("tra_loi") if item.get("tra_loi") is not None else item.get("tom_tat_bang")
+        out.append({"question": str(q), "answer": "" if a is None else str(a)})
+    return out
+
+
+def _trich_code_du_phong(raw_text: str) -> str | None:
+    """Trích hàm `def solve(df):` từ khối markdown hoặc văn bản thuần khi LLM không bọc JSON."""
+    text = str(raw_text or "").strip()
+    if not text:
+        return None
+    fence = re.search(r"```(?:python|py)?\s*([\s\S]*?)```", text, flags=re.IGNORECASE)
+    candidate = fence.group(1).strip() if fence else text
+    match = re.search(r"(^def\s+solve\s*\([^\n]*\):[\s\S]*)", candidate, flags=re.MULTILINE)
+    if not match:
+        return None
+    code = match.group(1).strip()
+    # Loại bỏ dòng giải thích ngoài khối hàm (dòng không rỗng và không thụt lề sau dòng `def`).
+    lines = code.splitlines()
+    kept = [lines[0]]
+    for line in lines[1:]:
+        if not line.strip() or line.startswith((" ", "\t")):
+            kept.append(line)
+        else:
+            break
+    cleaned = "\n".join(kept).rstrip()
+    return cleaned if cleaned.startswith("def solve(") else None
+
+
+def _tao_user_prompt_bang_ngoai(
+    cau_hoi: str,
+    schema_text: str,
+    *,
+    lich_su: list[dict[str, str]] | None = None,
+    ngu_canh: str | None = None,
+) -> str:
+    parts = [f"Table schema & sample rows:\n{schema_text}"]
+    if ngu_canh and str(ngu_canh).strip():
+        parts.append(f"Additional text context:\n{str(ngu_canh).strip()}")
+    if lich_su:
+        parts.append(f"Conversation history (most recent turns):\n{json.dumps(lich_su, ensure_ascii=False)}")
+    else:
+        parts.append("Conversation history: []")
+    parts.append(f"Question: {cau_hoi.strip()}")
+    return "\n\n".join(parts)
+
+
+def sinh_pandas_bang_ngoai(
+    cau_hoi: str,
+    df_hoac_schema: Any,
+    *,
+    lich_su: list[dict[str, Any]] | None = None,
+    che_do: str = "llm_api",
+    ngu_canh: str | None = None,
+    so_dong_mau: int = 5,
+    model: str | None = None,
+    host: str | None = None,
+    llm_fn: Callable[[str, str], str] | None = None,
+    ollama_fn: Callable[[list[dict[str, str]]], str] | None = None,
+    ollama_ready_fn: Callable[[], bool] | None = None,
+) -> dict[str, Any]:
+    """Sinh mã `def solve(df):` cho bảng tùy ý (DataBench Lite / ConvFinQA).
+
+    Bỏ qua hoàn toàn `dinh_tuyen()` và `SchemaRetriever` để không bị bộ lọc
+    Out-of-Scope hoặc yêu cầu mã doanh nghiệp VN-BCTC chặn câu hỏi tiếng Anh.
+    """
+    che_do_hop_le = {"llm_api", "qlora_local", "hybrid", "direct_cot"}
+    if che_do not in che_do_hop_le:
+        raise ValueError(
+            f"Chế độ `{che_do}` không được hỗ trợ cho bảng ngoài. Hợp lệ: {sorted(che_do_hop_le)}"
+        )
+
+    t0 = time.perf_counter()
+    schema_text = tom_tat_bang_ngoai(df_hoac_schema, so_dong_mau=so_dong_mau)
+    lich_su_clean = _chuan_hoa_lich_su_ngoai(lich_su)
+    user_prompt = _tao_user_prompt_bang_ngoai(
+        cau_hoi, schema_text, lich_su=lich_su_clean, ngu_canh=ngu_canh
+    )
+    check_ollama = ollama_ready_fn or (lambda: kiem_tra_ollama_san_sang(host=host))
+
+    if che_do == "direct_cot":
+        cot_user_prompt = (
+            f"{user_prompt}\n\n"
+            "Compute the final answer directly (no Python code) and return EXACTLY ONE JSON object "
+            'with keys: `trang_thai` ("san_sang"), `dap_an` (scalar/list answer), and `bang` (list[dict]).'
+        )
+        raw = (
+            llm_fn(SYSTEM_PROMPT_DIRECT_COT, cot_user_prompt)
+            if callable(llm_fn)
+            else goi_llm_api(SYSTEM_PROMPT_DIRECT_COT, cot_user_prompt, temperature=0.0)
+        )
+        parsed = _trich_json(raw)
+        result = chuan_hoa_phan_hoi_nlp_v2(
+            parsed,
+            che_do="direct_cot",
+            cau_hoi_goc=cau_hoi,
+            cau_hoi_viet_lai=str(parsed.get("cau_hoi_viet_lai") or cau_hoi),
+        )
+        result["pandas_code"] = None
+        if "bang" in parsed:
+            result["bang"] = parsed["bang"]
+        if "dap_an" in parsed:
+            result["dap_an"] = parsed["dap_an"]
+        elif "bang" not in parsed:
+            result["bang"] = []
+        result["thoi_gian_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
+        return result
+
+    def _call_ollama() -> str:
+        messages = [
+            {"role": "system", "content": SYSTEM_PROMPT_EXTERNAL_TABLE},
+            {"role": "user", "content": user_prompt},
+        ]
+        if callable(ollama_fn):
+            return ollama_fn(messages)
+        return goi_ollama_chat(messages, model=model, host=host)
+
+    def _call_cloud() -> str:
+        if callable(llm_fn):
+            return llm_fn(SYSTEM_PROMPT_EXTERNAL_TABLE, user_prompt)
+        return goi_llm_api(SYSTEM_PROMPT_EXTERNAL_TABLE, user_prompt, temperature=0.0)
+
+    if che_do == "llm_api":
+        raw = _call_cloud()
+    elif che_do == "qlora_local":
+        if ollama_fn is None and not check_ollama():
+            base = host or os.getenv("OLLAMA_HOST", OLLAMA_HOST_MAC_DINH)
+            model_name = model or os.getenv("VNFIN_OLLAMA_MODEL", OLLAMA_MODEL_MAC_DINH)
+            raise RuntimeError(
+                f"Ollama chưa sẵn sàng tại {base} (model '{model_name}') "
+                "để chạy chế độ `qlora_local` trên bảng ngoài."
+            )
+        raw = _call_ollama()
+    else:  # hybrid
+        if ollama_fn is not None or check_ollama():
+            raw = _call_ollama()
+        else:
+            raw = _call_cloud()
+
+    try:
+        parsed = _trich_json(raw)
+    except ValueError:
+        code_fb = _trich_code_du_phong(raw)
+        if not code_fb:
+            raise
+        parsed = {
+            "trang_thai": "san_sang",
+            "cau_hoi_viet_lai": cau_hoi,
+            "pandas_code": code_fb,
+        }
+
+    result = chuan_hoa_phan_hoi_nlp_v2(
+        parsed,
+        che_do=che_do,
+        cau_hoi_goc=cau_hoi,
+        cau_hoi_viet_lai=str(parsed.get("cau_hoi_viet_lai") or cau_hoi),
+    )
+    result["thoi_gian_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
+    return result
+
+
 def sua_code_pandas(
     cau_hoi: str,
     code_cu: str,
@@ -613,21 +865,33 @@ def sua_code_pandas(
     schema_info: dict[str, Any],
     backend: str = "qlora_local",
     *,
+    la_bang_ngoai: bool = False,
     llm_fn: Callable[..., str] | None = None,
 ) -> dict[str, Any]:
     """Vòng Self-Correction: sửa `def solve(df):` theo traceback & schema hợp lệ.
 
     Chữ ký tương thích trực tiếp với lời gọi trong `src/tinh_so/ket_noi.py`.
+    Khi `la_bang_ngoai=True`, dùng prompt sửa lỗi bảng ngoài (không ép hậu tố `*_dong`).
     """
-    user_prompt = (
-        f"Câu hỏi: {cau_hoi}\n"
-        f"Thông báo lỗi: {thong_bao_loi}\n"
-        f"Schema hợp lệ: {json.dumps(schema_info, ensure_ascii=False)}\n"
-        f"Mã Python bị lỗi:\n```python\n{code_cu}\n```\n"
-        "Hãy sửa lại hàm `def solve(df):` và trả về ĐÚNG 1 đối tượng JSON `nlp-v2.0` hợp lệ."
-    )
+    sys_prompt = SYSTEM_PROMPT_FIX_EXTERNAL_TABLE if la_bang_ngoai else SYSTEM_PROMPT_FIX_PANDAS
+    if la_bang_ngoai:
+        user_prompt = (
+            f"Question: {cau_hoi}\n"
+            f"Error message: {thong_bao_loi}\n"
+            f"Table schema: {json.dumps(schema_info, ensure_ascii=False, default=str)}\n"
+            f"Failing Python code:\n```python\n{code_cu}\n```\n"
+            "Fix `def solve(df):` and return EXACTLY ONE valid JSON object."
+        )
+    else:
+        user_prompt = (
+            f"Câu hỏi: {cau_hoi}\n"
+            f"Thông báo lỗi: {thong_bao_loi}\n"
+            f"Schema hợp lệ: {json.dumps(schema_info, ensure_ascii=False)}\n"
+            f"Mã Python bị lỗi:\n```python\n{code_cu}\n```\n"
+            "Hãy sửa lại hàm `def solve(df):` và trả về ĐÚNG 1 đối tượng JSON `nlp-v2.0` hợp lệ."
+        )
     if callable(llm_fn):
-        raw = llm_fn(SYSTEM_PROMPT_FIX_PANDAS, user_prompt)
+        raw = llm_fn(sys_prompt, user_prompt)
     elif backend == "qlora_local":
         if not kiem_tra_ollama_san_sang():
             host = os.getenv("OLLAMA_HOST", OLLAMA_HOST_MAC_DINH)
@@ -636,21 +900,33 @@ def sua_code_pandas(
                 f"Ollama chưa sẵn sàng tại {host} (model '{model}') để tự sửa mã ở chế độ `qlora_local`."
             )
         raw = goi_ollama_chat([
-            {"role": "system", "content": SYSTEM_PROMPT_FIX_PANDAS},
+            {"role": "system", "content": sys_prompt},
             {"role": "user", "content": user_prompt},
         ])
     elif backend == "hybrid":
         if kiem_tra_ollama_san_sang():
             raw = goi_ollama_chat([
-                {"role": "system", "content": SYSTEM_PROMPT_FIX_PANDAS},
+                {"role": "system", "content": sys_prompt},
                 {"role": "user", "content": user_prompt},
             ])
         else:
-            raw = goi_llm_api(SYSTEM_PROMPT_FIX_PANDAS, user_prompt, temperature=0.0)
+            raw = goi_llm_api(sys_prompt, user_prompt, temperature=0.0)
     else:
-        raw = goi_llm_api(SYSTEM_PROMPT_FIX_PANDAS, user_prompt, temperature=0.0)
+        raw = goi_llm_api(sys_prompt, user_prompt, temperature=0.0)
 
-    parsed = _trich_json(raw)
+    try:
+        parsed = _trich_json(raw)
+    except ValueError:
+        if not la_bang_ngoai:
+            raise
+        code_fb = _trich_code_du_phong(raw)
+        if not code_fb:
+            raise
+        parsed = {
+            "trang_thai": "san_sang",
+            "cau_hoi_viet_lai": cau_hoi,
+            "pandas_code": code_fb,
+        }
     return chuan_hoa_phan_hoi_nlp_v2(
         parsed,
         che_do=backend if backend in {"llm_api", "qlora_local", "hybrid"} else "qlora_local",
