@@ -141,6 +141,38 @@ class KiemTraSandbox(unittest.TestCase):
         self.assertIn("ma", so_chuan.columns)
         self.assertEqual(ng_chuan.loc[0, "tep_pdf_cuc_bo"], "MWG_2025_BCTC_HN_KT.pdf")
 
+    def test_13_chan_format_attribute_leak(self):
+        for code in (
+            "def solve(df):\n    return '{0.__class__.__mro__}'.format(df)\n",
+            "def solve(df):\n    return '{x.__class__}'.format_map({'x': df})\n",
+        ):
+            with self.assertRaises(SecurityError):
+                thuc_thi_sandbox(code, self.df)
+
+    def test_14_chan_pandas_io_mo_rong(self):
+        for code in (
+            "def solve(df):\n    return pd.read_fwf('secret.txt')\n",
+            "def solve(df):\n    return pd.read_xml('secret.xml')\n",
+            "def solve(df):\n    return pd.read_table('secret.tsv')\n",
+            "def solve(df):\n    return df.to_stata('out.dta')\n",
+            "def solve(df):\n    return df.to_xml('out.xml')\n",
+        ):
+            with self.assertRaises(SecurityError):
+                thuc_thi_sandbox(code, self.df)
+
+    def test_15_chan_inplace_mutation(self):
+        original_len = len(self.df)
+        original_val = int(self.df.loc[0, "gia_tri_dong"])
+        code = (
+            "def solve(df):\n"
+            "    df.drop(index=0, inplace=True)\n"
+            "    return len(df)\n"
+        )
+        rows = thuc_thi_sandbox(code, self.df)
+        self.assertEqual(rows, [{"gia_tri": original_len - 1}])
+        self.assertEqual(len(self.df), original_len)
+        self.assertEqual(int(self.df.loc[0, "gia_tri_dong"]), original_val)
+
 
 if __name__ == "__main__":
     unittest.main()

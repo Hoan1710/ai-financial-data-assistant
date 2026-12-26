@@ -10,7 +10,7 @@
 
 | Tệp | SHA-256 |
 |---|---|
-| `data/danh_muc.csv` | `2d8dc1df21c713c818d4ffa22e585f20e14d91fd408f9762e547049c57b13f36` |
+| `data/danh_muc.csv` | `f359ad9a2c20a988b8602f06f1ac8fb1be0784a0ffdc56e7c324953f9587345e` |
 | `data/v1/so_lieu.csv` | `80e91086fd59cb7e4dcbef43217fac198a1e13d1cd3d02ffd85cfc695825e4dc` |
 | `data/v1/nguon.csv` | `baebfc46641c78705597849485851e60ae00d37dd78ec3891ab1846f9c2968b0` |
 | `data/v2/so_lieu.csv` | `48651e869b79baa41dc269d5cf5774b00a17803fea4ddc0d6526b74549fdad7d` |

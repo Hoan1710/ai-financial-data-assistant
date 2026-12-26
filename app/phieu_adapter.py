@@ -20,6 +20,10 @@ TEN_CHI_TIEU = {
     "loi_nhuan_gop": "Lợi nhuận gộp",
     "loi_nhuan_sau_thue": "Lợi nhuận sau thuế",
     "tien_thuan_hdkd": "Tiền thuần từ HĐKD",
+    "tong_tai_san": "Tổng tài sản",
+    "no_phai_tra": "Nợ phải trả",
+    "von_chu_so_huu": "Vốn chủ sở hữu",
+    "hang_ton_kho": "Hàng tồn kho",
 }
 
 TEN_PHEP = {

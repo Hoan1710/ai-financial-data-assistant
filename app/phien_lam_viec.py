@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 import csv
+from datetime import datetime, timezone
 from pathlib import Path
 import threading
 from typing import Any
@@ -23,32 +24,67 @@ TEN_CHI_TIEU = {
     "loi_nhuan_gop": "Lợi nhuận gộp",
     "loi_nhuan_sau_thue": "Lợi nhuận sau thuế",
     "tien_thuan_hdkd": "Tiền thuần từ hoạt động kinh doanh",
+    "tong_tai_san": "Tổng tài sản",
+    "no_phai_tra": "Nợ phải trả",
+    "von_chu_so_huu": "Vốn chủ sở hữu",
+    "hang_ton_kho": "Hàng tồn kho",
 }
 
 TEN_PHEP_TINH = {
     "tra_cuu": "Tra cứu số liệu",
-    "so_sanh": "So sánh hai mã",
+    "so_sanh": "So sánh doanh nghiệp",
     "xep_hang": "Xếp hạng trong danh sách đã chọn",
-    "tang_truong": "Tính tăng / giảm qua hai năm",
+    "tang_truong": "Tăng / giảm qua hai năm",
     "lai_duong_tien_am": "Lãi sau thuế dương nhưng tiền HĐKD âm",
     "doanh_thu_tang_bien_giam": "Doanh thu tăng nhưng tỷ lệ lãi gộp giảm",
     "loc_dieu_kien": "Lọc doanh nghiệp theo điều kiện",
+    "text_to_pandas": "Phân tích Pandas (Text-to-Pandas)",
+    "direct_cot": "Direct CoT (Ablation)",
 }
+
+CAC_CHE_DO_NLP = [
+    {
+        "id": "hybrid",
+        "nhan": "Hybrid",
+        "nhan_ngan": "Hybrid · Tự động",
+        "badge": "Mặc định",
+        "mo_ta": "Tự động chọn Rule nhanh (<5ms) cho câu chuẩn, QLoRA 3B / LLM cho câu phức tạp & đa bước.",
+    },
+    {
+        "id": "qlora_local",
+        "nhan": "QLoRA 3B Local",
+        "nhan_ngan": "QLoRA 3B · Offline",
+        "badge": "Offline",
+        "mo_ta": "Chạy 100% nội bộ qua Ollama (vnfin-3b), bảo mật dữ liệu doanh nghiệp.",
+    },
+    {
+        "id": "llm_api",
+        "nhan": "LLM Text-to-Pandas",
+        "nhan_ngan": "LLM API · Pandas",
+        "badge": "Cloud API",
+        "mo_ta": "Sinh mã Pandas nâng cao qua Gemini / OpenAI API kết hợp AST Sandbox.",
+    },
+    {
+        "id": "rule",
+        "nhan": "Rule-based Baseline (M0)",
+        "nhan_ngan": "Rule M0 · <5ms",
+        "badge": "Baseline",
+        "mo_ta": "Bộ phân tích từ khóa v1 siêu nhẹ, ổn định cho các mẫu câu tra cứu & lọc cơ bản.",
+    },
+]
 
 GOI_Y_THEO_BAN = {
     "that": [
         "Trong MWG, FRT, PNJ, DGW năm 2025, mã nào vẫn có LNST dương mà tiền kinh doanh lại âm?",
-        "Xét lại điều kiện đó cho năm 2024 nhé.",
+        "Tính ROE và tỷ lệ Nợ/VCSH của MWG, FRT, PNJ, DGW năm 2025.",
         "So LNST năm 2025 của MWG với PNJ: bên nào cao hơn và cách nhau mấy tỷ?",
         "Giữa PNJ và MWG, mã nào năm 2024 bán được nhiều doanh thu thuần hơn năm 2023 nhưng tỷ lệ lãi gộp trên doanh thu thuần lại thấp đi?",
-        "PNJ năm 2024 có lãi bao nhiêu?",
     ],
     "minh_hoa": [
         "Trong A năm 2025, công ty nào có LNST dương nhưng tiền kinh doanh âm?",
         "Doanh thu thuần của A năm 2025 tăng bao nhiêu phần trăm so với 2024?",
         "Trong A năm 2025, công ty nào doanh thu thuần tăng so với 2024 nhưng tỷ lệ lãi gộp giảm?",
-        "Còn năm 2024 thì sao?",
-        "A năm 2025 có lãi bao nhiêu?",
+        "A năm 2025 có lãi sau thuế bao nhiêu?",
     ],
 }
 
@@ -77,7 +113,7 @@ def doc_danh_muc_day_du(duong_dan: Path | None = None) -> dict[str, Any]:
 
 
 def liet_ke_ban_du_lieu() -> list[dict[str, Any]]:
-    """Tự phát hiện các bản dữ liệu thật `data/v*` và kèm tùy chọn `MINH_HOA_v1`."""
+    """Tự phát hiện các bản dữ liệu thật `data/v*` (ưu tiên bản mới nhất) và `MINH_HOA_v1`."""
     cac_ban: list[dict[str, Any]] = []
     if DATA_DIR.exists():
         thu_muc_v = sorted(
@@ -89,6 +125,7 @@ def liet_ke_ban_du_lieu() -> list[dict[str, Any]]:
                 and (p / "nguon.csv").exists()
             ],
             key=lambda p: p.name,
+            reverse=True,
         )
         for p in thu_muc_v:
             cac_ban.append({
@@ -129,6 +166,18 @@ def tim_pdf_cuc_bo(duong_dan: str, ma_nguon: str = "", tep_pdf_cuc_bo: str = "")
                 if f.is_file() and nam in f.name and "báo-cáo-tài-chính" in f.name.lower():
                     return f.name
     return None
+
+
+def _tom_tat_bang_ngan(ket_qua: dict[str, Any]) -> str:
+    """Sinh tóm tắt 1-2 dòng ngắn gọn cho ConvFinQA Rewriter."""
+    bang = ket_qua.get("bang") or []
+    thong_bao = str(ket_qua.get("thong_bao") or "").strip()
+    if not bang:
+        return thong_bao or str(ket_qua.get("trang_thai") or "")
+    ma_list = [str(r.get("ma")) for r in bang[:6] if isinstance(r, dict) and r.get("ma")]
+    if ma_list:
+        return f"{thong_bao} (Mã: {', '.join(ma_list)})".strip()
+    return thong_bao
 
 
 class PhienLamViec:
@@ -177,6 +226,9 @@ class PhienLamViec:
                 self.lich_su_hoi_thoai.clear()
 
             so_lieu, _, ma_hop_le = self._nap_ban(ban_chon)
+            co_ngu_canh = self.yeu_cau_truoc is not None or bool(self.lich_su_hoi_thoai)
+            so_luot_ngu_canh = len(self.lich_su_hoi_thoai) or (1 if self.yeu_cau_truoc is not None else 0)
+
         danh_muc = doc_danh_muc_day_du()
         ten_theo_ma = {c["ma"]: c["ten"] for c in danh_muc["cong_ty"]}
         if ban_chon == "MINH_HOA_v1":
@@ -192,10 +244,12 @@ class PhienLamViec:
             "ban_dang_chon": ban_chon,
             "so_dong_du_lieu": int(len(so_lieu)),
             "cac_ma": cac_ma_info,
+            "cac_che_do": CAC_CHE_DO_NLP,
             "ten_chi_tieu": TEN_CHI_TIEU,
             "ten_phep_tinh": TEN_PHEP_TINH,
             "goi_y_cau_hoi": GOI_Y_THEO_BAN[loai_ban],
-            "co_ngu_canh_truoc": self.yeu_cau_truoc is not None,
+            "co_ngu_canh_truoc": co_ngu_canh,
+            "so_luot_ngu_canh": so_luot_ngu_canh,
         }
 
     def bat_dau_lai(self) -> dict[str, Any]:
@@ -203,7 +257,32 @@ class PhienLamViec:
         with self._lock:
             self.yeu_cau_truoc = None
             self.lich_su_hoi_thoai.clear()
-            return {"ok": True, "co_ngu_canh_truoc": False}
+            return {"ok": True, "co_ngu_canh_truoc": False, "so_luot_ngu_canh": 0}
+
+    def khoi_phuc_ngu_canh(
+        self,
+        *,
+        ban_du_lieu: str | None = None,
+        lich_su_hoi_thoai: list[dict[str, Any]] | None = None,
+        yeu_cau_truoc: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Khôi phục ngữ cảnh đa lượt khi người dùng mở lại luồng chat đã lưu sau khi khởi động lại server."""
+        with self._lock:
+            if ban_du_lieu:
+                self.ban_hien_tai = ban_du_lieu
+            if isinstance(lich_su_hoi_thoai, list):
+                self.lich_su_hoi_thoai = [
+                    t for t in lich_su_hoi_thoai if isinstance(t, dict)
+                ][-4:]
+            if isinstance(yeu_cau_truoc, dict) or yeu_cau_truoc is None:
+                self.yeu_cau_truoc = deepcopy(yeu_cau_truoc)
+            co_ngu_canh = self.yeu_cau_truoc is not None or bool(self.lich_su_hoi_thoai)
+            return {
+                "ok": True,
+                "ban_dang_chon": self.ban_hien_tai,
+                "co_ngu_canh_truoc": co_ngu_canh,
+                "so_luot_ngu_canh": len(self.lich_su_hoi_thoai),
+            }
 
     def hoi(
         self,
@@ -214,24 +293,28 @@ class PhienLamViec:
         bat_dau_lai: bool = False,
         che_do: str = "hybrid",
     ) -> dict[str, Any]:
-        """Thực thi một câu hỏi qua `xu_ly_cau_hoi` và lưu snapshot kết quả."""
-        ban_dung = ban_du_lieu or self.ban_hien_tai
-        if ban_dung != self.ban_hien_tai:
-            self.ban_hien_tai = ban_dung
-            self.yeu_cau_truoc = None
-            self.lich_su_hoi_thoai.clear()
+        """Thực thi một câu hỏi qua `xu_ly_cau_hoi_v2` và lưu snapshot kết quả."""
+        with self._lock:
+            ban_dung = ban_du_lieu or self.ban_hien_tai
+            if ban_dung != self.ban_hien_tai:
+                self.ban_hien_tai = ban_dung
+                self.yeu_cau_truoc = None
+                self.lich_su_hoi_thoai.clear()
 
-        so_lieu, nguon, ma_hop_le = self._nap_ban(ban_dung)
-        cac_ma_hop_le_set = set(ma_hop_le)
-        ds_ma_chon = [
-            str(m).strip().upper()
-            for m in (ma_dang_chon or [])
-            if str(m).strip().upper() in cac_ma_hop_le_set
-        ]
+            so_lieu, nguon, ma_hop_le = self._nap_ban(ban_dung)
+            cac_ma_hop_le_set = set(ma_hop_le)
+            ds_ma_chon = [
+                str(m).strip().upper()
+                for m in (ma_dang_chon or [])
+                if str(m).strip().upper() in cac_ma_hop_le_set
+            ]
 
-        if bat_dau_lai:
-            self.yeu_cau_truoc = None
-            self.lich_su_hoi_thoai.clear()
+            if bat_dau_lai:
+                self.yeu_cau_truoc = None
+                self.lich_su_hoi_thoai.clear()
+
+            yeu_cau_truoc_snap = deepcopy(self.yeu_cau_truoc)
+            lich_su_snap = deepcopy(self.lich_su_hoi_thoai)
 
         xu_ly_v2 = getattr(tinh_so, "xu_ly_cau_hoi_v2", None)
         if callable(xu_ly_v2):
@@ -241,7 +324,8 @@ class PhienLamViec:
                 nguon,
                 ban_dung,
                 ma_dang_chon=ds_ma_chon,
-                yeu_cau_truoc=self.yeu_cau_truoc,
+                lich_su=lich_su_snap,
+                yeu_cau_truoc=yeu_cau_truoc_snap,
                 bat_dau_lai=bat_dau_lai,
                 ma_hop_le=ma_hop_le,
                 che_do=che_do,
@@ -253,35 +337,13 @@ class PhienLamViec:
                 nguon,
                 ban_dung,
                 ma_dang_chon=ds_ma_chon,
-                yeu_cau_truoc=self.yeu_cau_truoc,
+                yeu_cau_truoc=yeu_cau_truoc_snap,
                 bat_dau_lai=bat_dau_lai,
                 ma_hop_le=ma_hop_le,
             )
 
         hieu_cau = phan_hoi["hieu_cau"]
         ket_qua = phan_hoi["ket_qua"]
-
-        # Chỉ lưu ngữ cảnh khi câu được hiểu trọn vẹn và trả kết quả hợp lệ.
-        if (
-            hieu_cau.get("trang_thai") == "san_sang"
-            and isinstance(hieu_cau.get("yeu_cau"), dict)
-            and ket_qua.get("trang_thai") in {"tra_loi", "thieu_du_lieu", "khong_du_dieu_kien"}
-        ):
-            self.yeu_cau_truoc = deepcopy(hieu_cau["yeu_cau"])
-            yc = hieu_cau["yeu_cau"]
-            bang = ket_qua.get("bang") or []
-            ma_kq = [str(r.get("ma")) for r in bang if isinstance(r, dict) and r.get("ma")]
-            nam_ds = [n for n in (yc.get("nam_goc"), yc.get("nam")) if n is not None]
-            self.lich_su_hoi_thoai.append({
-                "cau_hoi_viet_lai": str(hieu_cau.get("cau_hoi_viet_lai") or cau_hoi),
-                "ma_da_xet": list(yc.get("ma") or []),
-                "ma_ket_qua": ma_kq,
-                "nam": nam_ds,
-                "chi_tieu": list(yc.get("chi_tieu") or []),
-                "tom_tat_bang": str(ket_qua.get("tom_tat") or ket_qua.get("trang_thai") or ""),
-            })
-            if len(self.lich_su_hoi_thoai) > 4:
-                self.lich_su_hoi_thoai = self.lich_su_hoi_thoai[-4:]
 
         nguon_pdf_cuc_bo: dict[str, str] = {}
         for ng in ket_qua.get("nguon") or []:
@@ -294,20 +356,59 @@ class PhienLamViec:
             if ten_pdf:
                 nguon_pdf_cuc_bo[ma_ng] = ten_pdf
 
-        luot_id = self.luot_tiep_theo
-        self.luot_tiep_theo += 1
+        with self._lock:
+            # Lưu ngữ cảnh đa lượt cho cả M0 (`yeu_cau`) lẫn v2 (`pham_vi_su_dung`).
+            if (
+                hieu_cau.get("trang_thai") == "san_sang"
+                and ket_qua.get("trang_thai") in {"tra_loi", "thieu_du_lieu", "khong_du_dieu_kien"}
+            ):
+                yc = hieu_cau.get("yeu_cau") if isinstance(hieu_cau.get("yeu_cau"), dict) else None
+                pham_vi = hieu_cau.get("pham_vi_su_dung") if isinstance(hieu_cau.get("pham_vi_su_dung"), dict) else None
+                if yc is not None:
+                    self.yeu_cau_truoc = deepcopy(yc)
+                    ma_da_xet = list(yc.get("ma") or [])
+                    nam_ds = [n for n in (yc.get("nam_goc"), yc.get("nam")) if n is not None]
+                    chi_tieu_ds = list(yc.get("chi_tieu") or [])
+                elif pham_vi is not None:
+                    self.yeu_cau_truoc = None
+                    ma_da_xet = list(pham_vi.get("ma") or [])
+                    nam_ds = list(pham_vi.get("nam") or [])
+                    chi_tieu_ds = list(pham_vi.get("chi_tieu") or [])
+                else:
+                    ma_da_xet, nam_ds, chi_tieu_ds = [], [], []
 
-        ban_ghi = {
-            "luot_id": luot_id,
-            "cau_hoi": cau_hoi,
-            "ban_du_lieu": ban_dung,
-            "hieu_cau": deepcopy(hieu_cau),
-            "ket_qua": deepcopy(ket_qua),
-            "nguon_pdf_cuc_bo": nguon_pdf_cuc_bo,
-            "co_ngu_canh_truoc": self.yeu_cau_truoc is not None,
-        }
-        self.lich_su_luot[luot_id] = ban_ghi
-        return ban_ghi
+                if yc is not None or pham_vi is not None:
+                    bang = ket_qua.get("bang") or []
+                    ma_kq = [str(r.get("ma")) for r in bang if isinstance(r, dict) and r.get("ma")]
+                    self.lich_su_hoi_thoai.append({
+                        "cau_hoi_viet_lai": str(hieu_cau.get("cau_hoi_viet_lai") or cau_hoi),
+                        "ma_da_xet": ma_da_xet,
+                        "ma_ket_qua": ma_kq,
+                        "nam": nam_ds,
+                        "chi_tieu": chi_tieu_ds,
+                        "tom_tat_bang": _tom_tat_bang_ngan(ket_qua),
+                    })
+                    if len(self.lich_su_hoi_thoai) > 4:
+                        self.lich_su_hoi_thoai = self.lich_su_hoi_thoai[-4:]
+
+            luot_id = self.luot_tiep_theo
+            self.luot_tiep_theo += 1
+
+            ban_ghi = {
+                "luot_id": luot_id,
+                "thoi_gian_tao": datetime.now(timezone.utc).isoformat(),
+                "cau_hoi": cau_hoi,
+                "ban_du_lieu": ban_dung,
+                "hieu_cau": deepcopy(hieu_cau),
+                "ket_qua": deepcopy(ket_qua),
+                "nguon_pdf_cuc_bo": nguon_pdf_cuc_bo,
+                "co_ngu_canh_truoc": self.yeu_cau_truoc is not None or bool(self.lich_su_hoi_thoai),
+                "so_luot_ngu_canh": len(self.lich_su_hoi_thoai) or (1 if self.yeu_cau_truoc is not None else 0),
+                "lich_su_ngu_canh": deepcopy(self.lich_su_hoi_thoai),
+            }
+            self.lich_su_luot[luot_id] = ban_ghi
+            return ban_ghi
 
     def lay_luot(self, luot_id: int) -> dict[str, Any] | None:
-        return self.lich_su_luot.get(luot_id)
+        with self._lock:
+            return self.lich_su_luot.get(luot_id)

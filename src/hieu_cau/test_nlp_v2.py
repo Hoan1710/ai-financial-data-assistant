@@ -7,8 +7,12 @@ from pathlib import Path
 import tempfile
 import unittest
 
+import pandas as pd
+
 from src.hieu_cau import (
     FEW_SHOT_M3,
+    SYSTEM_PROMPT_EXTERNAL_TABLE,
+    SYSTEM_PROMPT_FIX_EXTERNAL_TABLE,
     SYSTEM_PROMPT_QLORA,
     SYSTEM_PROMPT_QLORA_SHA256,
     SchemaRetriever,
@@ -17,11 +21,13 @@ from src.hieu_cau import (
     doc_cau_hoi,
     kiem_tra_ollama_san_sang,
     sinh_direct_cot,
+    sinh_pandas_bang_ngoai,
     sinh_pandas_llm_api,
     sinh_pandas_qlora_local,
     sua_code_pandas,
     tao_user_prompt_qlora,
     tinh_chinh_nguong_tau,
+    tom_tat_bang_ngoai,
     viet_lai_cau_hoi,
 )
 from src.tinh_so.du_lieu import nap_du_lieu
@@ -481,6 +487,177 @@ class TestHybridRouterAndEndToEnd(unittest.TestCase):
         )["ket_qua"]
         self.assertEqual(kq["trang_thai"], "tra_loi")
         self.assertEqual(kq["so_vong_sua"], 2)
+
+
+class TestExternalTablePandas(unittest.TestCase):
+    def test_tom_tat_bang_ngoai_dataframe_dict_str(self):
+        long_note = "A" * 160
+        df = pd.DataFrame({
+            "department": ["Eng", "Sales", "Eng", "HR", "Ops", "Eng", "Sales"],
+            "salary": [100.0, float("nan"), 140.0, float("inf"), 80.0, 120.0, 90.0],
+            "note": [long_note, "ok", "ok", "ok", "ok", "ok", "ok"],
+        })
+        txt = tom_tat_bang_ngoai(df, so_dong_mau=5)
+        parsed = json.loads(txt)
+        self.assertEqual(parsed["shape"], [7, 3])
+        self.assertEqual(parsed["columns"], ["department", "salary", "note"])
+        self.assertEqual(len(parsed["sample_rows"]), 5)
+        self.assertIsNone(parsed["sample_rows"][1]["salary"])
+        self.assertIsNone(parsed["sample_rows"][3]["salary"])
+        self.assertTrue(parsed["sample_rows"][0]["note"].endswith("..."))
+        self.assertLessEqual(len(parsed["sample_rows"][0]["note"]), 120)
+
+        dict_txt = tom_tat_bang_ngoai({"columns": ["year", "eps"], "rows": [[2020, 1.5]]})
+        self.assertEqual(json.loads(dict_txt)["columns"], ["year", "eps"])
+        self.assertEqual(tom_tat_bang_ngoai("  columns: a, b  "), "columns: a, b")
+
+    def test_external_databench_bypasses_vn_oos_and_executes_in_sandbox(self):
+        df_ext = pd.DataFrame({
+            "department": ["Engineering", "Sales", "Engineering", "HR"],
+            "salary": [100, 80, 140, 70],
+            "eps_q1_2020": [1.2, 0.5, 1.8, 0.0],
+        })
+        captured: list[tuple[str, str]] = []
+
+        def fake_llm(sys_p: str, usr_p: str) -> str:
+            captured.append((sys_p, usr_p))
+            if "EPS" in usr_p:
+                code = "def solve(df):\n    return round(float(df['eps_q1_2020'].max()), 2)"
+            else:
+                code = (
+                    "def solve(df):\n"
+                    "    sub = df[df['department'] == 'Engineering']\n"
+                    "    return float(sub['salary'].mean())"
+                )
+            return json.dumps({
+                "trang_thai": "san_sang",
+                "cau_hoi_viet_lai": "external",
+                "pandas_code": code,
+            })
+
+        # Câu 1 chứa từ khóa OOS của VN-BCTC ("EPS", "Q1")
+        r1 = sinh_pandas_bang_ngoai(
+            "What was the maximum EPS in Q1 2020?",
+            df_ext,
+            che_do="llm_api",
+            llm_fn=fake_llm,
+        )
+        self.assertEqual(r1["trang_thai"], "san_sang")
+        self.assertEqual(r1["che_do"], "llm_api")
+        self.assertIn("eps_q1_2020", captured[0][1])
+        self.assertNotIn("gia_tri_dong", captured[0][0])
+        self.assertEqual(captured[0][0], SYSTEM_PROMPT_EXTERNAL_TABLE)
+        self.assertEqual(thuc_thi_sandbox(r1["pandas_code"], df_ext), [{"gia_tri": 1.8}])
+
+        # Câu 2 tiếng Anh không có mã VN
+        r2 = sinh_pandas_bang_ngoai(
+            "What is the average salary in Engineering?",
+            df_ext,
+            che_do="llm_api",
+            llm_fn=fake_llm,
+        )
+        self.assertEqual(r2["trang_thai"], "san_sang")
+        self.assertEqual(thuc_thi_sandbox(r2["pandas_code"], df_ext), [{"gia_tri": 120.0}])
+
+    def test_external_convfinqa_multiturn_history_and_qlora_local(self):
+        df_fin = pd.DataFrame({
+            "item": ["Revenue", "Net Income"],
+            "2020": ["$1,000", "$100"],
+            "2021": ["$1,250", "$150"],
+        })
+        history = [{"question": "What was the revenue in 2020?", "answer": 1000}]
+        captured_msgs: list[list[dict[str, str]]] = []
+
+        def fake_ollama(messages: list[dict[str, str]]) -> str:
+            captured_msgs.append(messages)
+            return json.dumps({
+                "trang_thai": "san_sang",
+                "cau_hoi_viet_lai": "What was the change in revenue from 2020 to 2021?",
+                "pandas_code": (
+                    "def solve(df):\n"
+                    "    row = df[df['item'] == 'Revenue'].iloc[0]\n"
+                    "    v0 = float(str(row['2020']).replace('$', '').replace(',', ''))\n"
+                    "    v1 = float(str(row['2021']).replace('$', '').replace(',', ''))\n"
+                    "    return v1 - v0"
+                ),
+            })
+
+        res = sinh_pandas_bang_ngoai(
+            "And what was the change in 2021?",
+            df_fin,
+            lich_su=history,
+            ngu_canh="All dollar amounts are in millions.",
+            che_do="qlora_local",
+            ollama_fn=fake_ollama,
+        )
+        self.assertEqual(res["trang_thai"], "san_sang")
+        self.assertEqual(res["che_do"], "qlora_local")
+        self.assertEqual(captured_msgs[0][0]["content"], SYSTEM_PROMPT_EXTERNAL_TABLE)
+        self.assertIn("What was the revenue in 2020?", captured_msgs[0][1]["content"])
+        self.assertIn("All dollar amounts are in millions.", captured_msgs[0][1]["content"])
+        self.assertEqual(thuc_thi_sandbox(res["pandas_code"], df_fin), [{"gia_tri": 250.0}])
+
+    def test_external_hybrid_fallback_and_qlora_isolation(self):
+        df_ext = pd.DataFrame({"a": [1, 2, 3]})
+
+        with self.assertRaises(RuntimeError):
+            sinh_pandas_bang_ngoai(
+                "What is the sum of a?",
+                df_ext,
+                che_do="qlora_local",
+                ollama_ready_fn=lambda: False,
+            )
+
+        res_hybrid = sinh_pandas_bang_ngoai(
+            "What is the sum of a?",
+            df_ext,
+            che_do="hybrid",
+            ollama_ready_fn=lambda: False,
+            llm_fn=lambda s, u: json.dumps({
+                "trang_thai": "san_sang",
+                "pandas_code": "def solve(df):\n    return int(df['a'].sum())",
+            }),
+        )
+        self.assertEqual(res_hybrid["trang_thai"], "san_sang")
+        self.assertEqual(thuc_thi_sandbox(res_hybrid["pandas_code"], df_ext), [{"gia_tri": 6}])
+
+        with self.assertRaises(ValueError):
+            sinh_pandas_bang_ngoai("What is the sum of a?", df_ext, che_do="rule")
+
+    def test_external_markdown_code_fallback(self):
+        df_ext = pd.DataFrame({"score": [10, 20, 30]})
+        res = sinh_pandas_bang_ngoai(
+            "What is the mean score?",
+            df_ext,
+            che_do="llm_api",
+            llm_fn=lambda s, u: "Here is the code:\n```python\ndef solve(df):\n    return float(df['score'].mean())\n```",
+        )
+        self.assertEqual(res["trang_thai"], "san_sang")
+        self.assertEqual(thuc_thi_sandbox(res["pandas_code"], df_ext), [{"gia_tri": 20.0}])
+
+    def test_sua_code_pandas_external_table(self):
+        df_ext = pd.DataFrame({"revenue": [50, 75]})
+        captured: list[tuple[str, str]] = []
+
+        def fake_fix(sys_p: str, usr_p: str) -> str:
+            captured.append((sys_p, usr_p))
+            return json.dumps({
+                "trang_thai": "san_sang",
+                "pandas_code": "def solve(df):\n    return int(df['revenue'].sum())",
+            })
+
+        fixed = sua_code_pandas(
+            "Total revenue?",
+            "def solve(df):\n    return int(df['rev'].sum())",
+            "KeyError: 'rev'",
+            {"columns": ["revenue"], "dtypes": {"revenue": "int64"}},
+            backend="llm_api",
+            la_bang_ngoai=True,
+            llm_fn=fake_fix,
+        )
+        self.assertEqual(captured[0][0], SYSTEM_PROMPT_FIX_EXTERNAL_TABLE)
+        self.assertIn("revenue", captured[0][1])
+        self.assertEqual(thuc_thi_sandbox(fixed["pandas_code"], df_ext), [{"gia_tri": 125}])
 
 
 if __name__ == "__main__":

@@ -74,7 +74,7 @@ def load_records(path: Path) -> list[dict[str, Any]]:
                     records.append(json.loads(line))
         return records
     if suffix == ".json":
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
         if isinstance(data, list):
             return [x for x in data if isinstance(x, dict)]
         if isinstance(data, dict):

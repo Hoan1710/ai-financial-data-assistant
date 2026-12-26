@@ -49,12 +49,16 @@ BLOCKED_NAMES = frozenset({
 })
 
 BLOCKED_ATTRS = frozenset({
-    "to_csv", "read_csv", "to_excel", "read_excel",
+    "to_csv", "read_csv", "from_csv", "to_excel", "read_excel",
     "to_pickle", "read_pickle", "to_sql", "read_sql",
     "to_parquet", "read_parquet", "to_json", "read_json",
     "to_html", "read_html", "to_feather", "read_feather",
     "to_hdf", "read_hdf", "to_clipboard", "read_clipboard",
+    "read_fwf", "read_table", "read_stata", "to_stata",
+    "read_orc", "to_orc", "read_sas", "read_spss",
+    "read_xml", "to_xml", "read_gbq", "to_gbq",
     "eval", "query", "pipe", "system", "popen", "spawn",
+    "format", "format_map",
 })
 
 SAFE_BUILTINS: dict[str, Any] = {
