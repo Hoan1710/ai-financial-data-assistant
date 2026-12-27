@@ -268,9 +268,13 @@ def doc_cau_hoi(cau_hoi, ma_dang_chon=None, yeu_cau_truoc=None,
         if positions:
             hits.append((min(positions), code))
     mentioned = [code for _, code in sorted(hits)]
-    unknown = [code for code in re.findall(r'\b[A-Z]{3,5}\b', cau_hoi)
-               if code not in valid and code not in VIET_TAT_HOP_LE
-               and code.lower() not in matched_alias_words]
+    alpha_chars = [ch for ch in cau_hoi if ch.isalpha()]
+    is_all_caps = bool(alpha_chars) and all(ch.isupper() for ch in alpha_chars)
+    unknown = [] if is_all_caps else [
+        code for code in re.findall(r'\b[A-Z]{3,5}\b', cau_hoi)
+        if code not in valid and code not in VIET_TAT_HOP_LE
+        and code.lower() not in matched_alias_words
+    ]
     selected = list(dict.fromkeys(code.upper() for code in ma_dang_chon))
     if unknown or (not mentioned and not set(selected) <= valid):
         return ask(['ma'], 'Bạn muốn xét mã nào trong danh mục được hỗ trợ?')

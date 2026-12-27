@@ -179,8 +179,16 @@
     return { code, factor: 1e9, label: "tỷ đồng", short: "tỷ" };
   }
 
-  function isMoneyColumn(col) {
+  function normalizeColKey(col) {
     const key = String(col || "");
+    if (key.endsWith("_pct_dong") || key.endsWith("_diem_pct_dong") || key.endsWith("_lan_dong")) {
+      return key.slice(0, -5);
+    }
+    return key;
+  }
+
+  function isMoneyColumn(col) {
+    const key = normalizeColKey(col);
     return key.endsWith("_dong") || Boolean(state.initData?.ten_chi_tieu?.[key]);
   }
 
@@ -215,7 +223,7 @@
   }
 
   function colLabel(col, unitShort) {
-    const key = String(col || "");
+    const key = normalizeColKey(col);
     if (COL_LABELS[key]) {
       if (isMoneyColumn(key) && unitShort) return `${COL_LABELS[key]} (${unitShort})`;
       if (key.endsWith("_pct")) return `${COL_LABELS[key]} (%)`;
@@ -581,24 +589,25 @@
           const activeRow = rowMa && state.inspectorTurnIndex === turnIdx && state.inspectorCode === rowMa ? "active-row" : "";
           const cells = cols.map((c) => {
             const val = d[c];
-            if (c === "ma" || c === "ma_ck") return `<td><strong>${esc(val)}</strong></td>`;
-            if (c === "chi_tieu") return `<td>${esc(metricName(val))}</td>`;
-            if (isMoneyColumn(c)) {
+            const ck = normalizeColKey(c);
+            if (ck === "ma" || ck === "ma_ck") return `<td><strong>${esc(val)}</strong></td>`;
+            if (ck === "chi_tieu") return `<td>${esc(metricName(val))}</td>`;
+            if (isMoneyColumn(ck)) {
               const neg = Number(val) < 0 ? "neg" : "";
               return `<td class="num ${neg}">${esc(fmtMoney(val, unit.factor))}</td>`;
             }
-            if (c.endsWith("_diem_pct")) {
+            if (ck.endsWith("_diem_pct")) {
               const neg = Number(val) < 0 ? "neg" : Number(val) > 0 ? "pos" : "";
               return `<td class="num ${neg}">${esc(fmtPct(val, true, " đpt"))}</td>`;
             }
-            if (c.endsWith("_pct") || c.includes("pct")) {
+            if (ck.endsWith("_pct") || ck.includes("pct")) {
               const neg = Number(val) < 0 ? "neg" : "";
               return `<td class="num ${neg}">${esc(fmtPct(val))}</td>`;
             }
-            if (c.endsWith("_lan")) {
+            if (ck.endsWith("_lan")) {
               return `<td class="num">${esc(fmtPct(val, false, " lần"))}</td>`;
             }
-            if (typeof val === "number" && c !== "nam" && c !== "nam_goc" && c !== "hang") {
+            if (typeof val === "number" && ck !== "nam" && ck !== "nam_goc" && ck !== "hang") {
               return `<td class="num">${esc(val.toLocaleString("vi-VN", { maximumFractionDigits: 2 }))}</td>`;
             }
             return `<td>${esc(val)}</td>`;

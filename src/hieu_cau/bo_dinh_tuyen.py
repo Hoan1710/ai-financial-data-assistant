@@ -296,11 +296,17 @@ def dinh_tuyen(
 
     # --- Bước 2: FinQA Semantic Schema Retriever & Abstention Filter ---
     retriever = lay_retriever(use_embedding=use_embedding, tau_oos=tau_oos)
+    chi_tieu_ctx = (
+        list(history_eff[-1].get("chi_tieu") or [])
+        if rw_res.get("da_viet_lai") and history_eff
+        else None
+    )
     ret_res = retriever.truy_xuat(
         cau_viet_lai,
         ma_dang_chon=ma_chon,
         top_k=4,
         ma_hop_le=ma_hop_le_tuple,
+        chi_tieu_ngu_canh=chi_tieu_ctx,
     )
     retriever_ms = float(ret_res.get("thoi_gian_ms") or 0.0)
     if ret_res["trang_thai"] in {"can_hoi_lai", "ngoai_pham_vi"}:

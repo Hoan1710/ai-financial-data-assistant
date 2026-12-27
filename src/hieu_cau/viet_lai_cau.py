@@ -345,6 +345,34 @@ def viet_lai_cau_hoi(
             if da_thay:
                 break
         if da_thay:
+            # Nếu câu có đại từ nhưng không lặp lại chỉ tiêu/điều kiện (vd. "Còn năm 2024 của mã đó thì sao?"),
+            # kế thừa câu hỏi lượt trước với mã vừa giải tham chiếu và năm mới (nếu có).
+            if not _co_chi_tieu(_chuan_hoa(cau_moi)) and last_question:
+                if len(years) == 1 and len(last_years) >= 2:
+                    return _ket_qua_rewriter(
+                        "can_hoi_lai",
+                        cau_sach,
+                        False,
+                        f"Lượt trước so sánh hai năm ({last_years[0]} và {last_years[-1]}). Bạn muốn so năm {years[0]} với năm gốc nào?",
+                        ["nam", "nam_goc"],
+                        t0,
+                    )
+                ma_thay_ds = (
+                    [thay_ma]
+                    if (flags["co_dai_tu_dung_dau"] or (flags["co_dai_tu_so_it"] and not flags["co_dai_tu_so_nhieu"]))
+                    else ma_ket_qua
+                )
+                cau_ke_thua = (
+                    _thay_danh_sach_ma_trong_cau(last_question, ma_da_xet, ma_thay_ds)
+                    if ma_da_xet
+                    else f"Xét {thay_ma}: {last_question}"
+                )
+                if len(years) == 1:
+                    if re.search(r"\b(?:19|20)\d{2}\b", cau_ke_thua):
+                        cau_ke_thua = re.sub(r"\b(?:19|20)\d{2}\b", str(years[0]), cau_ke_thua, count=1)
+                    else:
+                        cau_ke_thua = f"{cau_ke_thua.rstrip('?.! ')} năm {years[0]}?"
+                return _ket_qua_rewriter("san_sang", cau_ke_thua, True, None, [], t0)
             # Kế thừa năm từ lượt trước nếu câu hỏi tiếp không nêu năm.
             if not years and len(last_years) == 1:
                 cau_moi = f"{cau_moi.rstrip('?.! ')} năm {last_years[0]}?"

@@ -99,6 +99,13 @@ class TestQueryRewriter(unittest.TestCase):
         self.assertEqual(t4["trang_thai"], "san_sang")
         self.assertEqual(t4["cau_hoi_viet_lai"], "MWG có tồn kho bao nhiêu năm 2025?")
 
+        # Lượt 4b: đại từ + đổi năm ("Còn năm 2024 của mã đó thì sao?") vẫn giữ chỉ tiêu/phép lượt trước
+        t4_pron_year = viet_lai_cau_hoi("Còn năm 2024 của mã đó thì sao?", [], hist_rank)
+        self.assertEqual(t4_pron_year["trang_thai"], "san_sang")
+        self.assertIn("MWG", t4_pron_year["cau_hoi_viet_lai"])
+        self.assertIn("2024", t4_pron_year["cau_hoi_viet_lai"])
+        self.assertIn("doanh thu", t4_pron_year["cau_hoi_viet_lai"].lower())
+
     def test_add_ticker_preserves_previous_conditions(self):
         hist_small = [{
             "cau_hoi_viet_lai": "Trong PNJ và DGW năm 2024, mã nào có tiền kinh doanh âm?",
@@ -229,6 +236,21 @@ class TestRetrieverAndAbstention(unittest.TestCase):
         no_ticker = self.retriever.truy_xuat("Doanh thu thuần năm 2025 là bao nhiêu tỷ?")
         self.assertEqual(no_ticker["trang_thai"], "can_hoi_lai")
         self.assertEqual(no_ticker["truong_can_lam_ro"], ["ma"])
+
+        no_metric = self.retriever.truy_xuat("Xếp hạng các doanh nghiệp năm 2025.", ma_dang_chon=["MWG", "PNJ"])
+        self.assertEqual(no_metric["trang_thai"], "can_hoi_lai")
+        self.assertEqual(no_metric["truong_can_lam_ro"], ["chi_tieu"])
+
+        all_caps = self.retriever.truy_xuat("CHO XEM DOANH THU MWG NAM 2025", ma_dang_chon=["MWG"])
+        self.assertEqual(all_caps["trang_thai"], "san_sang")
+        self.assertIn("doanh_thu_thuan", all_caps["chi_tieu_lien_quan"])
+
+        unknown_vnm = self.retriever.truy_xuat("VNM năm 2025 doanh thu thuần bao nhiêu?")
+        self.assertEqual(unknown_vnm["trang_thai"], "ngoai_pham_vi")
+
+        synonym = self.retriever.truy_xuat("Doanh số bán hàng của FRT năm 2025?")
+        self.assertEqual(synonym["trang_thai"], "san_sang")
+        self.assertIn("doanh_thu_thuan", synonym["chi_tieu_lien_quan"])
 
     def test_tau_tuning_helper_on_mock_val(self):
         rows = [

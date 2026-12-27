@@ -35,7 +35,7 @@ CHI_TIEU_V2_MO_TA: dict[str, dict[str, Any]] = {
     "doanh_thu_thuan": {
         "ten_hien_thi": "Doanh thu thuần",
         "tu_khoa": (
-            "doanh thu thuan", "doanh thu", "dtt", "net revenue", "revenue",
+            "doanh thu thuan", "doanh thu", "doanh so ban hang", "doanh so", "dtt", "net revenue", "revenue",
             "sales", "net sales", "ban hang va cung cap dich vu", "ma 10",
         ),
         "mo_ta": "Doanh thu thuần về bán hàng và cung cấp dịch vụ (BCKQKD Mã 10, net revenue, sales, DTT).",
@@ -94,7 +94,7 @@ CHI_TIEU_V2_MO_TA: dict[str, dict[str, Any]] = {
     "hang_ton_kho": {
         "ten_hien_thi": "Hàng tồn kho",
         "tu_khoa": (
-            "hang ton kho", "ton kho", "htk", "inventory",
+            "hang ton kho", "ton kho", "hang luu kho", "htk", "inventory",
             "inventories", "ma 140",
         ),
         "mo_ta": "Hàng tồn kho thuần trên Bảng cân đối kế toán hợp nhất (CĐKT Mã 140, HTK, tồn kho, inventory).",
@@ -377,6 +377,8 @@ class SchemaRetriever:
         ma_dang_chon: list[str] | None = None,
         top_k: int = 4,
         ma_hop_le: list[str] | tuple[str, ...] = MA_MAC_DINH,
+        *,
+        chi_tieu_ngu_canh: list[str] | None = None,
     ) -> dict[str, Any]:
         """Truy xuất Top-k chỉ tiêu liên quan kèm kiểm tra Abstention."""
         t0 = time.perf_counter()
@@ -432,7 +434,9 @@ class SchemaRetriever:
             for phrase in CONG_TY_TEN_GOI_KHAC.get(code, ()):
                 matched_alias_words.update(re.findall(r"[a-z0-9]+", phrase))
         allowed_upper = valid_set | VIET_TAT_HOP_LE | _EXTRA_ALLOWED_UPPER
-        unknown_tickers = list(dict.fromkeys(
+        alpha_chars = [ch for ch in cau_hoi if ch.isalpha()]
+        is_all_caps = bool(alpha_chars) and all(ch.isupper() for ch in alpha_chars)
+        unknown_tickers = [] if is_all_caps else list(dict.fromkeys(
             tok for tok in re.findall(r"\b[A-Z]{3,5}\b", cau_hoi)
             if tok not in allowed_upper and tok.lower() not in matched_alias_words
         ))
@@ -498,7 +502,8 @@ class SchemaRetriever:
                 top_metrics.append(k)
 
         # 5b. Chặn câu hỏi không nêu bất kỳ chỉ tiêu hoặc công thức nào (vd. "Xếp hạng các doanh nghiệp năm 2025.")
-        if not co_khop_noi_bo:
+        chi_tieu_ctx = [c for c in (chi_tieu_ngu_canh or []) if c in self.catalog]
+        if not co_khop_noi_bo and not chi_tieu_ctx:
             return {
                 "trang_thai": "can_hoi_lai",
                 "truong_can_lam_ro": ["chi_tieu"],
@@ -515,6 +520,12 @@ class SchemaRetriever:
                 "backend_embedding": self.backend_embedding,
                 "thoi_gian_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             }
+        if not co_khop_noi_bo and chi_tieu_ctx:
+            for k in reversed(chi_tieu_ctx):
+                if k in top_metrics:
+                    top_metrics.remove(k)
+                top_metrics.insert(0, k)
+            top_metrics = top_metrics[: max(top_k, len(chi_tieu_ctx))]
 
         # 6. Kiểm tra thiếu mã doanh nghiệp (nếu không có trong câu, không chọn trên UI và không nói toàn bộ)
         ma_ui = [str(m).strip().upper() for m in (ma_dang_chon or []) if str(m).strip()]
