@@ -219,6 +219,19 @@ def tao_bo_xu_ly(phien_mac_dinh: PhienLamViec | None = None) -> type[BaseHTTPReq
                     self._gui_json(ket_qua)
                 except ValueError as err:
                     self._gui_json({"loi": str(err)}, HTTPStatus.BAD_REQUEST)
+                except Exception as err:  # noqa: BLE001
+                    chi_tiet = str(err).strip() or err.__class__.__name__
+                    low = chi_tiet.lower()
+                    if any(k in low for k in ("ollama", "11434", "connection", "refused", "vnfin")):
+                        thong_bao = (
+                            f"Không kết nối được mô hình cục bộ Ollama hoặc thiếu model: {chi_tiet}. "
+                            "Hãy bật Ollama / kiểm tra model (ollama list) hoặc chuyển sang chế độ khác."
+                        )
+                        status = HTTPStatus.SERVICE_UNAVAILABLE
+                    else:
+                        thong_bao = f"Lỗi xử lý câu hỏi: {chi_tiet}"
+                        status = HTTPStatus.INTERNAL_SERVER_ERROR
+                    self._gui_json({"loi": thong_bao}, status)
                 return
 
             self._gui_json({"loi": "API không tồn tại"}, HTTPStatus.NOT_FOUND)

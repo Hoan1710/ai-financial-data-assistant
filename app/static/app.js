@@ -53,8 +53,64 @@
       .replace(/"/g, "&quot;");
   }
 
-  function unitInfo(ketQua) {
-    const code = ketQua?.yeu_cau?.don_vi_hien_thi || "ty_dong";
+  const DYNAMIC_COL_LABELS = {
+    ma: "Mã",
+    nam: "Năm",
+    nam_goc: "Năm gốc",
+    hang: "Hạng",
+    gia_tri_dong: "Giá trị",
+    gia_tri_goc_dong: "Năm gốc",
+    gia_tri_sau_dong: "Năm sau",
+    chenh_lech_dong: "Chênh lệch",
+    loi_nhuan_sau_thue_dong: "Lãi sau thuế",
+    tien_kinh_doanh_dong: "Tiền kinh doanh",
+    tien_thuan_hdkd_dong: "Tiền thuần HĐKD",
+    doanh_thu_goc_dong: "Doanh thu gốc",
+    doanh_thu_sau_dong: "Doanh thu sau",
+    tong_tai_san_dong: "Tổng tài sản",
+    no_phai_tra_dong: "Nợ phải trả",
+    von_chu_so_huu_dong: "Vốn chủ sở hữu",
+    hang_ton_kho_dong: "Hàng tồn kho",
+    bien_goc_pct: "Tỷ lệ lãi gộp gốc (%)",
+    bien_sau_pct: "Tỷ lệ lãi gộp sau (%)",
+    chenh_bien_diem_pct: "Chênh tỷ lệ (đpt)",
+    tang_truong_pct: "Tăng/giảm (%)",
+    roe_pct: "ROE (%)",
+    roa_pct: "ROA (%)",
+    bien_lai_gop_pct: "Biên lãi gộp (%)",
+    bien_lnst_pct: "Biên LNST (%)",
+    bien_rong_pct: "Biên lợi nhuận ròng (%)",
+    no_tren_vcsh_lan: "Nợ / VCSH (lần)",
+    cfo_tren_lnst_lan: "CFO / LNST (lần)",
+    ton_kho_tren_tts_pct: "Hàng tồn kho / Tổng tài sản (%)",
+    ghi_chu: "Ghi chú",
+  };
+
+  function isMoneyColumn(col) {
+    return col.endsWith("_dong") || Boolean(state.initData?.ten_chi_tieu?.[col]);
+  }
+
+  function dynamicColLabel(col, unitLabel) {
+    if (DYNAMIC_COL_LABELS[col]) {
+      const base = DYNAMIC_COL_LABELS[col];
+      return col.endsWith("_dong") ? `${base} (${unitLabel})` : base;
+    }
+    if (state.initData?.ten_chi_tieu?.[col]) {
+      return `${state.initData.ten_chi_tieu[col]} (${unitLabel})`;
+    }
+    if (col.endsWith("_dong")) {
+      const baseKey = col.slice(0, -5);
+      const ten = state.initData?.ten_chi_tieu?.[baseKey] || baseKey.replace(/_/g, " ");
+      return `${ten} (${unitLabel})`;
+    }
+    if (col.endsWith("_diem_pct")) return `${col.slice(0, -9).replace(/_/g, " ")} (đpt)`;
+    if (col.endsWith("_pct")) return `${col.slice(0, -4).replace(/_/g, " ")} (%)`;
+    if (col.endsWith("_lan")) return `${col.slice(0, -4).replace(/_/g, " ")} (lần)`;
+    return col;
+  }
+
+  function unitInfo(ketQua, hieuCau = null) {
+    const code = ketQua?.yeu_cau?.don_vi_hien_thi || hieuCau?.don_vi_hien_thi || "ty_dong";
     if (code === "dong") return { factor: 1, label: "đồng" };
     if (code === "trieu_dong") return { factor: 1e6, label: "triệu đồng" };
     return { factor: 1e9, label: "tỷ đồng" };
@@ -165,6 +221,9 @@
     tableContainer.className = "empty-state";
     tableContainer.innerHTML = "Bảng kết quả và các thông tin kiểm chứng sẽ hiển thị tại đây.";
     pandasBox.style.display = "none";
+    execBadge.style.display = "none";
+    rewrittenQueryBox.style.display = "none";
+    pandasCodeDetails.style.display = "none";
     sourcePanelTitle.textContent = "Số gốc & Nguồn đối chiếu";
     sourcePanelBody.innerHTML = "Bấm nút <strong>“Xem số gốc”</strong> ở một dòng trong bảng để mở đúng báo cáo, số trang, tên dòng, cột năm và đơn vị.";
   }
@@ -251,25 +310,52 @@
     const ketQua = turn.ket_qua;
     const hieu = turn.hieu_cau;
     const yc = ketQua.yeu_cau || {};
+    const pv = yc.pham_vi_su_dung || hieu?.pham_vi_su_dung || {};
     const status = ketQua.trang_thai;
-    const unit = unitInfo(ketQua);
+    const unit = unitInfo(ketQua, hieu);
 
-    // Scope pills
-    if (hieu?.trang_thai === "san_sang" && yc.cac_ma) {
-      const kyStr = yc.nam_goc ? `${yc.nam_goc} → ${yc.nam}` : `${yc.nam}`;
-      const pills = [
-        `Mã đang xét: ${yc.cac_ma.join(", ")}`,
-        `Kỳ: ${kyStr}`,
-        `Phép: ${opName(yc.phep_tinh)}`,
-        `Đơn vị hiển thị: ${unit.label}`,
-        `Bản: ${ketQua.ban_du_lieu}`,
-      ];
+    // Scope pills (hỗ trợ cả v1 `yc.cac_ma` lẫn v2 `pham_vi_su_dung`)
+    const cacMaScope = yc.cac_ma || pv.ma || [];
+    const namScope = yc.nam_goc
+      ? `${yc.nam_goc} → ${yc.nam}`
+      : (yc.nam != null ? `${yc.nam}` : (Array.isArray(pv.nam) && pv.nam.length ? pv.nam.join(", ") : ""));
+
+    if (hieu?.trang_thai === "san_sang" && (cacMaScope.length || namScope)) {
+      const pills = [];
+      if (cacMaScope.length) pills.push(`Mã đang xét: ${cacMaScope.join(", ")}`);
+      if (namScope) pills.push(`Kỳ: ${namScope}`);
+      if (yc.phep_tinh) pills.push(`Phép: ${opName(yc.phep_tinh)}`);
+      pills.push(`Đơn vị hiển thị: ${unit.label}`);
+      pills.push(`Bản: ${ketQua.ban_du_lieu}`);
       scopePills.innerHTML = pills.map((p) => `<span class="scope-pill">${esc(p)}</span>`).join("");
       const doPhu = ketQua.do_phu || { du: 0, tong: 0 };
-      coverageLabel.textContent = `Đủ dữ liệu: ${doPhu.du}/${doPhu.tong} mã`;
+      coverageLabel.textContent = doPhu.tong ? `Đủ dữ liệu: ${doPhu.du}/${doPhu.tong} mã` : "";
     } else {
       scopePills.innerHTML = `<span class="scope-pill">Bản: ${esc(turn.ban_du_lieu)}</span><span class="scope-pill">Trạng thái: ${esc(status)}</span>`;
       coverageLabel.textContent = "";
+    }
+
+    // Thẻ minh bạch Neuro-Symbolic (luôn cập nhật kể cả khi bảng rỗng)
+    const cheDo = ketQua.che_do_nlp || hieu?.che_do || (modeSelect ? modeSelect.value : "rule");
+    const soVong = ketQua.so_vong_sua ?? 0;
+    const ms = ketQua.thoi_gian_ms ?? 0;
+    execBadge.style.display = "inline-flex";
+    execBadge.textContent = `Chế độ: ${cheDo} · AST An toàn · Tự sửa: ${soVong} vòng · ${ms} ms`;
+
+    const vietLai = ketQua.cau_hoi_viet_lai || hieu?.cau_hoi_viet_lai;
+    if (vietLai && vietLai !== turn?.cau_hoi) {
+      rewrittenQueryBox.style.display = "block";
+      rewrittenQueryBox.innerHTML = `<strong>Câu hỏi hệ thống hiểu độc lập:</strong> ${esc(vietLai)}`;
+    } else {
+      rewrittenQueryBox.style.display = "none";
+    }
+
+    const pCode = ketQua.pandas_code || hieu?.pandas_code;
+    if (pCode) {
+      pandasCodeDetails.style.display = "block";
+      pandasCodePre.textContent = pCode;
+    } else {
+      pandasCodeDetails.style.display = "none";
     }
 
     // Alerts for non-data statuses
@@ -374,27 +460,30 @@
         `)
         .join("");
     } else {
-      // loc_dieu_kien linh hoạt
+      // loc_dieu_kien & text_to_pandas động (đồng bộ quy ước hậu tố với Phiếu HTML v2)
       const cols = Object.keys(bang[0]);
-      headers = `<tr>${cols.map((c) => `<th class="${c.endsWith("_dong") || c.includes("pct") ? "num" : ""}">${esc(c)}</th>`).join("")}<th style="text-align:right;">Nguồn</th></tr>`;
+      const hasCodeCol = bang.some((d) => d && d.ma);
+      headers = `<tr>${cols
+        .map((c) => {
+          const isNum = isMoneyColumn(c) || c.endsWith("_pct") || c.endsWith("_diem_pct") || c.endsWith("_lan") || c.includes("pct");
+          return `<th class="${isNum ? "num" : ""}">${esc(dynamicColLabel(c, unit.label))}</th>`;
+        })
+        .join("")}${hasCodeCol ? '<th style="text-align:right;">Nguồn</th>' : ""}</tr>`;
       rowsHtml = bang
         .map((d) => `
-          <tr data-row-code="${esc(d.ma)}">
+          <tr ${d.ma ? `data-row-code="${esc(d.ma)}"` : ""}>
             ${cols.map((c) => {
-              if (c.endsWith("_dong")) {
+              if (c === "ma") return `<td><strong>${esc(d[c])}</strong></td>`;
+              if (isMoneyColumn(c)) {
                 const neg = Number(d[c]) < 0 ? "neg" : "";
-                return `<td class="num ${neg}">${esc(fmtMoney(d[c], unit.factor))} ${esc(unit.label)}</td>`;
-              }
-              if (c.endsWith("_dong")) {
-                const neg = Number(d[c]) < 0 ? "neg" : "";
-                return `<td class="num ${neg}">${esc(fmtMoney(d[c], unit.factor))} ${esc(unit.label)}</td>`;
+                return `<td class="num ${neg}">${esc(fmtMoney(d[c], unit.factor))}</td>`;
               }
               if (c.endsWith("_diem_pct")) return `<td class="num">${esc(fmtPct(d[c], true, " đpt"))}</td>`;
               if (c.endsWith("_pct") || c.includes("pct")) return `<td class="num">${esc(fmtPct(d[c]))}</td>`;
               if (c.endsWith("_lan")) return `<td class="num">${esc(fmtPct(d[c], false, " lần"))}</td>`;
               return `<td>${esc(d[c])}</td>`;
             }).join("")}
-            <td style="text-align:right;"><button type="button" class="btn-secondary" data-view-src="${esc(d.ma)}">Xem số gốc</button></td>
+            ${hasCodeCol ? `<td style="text-align:right;">${d.ma ? `<button type="button" class="btn-secondary" data-view-src="${esc(d.ma)}">Xem số gốc</button>` : "—"}</td>` : ""}
           </tr>
         `)
         .join("");
@@ -405,28 +494,6 @@
 
     pandasBox.style.display = "block";
     pandasStepsPre.textContent = JSON.stringify(ketQua.buoc_tinh || [], null, 2);
-
-    const cheDo = ketQua.che_do_nlp || (modeSelect ? modeSelect.value : "rule");
-    const soVong = ketQua.so_vong_sua ?? 0;
-    const ms = ketQua.thoi_gian_ms ?? 0;
-    execBadge.style.display = "inline-flex";
-    execBadge.textContent = `Chế độ: ${cheDo} · AST An toàn · Tự sửa: ${soVong} vòng · ${ms} ms`;
-
-    const vietLai = ketQua.cau_hoi_viet_lai || data?.hieu_cau?.cau_hoi_viet_lai;
-    if (vietLai && vietLai !== data?.cau_hoi) {
-      rewrittenQueryBox.style.display = "block";
-      rewrittenQueryBox.innerHTML = `<strong>Câu hỏi hệ thống hiểu độc lập:</strong> ${esc(vietLai)}`;
-    } else {
-      rewrittenQueryBox.style.display = "none";
-    }
-
-    const pCode = ketQua.pandas_code || data?.hieu_cau?.pandas_code;
-    if (pCode) {
-      pandasCodeDetails.style.display = "block";
-      pandasCodePre.textContent = pCode;
-    } else {
-      pandasCodeDetails.style.display = "none";
-    }
 
     // Tự mở nguồn dòng đầu tiên để người dùng thấy ngay số gốc
     if (bang[0]?.ma) {
@@ -449,13 +516,20 @@
           che_do: modeSelect ? modeSelect.value : "hybrid",
         }),
       });
-      const data = await res.json();
+      let data = {};
+      try {
+        data = await res.json();
+      } catch (_) {
+        data = {};
+      }
       if (!res.ok) {
-        showAlert("error", data.loi || "Có lỗi khi xử lý câu hỏi.");
+        showAlert("error", data.loi || `Máy chủ trả lỗi HTTP ${res.status} khi xử lý câu hỏi.`);
         return;
       }
       state.resetNextTurn = false;
       renderResult(data);
+    } catch (err) {
+      showAlert("error", `Không kết nối được máy chủ cục bộ: ${err?.message || err}`);
     } finally {
       askBtn.disabled = false;
       askBtn.textContent = "Gửi câu hỏi";
