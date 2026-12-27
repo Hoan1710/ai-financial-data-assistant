@@ -11,6 +11,7 @@ from typing import Any
 from urllib.parse import unquote
 
 import src.tinh_so as tinh_so
+from src.phieu.loi_nhan_xet import tao_cau_chot
 from src.tinh_so import nap_danh_muc_ma, nap_du_lieu, xu_ly_cau_hoi
 from src.tinh_so.chay_thu import tao_du_lieu_mau
 
@@ -348,6 +349,15 @@ class PhienLamViec:
 
         hieu_cau = phan_hoi["hieu_cau"]
         ket_qua = phan_hoi["ket_qua"]
+
+        if hieu_cau.get("don_vi_hien_thi") and not ket_qua.get("don_vi_hien_thi"):
+            ket_qua["don_vi_hien_thi"] = hieu_cau["don_vi_hien_thi"]
+        cau_chot = tao_cau_chot(
+            ket_qua,
+            str(ket_qua.get("cau_hoi_viet_lai") or hieu_cau.get("cau_hoi_viet_lai") or cau_hoi),
+        )
+        if cau_chot:
+            ket_qua["ket_luan_ngan"] = cau_chot
 
         nguon_pdf_cuc_bo: dict[str, str] = {}
         for ng in ket_qua.get("nguon") or []:

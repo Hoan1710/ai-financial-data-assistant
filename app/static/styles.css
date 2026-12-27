@@ -919,10 +919,30 @@ code, pre {
 }
 
 /* Summary & Alerts */
+.answer-verdict {
+  padding: 10px 13px;
+  border-radius: var(--radius);
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-tint);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.55;
+}
+.verdict-label {
+  color: var(--primary);
+  font-weight: 700;
+}
+
 .answer-summary {
   font-size: 14px;
   color: var(--text);
   line-height: 1.6;
+}
+.answer-summary.subtle {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.45;
 }
 
 .status-callout {
