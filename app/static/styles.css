@@ -63,22 +63,28 @@ code { font-family: var(--font-mono); }
 .topbar-inner {
   max-width: 1280px;
   margin: 0 auto;
-  padding: 12px 28px;
+  padding: 10px 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.brand > div:last-child {
+  min-width: 0;
 }
 
 .brand-mark {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border-radius: var(--radius);
   background: var(--primary);
   color: var(--on-primary);
@@ -86,62 +92,71 @@ code { font-family: var(--font-mono); }
   place-items: center;
   font-family: var(--font-headline);
   font-weight: 700;
-  font-size: 14px;
+  font-size: 13.5px;
   letter-spacing: -0.02em;
   flex-shrink: 0;
 }
 
 .brand-title {
   font-family: var(--font-headline);
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 700;
   color: var(--primary);
   letter-spacing: -0.2px;
+  white-space: nowrap;
 }
 
 .brand-sub {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .version-control {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+  gap: 8px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
 }
 
 .version-label {
   font-size: 12px;
   font-weight: 600;
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .version-select {
-  height: 36px;
-  padding: 0 12px;
+  height: 34px;
+  padding: 0 8px;
   border-radius: var(--radius);
   border: 1px solid var(--outline-variant);
   background: var(--surface-lowest);
   color: var(--text);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
+  max-width: 200px;
 }
 
 .version-meta {
   font-family: var(--font-mono);
   font-size: 11.5px;
-  padding: 5px 10px;
+  padding: 4px 9px;
   border-radius: 999px;
   background: var(--secondary-container);
   color: var(--on-secondary-container);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* Main 4-step workspace */
 .container {
   max-width: 1280px;
   margin: 0 auto;
-  padding: 24px 28px 48px;
+  padding: 20px 24px 48px;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -564,6 +579,12 @@ details.pandas-box pre {
   font-family: var(--font-mono);
   font-size: 11.5px;
   color: var(--text);
+}
+
+@media (max-width: 1100px) {
+  .topbar { position: static; }
+  .topbar-inner { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .version-control { flex-wrap: wrap; }
 }
 
 @media (max-width: 960px) {
