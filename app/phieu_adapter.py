@@ -34,6 +34,8 @@ TEN_PHEP = {
     "lai_duong_tien_am": "Lãi sau thuế dương nhưng tiền HĐKD âm",
     "doanh_thu_tang_bien_giam": "Doanh thu tăng nhưng tỷ lệ lãi gộp giảm",
     "loc_dieu_kien": "Lọc theo điều kiện",
+    "text_to_pandas": "Suy luận Text-to-Pandas (NLP v2)",
+    "direct_cot": "Suy luận trực tiếp (Ablation M1)",
 }
 
 
@@ -72,10 +74,15 @@ def _fmt_pct(val: float | int | None, signed: bool = False) -> str:
 def _tao_ten_file(ban_ghi: dict[str, Any]) -> str:
     ket_qua = ban_ghi["ket_qua"]
     yc = ket_qua.get("yeu_cau") or {}
-    cac_ma = "_".join(yc.get("cac_ma") or ["chung"])
+    pv = yc.get("pham_vi_su_dung") or (ban_ghi.get("hieu_cau") or {}).get("pham_vi_su_dung") or {}
+    cac_ma_ds = yc.get("cac_ma") or pv.get("ma") or ["chung"]
+    cac_ma = "_".join(str(m) for m in cac_ma_ds)
     cac_ma_sach = re.sub(r"[^A-Za-z0-9_-]", "", cac_ma)[:28] or "chung"
-    nam = yc.get("nam") or "ky"
-    ban = re.sub(r"[^A-Za-z0-9_-]", "", str(ban_ghi.get("ban_du_lieu") or "v1"))
+    nam_val = yc.get("nam")
+    if nam_val is None and isinstance(pv.get("nam"), list) and pv["nam"]:
+        nam_val = "_".join(str(n) for n in pv["nam"])
+    nam = re.sub(r"[^A-Za-z0-9_-]", "", str(nam_val or "ky")) or "ky"
+    ban = re.sub(r"[^A-Za-z0-9_-]", "", str(ban_ghi.get("ban_du_lieu") or "v2"))
     luot_id = ban_ghi.get("luot_id", 1)
     return f"phieu_{ban}_{cac_ma_sach}_{nam}_luot{luot_id}.html"
 

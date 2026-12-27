@@ -1,0 +1,3 @@
+﻿suite,mode,seed,tong_cau,pa_pct,ea_pct,hallucination_rate_pct,abstention_f1,self_correction_rate_pct,p50_latency_ms,p95_latency_ms,so_loi_runtime
+databench_lite,llm_api,42,250,81.6,81.6,0.0,0.0,0.0,10639.92,24017.98,0
+databench_lite,qlora_local,42,250,53.6,53.6,0.0,0.0,12.0,1518.78,5011.84,39

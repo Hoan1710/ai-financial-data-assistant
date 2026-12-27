@@ -201,35 +201,6 @@ def tao_bo_xu_ly(phien_mac_dinh: PhienLamViec | None = None) -> type[BaseHTTPReq
                 self._gui_json(phien.bat_dau_lai())
                 return
 
-            if parsed.path == "/api/khoi-phuc-phien":
-                qs = parse_qs(parsed.query)
-                phien = _lay_phien(self._lay_session_id(qs))
-                try:
-                    res = phien.khoi_phuc_ngu_canh(
-                        ban_du_lieu=data.get("ban_du_lieu"),
-                        lich_su_hoi_thoai=data.get("lich_su_hoi_thoai"),
-                        yeu_cau_truoc=data.get("yeu_cau_truoc"),
-                    )
-                    self._gui_json(res)
-                except ValueError as err:
-                    self._gui_json({"loi": str(err)}, HTTPStatus.BAD_REQUEST)
-                return
-
-            if parsed.path == "/api/xuat-phieu":
-                if not isinstance(data, dict) or not isinstance(data.get("ket_qua"), dict):
-                    self._gui_json({"loi": "Thiếu dữ liệu lượt kết quả hợp lệ để xuất phiếu."}, HTTPStatus.BAD_REQUEST)
-                    return
-                ten_file, noi_dung = sinh_phieu_html(data)
-                body = noi_dung.encode("utf-8")
-                self.send_response(HTTPStatus.OK)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Content-Disposition", f'attachment; filename="{ten_file}"')
-                self.send_header("Content-Length", str(len(body)))
-                self.send_header("Cache-Control", "no-store")
-                self.end_headers()
-                self.wfile.write(body)
-                return
-
             if parsed.path == "/api/hoi":
                 qs = parse_qs(parsed.query)
                 phien = _lay_phien(self._lay_session_id(qs))
@@ -248,8 +219,19 @@ def tao_bo_xu_ly(phien_mac_dinh: PhienLamViec | None = None) -> type[BaseHTTPReq
                     self._gui_json(ket_qua)
                 except ValueError as err:
                     self._gui_json({"loi": str(err)}, HTTPStatus.BAD_REQUEST)
-                except RuntimeError as err:
-                    self._gui_json({"loi": str(err)}, HTTPStatus.SERVICE_UNAVAILABLE)
+                except Exception as err:  # noqa: BLE001
+                    chi_tiet = str(err).strip() or err.__class__.__name__
+                    low = chi_tiet.lower()
+                    if any(k in low for k in ("ollama", "11434", "connection", "refused", "vnfin")):
+                        thong_bao = (
+                            f"Không kết nối được mô hình cục bộ Ollama hoặc thiếu model: {chi_tiet}. "
+                            "Hãy bật Ollama / kiểm tra model (ollama list) hoặc chuyển sang chế độ khác."
+                        )
+                        status = HTTPStatus.SERVICE_UNAVAILABLE
+                    else:
+                        thong_bao = f"Lỗi xử lý câu hỏi: {chi_tiet}"
+                        status = HTTPStatus.INTERNAL_SERVER_ERROR
+                    self._gui_json({"loi": thong_bao}, status)
                 return
 
             self._gui_json({"loi": "API không tồn tại"}, HTTPStatus.NOT_FOUND)

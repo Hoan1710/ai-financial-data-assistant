@@ -1,0 +1,3 @@
+﻿suite,mode,seed,tong_cau,pa_pct,ea_pct,hallucination_rate_pct,abstention_f1,self_correction_rate_pct,p50_latency_ms,p95_latency_ms,so_loi_runtime
+convfinqa,llm_api,42,200,68.5,68.5,0.0,0.0,66.67,14695.72,35362.47,0
+convfinqa,qlora_local,42,200,29.0,29.0,0.0,0.0,4.0,2344.09,10452.7,50
