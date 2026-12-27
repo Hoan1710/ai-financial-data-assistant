@@ -323,6 +323,29 @@ class TestSinhPandas(unittest.TestCase):
     def test_ollama_health_check_offline(self):
         self.assertFalse(kiem_tra_ollama_san_sang(host="http://127.0.0.1:19999", timeout=0.2))
 
+    def test_ollama_host_normalization_timeout_and_model_matching(self):
+        import inspect
+        from unittest import mock
+
+        from src.hieu_cau.sinh_pandas import _chuan_hoa_ollama_host
+
+        self.assertEqual(_chuan_hoa_ollama_host("127.0.0.1:11434"), "http://127.0.0.1:11434")
+        self.assertEqual(_chuan_hoa_ollama_host("0.0.0.0:11434"), "http://127.0.0.1:11434")
+        self.assertEqual(_chuan_hoa_ollama_host("http://localhost:11434/"), "http://localhost:11434")
+
+        default_timeout = inspect.signature(kiem_tra_ollama_san_sang).parameters["timeout"].default
+        self.assertGreaterEqual(default_timeout, 2.0)
+
+        fake_resp = mock.MagicMock()
+        fake_resp.status_code = 200
+        fake_resp.json.return_value = {
+            "models": [{"name": "vnfin-3b:latest", "model": "vnfin-3b:latest"}]
+        }
+        with mock.patch("requests.Session.get", return_value=fake_resp) as mock_get:
+            self.assertTrue(kiem_tra_ollama_san_sang(host="127.0.0.1:11434", model="vnfin-3b"))
+            self.assertFalse(kiem_tra_ollama_san_sang(host="127.0.0.1:11434", model="missing-model"))
+            self.assertEqual(mock_get.call_count, 2)
+
     def test_sua_code_pandas_qlora_does_not_hit_cloud_when_offline(self):
         import os
         from unittest import mock

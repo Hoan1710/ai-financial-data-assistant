@@ -433,7 +433,7 @@ def viet_lai_cau_hoi(
             import os
             from .sinh_pandas import goi_llm_api, goi_ollama_chat, kiem_tra_ollama_san_sang
 
-            if backend == "qlora_local" and kiem_tra_ollama_san_sang(timeout=0.3):
+            if backend == "qlora_local" and kiem_tra_ollama_san_sang(timeout=3.0):
                 raw = goi_ollama_chat([
                     {"role": "system", "content": SYSTEM_PROMPT_REWRITER},
                     {"role": "user", "content": user_payload},

@@ -3,126 +3,214 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Trợ lý Số liệu Tài chính — FinSight VN</title>
+  <title>FinSight VN — Trợ lý Phân tích Tài chính AI</title>
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">FS</div>
-        <div>
-          <div class="brand-title">Trợ lý Số liệu Tài chính</div>
-          <div class="brand-sub">Tra cứu báo cáo hợp nhất bằng tiếng Việt · Tính bằng Pandas · Kiểm chứng tận trang nguồn</div>
+  <div class="app-shell" id="appShell">
+    <!-- Mobile backdrop for sidebar/inspector drawers -->
+    <div class="drawer-backdrop" id="drawerBackdrop" aria-hidden="true"></div>
+
+    <!-- LEFT SIDEBAR: Chat History & Dataset Config -->
+    <aside class="sidebar" id="sidebar" aria-label="Lịch sử trò chuyện">
+      <div class="sidebar-top">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 3v18h18" />
+              <path d="M7 15l4-4 4 3 5-6" />
+            </svg>
+          </div>
+          <div class="brand-text">
+            <div class="brand-title">FinSight VN</div>
+            <div class="brand-sub">Neuro-Symbolic v2</div>
+          </div>
         </div>
+        <button type="button" class="icon-btn" id="collapseSidebarBtn" title="Thu gọn thanh bên" aria-label="Thu gọn thanh bên">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <line x1="9" y1="3" x2="9" y2="21" />
+          </svg>
+        </button>
       </div>
 
-      <div class="version-control">
-        <label class="version-label" for="modeSelect">Chế độ NLP:</label>
-        <select class="version-select" id="modeSelect">
-          <option value="hybrid">Hybrid (Mặc định)</option>
-          <option value="qlora_local">QLoRA 3B Local (Ollama)</option>
-          <option value="llm_api">LLM Text-to-Pandas (API)</option>
-          <option value="rule">Rule-based Baseline (M0)</option>
-        </select>
-        <label class="version-label" for="versionSelect">Bản dữ liệu:</label>
-        <select class="version-select" id="versionSelect"></select>
-        <span class="version-meta" id="versionMeta">Đang nạp...</span>
+      <div class="sidebar-cta">
+        <button type="button" class="new-chat-btn" id="newChatBtn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+          <span>Đoạn chat mới</span>
+        </button>
       </div>
+
+      <div class="sidebar-section-label">
+        <span>Lịch sử trò chuyện</span>
+        <span class="thread-count-pill" id="threadCountPill">0</span>
+      </div>
+
+      <nav class="thread-list" id="threadList" aria-label="Danh sách đoạn chat đã lưu"></nav>
+
+      <div class="sidebar-footer">
+        <div class="dataset-box">
+          <div class="dataset-box-head">
+            <span class="dataset-label">Nguồn dữ liệu BCTC</span>
+            <span class="dataset-meta" id="versionMeta">Đang nạp...</span>
+          </div>
+          <select class="dataset-select" id="versionSelect" aria-label="Chọn bản dữ liệu BCTC"></select>
+        </div>
+        <button type="button" class="clear-history-btn" id="clearHistoryBtn" style="display:none;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6" />
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+            <path d="M10 11v6" />
+            <path d="M14 11v6" />
+          </svg>
+          <span>Xóa lịch sử đã lưu</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- CENTER WORKSPACE: Topbar + Conversational Stream + Docked Composer -->
+    <div class="main-workspace">
+      <header class="workspace-topbar">
+        <div class="topbar-left">
+          <button type="button" class="icon-btn expand-sidebar-btn" id="openSidebarBtn" title="Mở lịch sử chat" aria-label="Mở lịch sử chat">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+              <line x1="9" y1="3" x2="9" y2="21" />
+            </svg>
+          </button>
+
+          <div class="thread-header-info">
+            <h1 class="active-thread-title" id="activeThreadTitle">Đoạn chat mới</h1>
+            <div class="context-pill" id="contextBadge" title="Ngữ cảnh hội thoại đa lượt ConvFinQA">
+              <span class="ctx-dot"></span>
+              <span id="contextBadgeText">Phiên độc lập</span>
+              <button type="button" class="ctx-reset-btn" id="resetContextBtn" title="Xóa ngữ cảnh các lượt trước" style="display:none;">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <!-- Interactive Mode Switcher -->
+          <div class="mode-picker" id="modePicker">
+            <button type="button" class="mode-trigger" id="modeTrigger" aria-haspopup="listbox" aria-expanded="false">
+              <span class="mode-trigger-dot" id="modeTriggerDot"></span>
+              <span class="mode-trigger-text" id="modeTriggerLabel">Hybrid · Tự động</span>
+              <span class="mode-trigger-badge" id="modeTriggerBadge">Mặc định</span>
+              <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
+            <div class="mode-popover" id="modePopover" role="listbox" aria-label="Chọn chế độ xử lý AI">
+              <div class="mode-popover-head">
+                <span>Chế độ suy luận NLP</span>
+                <span class="mode-popover-sub">AST Sandbox an toàn</span>
+              </div>
+              <div class="mode-options" id="modeOptions"></div>
+            </div>
+          </div>
+
+          <button type="button" class="inspector-toggle-btn" id="inspectorToggleBtn" title="Mở bảng đối chiếu nguồn PDF">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <line x1="16" y1="13" x2="8" y2="13" />
+              <line x1="16" y1="17" x2="8" y2="17" />
+            </svg>
+            <span>Nguồn PDF</span>
+            <span class="inspector-count" id="inspectorCount" style="display:none;">0</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Scrollable Conversation Stream -->
+      <main class="chat-scroll" id="chatScroll">
+        <div class="chat-column" id="chatColumn">
+          <!-- Welcome Hero (when empty) -->
+          <section class="welcome-screen" id="welcomeScreen">
+            <div class="welcome-emblem" aria-hidden="true">FS</div>
+            <h2 class="welcome-title">Trợ lý Phân tích Báo cáo Tài chính</h2>
+            <p class="welcome-desc">
+              Hỏi đáp tiếng Việt đa lượt trên báo cáo tài chính hợp nhất kiểm toán.
+              Hệ thống tự động giải tham chiếu ngữ cảnh, tính toán bằng Pandas trong môi trường cách ly và gắn nguồn trang PDF gốc.
+            </p>
+            <div class="starter-grid" id="starterGrid"></div>
+          </section>
+
+          <!-- Message Stream -->
+          <div class="message-list" id="messageList" aria-live="polite"></div>
+        </div>
+      </main>
+
+      <!-- Bottom Sticky Composer -->
+      <footer class="composer-dock">
+        <div class="composer-wrap">
+          <div class="composer-box">
+            <div class="composer-scope-bar">
+              <span class="scope-bar-label">Phạm vi mã:</span>
+              <div class="scope-chips" id="watchlistRow"></div>
+              <button type="button" class="scope-all-btn" id="selectAllBtn">Tất cả</button>
+            </div>
+
+            <form class="composer-form" id="queryForm">
+              <textarea
+                class="composer-input"
+                id="questionInput"
+                rows="1"
+                placeholder="Đặt câu hỏi tài chính hoặc hỏi nối tiếp về lượt trước... (Enter để gửi)"
+                aria-label="Nhập câu hỏi tài chính"
+              ></textarea>
+              <button type="submit" class="send-btn" id="askBtn" title="Gửi câu hỏi" aria-label="Gửi câu hỏi">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" y1="19" x2="12" y2="5" />
+                  <polyline points="5 12 12 5 19 12" />
+                </svg>
+              </button>
+            </form>
+          </div>
+          <div class="composer-footnote">
+            <span>Mọi con số đều thực thi qua Pandas AST Sandbox &amp; đối chiếu từ BCTC hợp nhất kiểm toán.</span>
+            <span class="footnote-mode" id="footnoteMode">Chế độ: Hybrid</span>
+          </div>
+        </div>
+      </footer>
     </div>
-  </header>
 
-  <main class="container">
-    <!-- BƯỚC 1: CHỌN DANH SÁCH THEO DÕI -->
-    <section class="step-card">
-      <div class="step-head">
+    <!-- RIGHT INSPECTOR DRAWER: Source Provenance & PDF Audit -->
+    <aside class="inspector-drawer" id="inspectorDrawer" aria-label="Đối chiếu nguồn PDF">
+      <div class="inspector-head">
         <div>
-          <div class="step-kicker">Bước 1 · Phạm vi doanh nghiệp</div>
-          <h2 class="step-title">Chọn danh sách theo dõi</h2>
+          <div class="inspector-kicker">Kiểm chứng dữ liệu gốc</div>
+          <h2 class="inspector-title" id="sourcePanelTitle">Nguồn đối chiếu PDF</h2>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span class="context-badge" id="contextBadge">Chưa có lượt hỏi trước</span>
-          <button type="button" class="btn-ghost" id="selectAllBtn">Chọn tất cả</button>
-          <button type="button" class="btn-secondary" id="resetTurnBtn">↺ Bắt đầu lượt mới</button>
-        </div>
-      </div>
-      <div class="chip-row" id="watchlistRow"></div>
-    </section>
-
-    <!-- BƯỚC 2: NHẬP CÂU HỎI -->
-    <section class="step-card">
-      <div class="step-head">
-        <div>
-          <div class="step-kicker">Bước 2 · Câu hỏi tiếng Việt &amp; Hỏi nối tiếp</div>
-          <h2 class="step-title">Nhập câu hỏi tra cứu, so sánh hoặc sàng lọc</h2>
-        </div>
+        <button type="button" class="icon-btn" id="closeInspectorBtn" title="Đóng bảng nguồn" aria-label="Đóng bảng nguồn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
       </div>
 
-      <form class="query-form" id="queryForm">
-        <input
-          class="query-input"
-          id="questionInput"
-          type="text"
-          autocomplete="off"
-          placeholder="Ví dụ: Trong MWG, FRT, PNJ, DGW năm 2025, mã nào có LNST dương nhưng tiền kinh doanh âm?"
-        />
-        <button type="submit" class="btn-primary" id="askBtn">Gửi câu hỏi</button>
-      </form>
+      <div class="inspector-filter-bar" id="inspectorFilterBar" style="display:none;"></div>
 
-      <div class="suggest-row" id="suggestRow"></div>
-      <div class="alert-box" id="alertBox" role="alert"></div>
-    </section>
-
-    <!-- BƯỚC 3 & 4: ĐỌC KẾT QUẢ, KIỂM TRA NGUỒN & XUẤT PHIẾU -->
-    <section class="step-card" id="resultSection">
-      <div class="step-head">
-        <div>
-          <div class="step-kicker">Bước 3 &amp; 4 · Kết quả, Đối chiếu số gốc &amp; Xuất phiếu</div>
-          <h2 class="step-title">Đọc kết quả &amp; Kiểm tra nguồn</h2>
+      <div class="inspector-body" id="sourcePanelBody">
+        <div class="inspector-empty">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+          </svg>
+          <p>Nhấn <strong>“Nguồn PDF”</strong> ở bất kỳ dòng kết quả hoặc thẻ trả lời nào để kiểm tra số gốc, số trang và mở báo cáo tài chính.</p>
         </div>
-        <button type="button" class="btn-primary" id="exportBtn" disabled>⬇ Xuất phiếu</button>
       </div>
-
-      <div class="scope-strip" id="scopeStrip">
-        <div class="scope-pills" id="scopePills">
-          <span class="scope-pill">Chọn mã và gửi câu hỏi để xem kết quả</span>
-        </div>
-        <span id="coverageLabel" style="font-weight:600;color:var(--text-muted);"></span>
-      </div>
-
-      <div class="exec-badge" id="execBadge" style="display:none;"></div>
-      <div class="rewritten-box" id="rewrittenQueryBox" style="display:none;"></div>
-
-      <div class="summary-banner" id="summaryBanner">
-        Chưa có kết quả. Hãy chọn gợi ý ở Bước 2 hoặc nhập câu hỏi bất kỳ về 8 chỉ tiêu BCTC hợp nhất năm (v2).
-      </div>
-
-      <div class="split-12">
-        <div>
-          <div id="beforeTableNotices"></div>
-          <div id="tableContainer" class="empty-state">
-            Bảng kết quả và các thông tin kiểm chứng sẽ hiển thị tại đây.
-          </div>
-          <div id="afterTableNotices"></div>
-          <details class="pandas-box" id="pandasBox" style="display:none;">
-            <summary>Xem các bước lọc &amp; công thức Pandas đã dùng</summary>
-            <pre id="pandasStepsPre"></pre>
-          </details>
-          <details class="pandas-box" id="pandasCodeDetails" style="display:none;">
-            <summary>Xem mã Python Pandas (def solve(df))</summary>
-            <pre class="pandas-code-pre" id="pandasCodePre"></pre>
-          </details>
-        </div>
-
-        <aside class="source-panel" id="sourcePanel">
-          <div class="source-panel-title" id="sourcePanelTitle">Số gốc &amp; Nguồn đối chiếu</div>
-          <div id="sourcePanelBody" style="font-size:12.5px;color:var(--text-muted);">
-            Bấm nút <strong>“Xem số gốc”</strong> ở một dòng trong bảng để mở đúng báo cáo, số trang, tên dòng, cột năm và đơn vị.
-          </div>
-        </aside>
-      </div>
-    </section>
-  </main>
+    </aside>
+  </div>
 
   <script src="/static/app.js"></script>
 </body>

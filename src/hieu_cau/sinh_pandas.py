@@ -14,6 +14,7 @@ from pathlib import Path
 import re
 import time
 from typing import Any, Callable
+from urllib.parse import urlparse
 
 import requests
 
@@ -312,12 +313,56 @@ def chuan_hoa_phan_hoi_nlp_v2(
     return result
 
 
-def kiem_tra_ollama_san_sang(host: str | None = None, timeout: float = 0.5) -> bool:
-    """Kiểm tra nhanh máy chủ Ollama cục bộ có phản hồi tại `/api/tags` hay không."""
-    base = (host or os.getenv("OLLAMA_HOST") or OLLAMA_HOST_MAC_DINH).rstrip("/")
+def _chuan_hoa_ollama_host(host: str | None = None) -> str:
+    """Chuẩn hóa `OLLAMA_HOST` về URL hợp lệ (thêm `http://` và đổi `0.0.0.0` thành `127.0.0.1`)."""
+    raw = (host or os.getenv("OLLAMA_HOST") or OLLAMA_HOST_MAC_DINH).strip()
+    if "://" not in raw:
+        raw = f"http://{raw}"
+    parsed = urlparse(raw)
+    if parsed.hostname == "0.0.0.0":
+        port = f":{parsed.port}" if parsed.port is not None else ""
+        path = parsed.path or ""
+        raw = f"{parsed.scheme}://127.0.0.1{port}{path}"
+    return raw.rstrip("/")
+
+
+def _la_loopback(url: str) -> bool:
+    """Kiểm tra URL đích có phải loopback cục bộ để tránh đi qua proxy hệ thống."""
+    return urlparse(url).hostname in {"127.0.0.1", "localhost", "::1"}
+
+
+def kiem_tra_ollama_san_sang(
+    host: str | None = None,
+    timeout: float = 3.0,
+    model: str | None = None,
+) -> bool:
+    """Kiểm tra nhanh máy chủ Ollama cục bộ có phản hồi tại `/api/tags` (và tùy chọn kiểm tra model)."""
+    base = _chuan_hoa_ollama_host(host)
     try:
-        resp = requests.get(f"{base}/api/tags", timeout=timeout)
-        return resp.status_code == 200
+        with requests.Session() as sess:
+            if _la_loopback(base):
+                sess.trust_env = False
+            resp = sess.get(f"{base}/api/tags", timeout=timeout)
+        if resp.status_code != 200:
+            return False
+        target = (model or "").strip()
+        if not target:
+            return True
+        models = (resp.json() or {}).get("models") or []
+        for entry in models:
+            if not isinstance(entry, dict):
+                continue
+            for key in ("name", "model"):
+                name = str(entry.get(key) or "").strip()
+                if not name:
+                    continue
+                if name == target:
+                    return True
+                if ":" not in target and (
+                    name == f"{target}:latest" or name.split(":", 1)[0] == target
+                ):
+                    return True
+        return False
     except Exception:
         return False
 
@@ -327,10 +372,10 @@ def goi_ollama_chat(
     *,
     model: str | None = None,
     host: str | None = None,
-    timeout: float = 60.0,
+    timeout: float = 120.0,
 ) -> str:
     """Gọi Ollama HTTP API với `temperature=0`, `seed=42`, `format='json'`."""
-    base = (host or os.getenv("OLLAMA_HOST") or OLLAMA_HOST_MAC_DINH).rstrip("/")
+    base = _chuan_hoa_ollama_host(host)
     model_name = model or os.getenv("VNFIN_OLLAMA_MODEL") or OLLAMA_MODEL_MAC_DINH
     payload = {
         "model": model_name,
@@ -339,7 +384,10 @@ def goi_ollama_chat(
         "options": {"temperature": 0, "seed": 42, "top_p": 1},
         "messages": messages,
     }
-    resp = requests.post(f"{base}/api/chat", json=payload, timeout=timeout)
+    with requests.Session() as sess:
+        if _la_loopback(base):
+            sess.trust_env = False
+        resp = sess.post(f"{base}/api/chat", json=payload, timeout=timeout)
     resp.raise_for_status()
     data = resp.json()
     return str(((data.get("message") or {}).get("content")) or "")
