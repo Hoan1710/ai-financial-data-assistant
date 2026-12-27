@@ -712,7 +712,20 @@
     } else if (status === "yeu_cau_loi" || status === "du_lieu_loi") {
       statusHtml = `<div class="status-callout error"><div><strong>Lỗi thực thi:</strong> ${esc(ketQua.thong_bao)}</div></div>`;
     } else {
-      statusHtml = `<div class="answer-summary">${esc(ketQua.thong_bao || "Hoàn tất tra cứu số liệu.")}</div>`;
+      let verdictHtml = "";
+      if (ketQua.ket_luan_ngan) {
+        const rawVerdict = String(ketQua.ket_luan_ngan).trim();
+        const matchVerdict = rawVerdict.match(/^(Kết luận[^:]*):\s*([\s\S]+)$/);
+        if (matchVerdict) {
+          verdictHtml = `<div class="answer-verdict"><strong class="verdict-label">${esc(matchVerdict[1])}:</strong> ${esc(matchVerdict[2])}</div>`;
+        } else {
+          verdictHtml = `<div class="answer-verdict">${esc(rawVerdict)}</div>`;
+        }
+      }
+      const subSummary = ketQua.thong_bao && ketQua.thong_bao !== ketQua.ket_luan_ngan
+        ? `<div class="answer-summary${verdictHtml ? " subtle" : ""}">${esc(ketQua.thong_bao)}</div>`
+        : (!verdictHtml ? `<div class="answer-summary">Hoàn tất tra cứu số liệu.</div>` : "");
+      statusHtml = `${verdictHtml}${subSummary}`;
     }
 
     // Scope pills

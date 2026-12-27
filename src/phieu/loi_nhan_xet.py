@@ -9,6 +9,7 @@ from decimal import Decimal, ROUND_HALF_UP
 import math
 import re
 from typing import Any
+import unicodedata
 
 
 TEN_CHI_TIEU = {
@@ -27,15 +28,38 @@ NHAN_COT_NHAN_XET = {
     "roe_pct": "ROE",
     "roa_pct": "ROA",
     "bien_lai_gop_pct": "biên lãi gộp",
+    "bien_gop_pct": "biên lãi gộp",
+    "bien_goc_pct": "biên lãi gộp năm trước",
+    "bien_sau_pct": "biên lãi gộp năm sau",
     "bien_lnst_pct": "biên lợi nhuận sau thuế",
     "bien_rong_pct": "biên lợi nhuận ròng",
-    "no_tren_vcsh_lan": "Nợ/VCSH",
+    "bien_loi_nhuan_rong_pct": "biên lợi nhuận ròng",
+    "no_tren_vcsh_lan": "tỷ lệ Nợ/VCSH",
+    "ty_le_no_tren_vcsh_pct": "tỷ lệ Nợ/VCSH",
+    "ty_le_no_tren_vcsh_lan": "tỷ lệ Nợ/VCSH",
+    "ty_trong_no_pct": "tỷ lệ Nợ/VCSH",
     "cfo_tren_lnst_lan": "CFO/LNST",
-    "ton_kho_tren_tts_pct": "Hàng tồn kho/Tổng tài sản",
+    "ton_kho_tren_tts_pct": "tỷ trọng hàng tồn kho/Tổng tài sản",
+    "ty_trong_ton_kho_pct": "tỷ trọng hàng tồn kho/Tổng tài sản",
+    "ty_le_no_tren_tts_pct": "tỷ lệ Nợ/Tổng tài sản",
+    "no_tren_tts_pct": "tỷ lệ Nợ/Tổng tài sản",
+    "tang_truong_pct": "tăng trưởng",
+    "tang_truong_htk_pct": "tăng trưởng hàng tồn kho",
+    "chenh_bien_diem_pct": "chênh lệch biên lãi gộp",
     "tong_tai_san_dong": "Tổng tài sản",
     "no_phai_tra_dong": "Nợ phải trả",
     "von_chu_so_huu_dong": "Vốn chủ sở hữu",
     "hang_ton_kho_dong": "Hàng tồn kho",
+    "doanh_thu_thuan_dong": "Doanh thu thuần",
+    "doanh_thu_goc_dong": "Doanh thu năm trước",
+    "doanh_thu_sau_dong": "Doanh thu năm sau",
+    "gia_tri_goc_dong": "Giá trị năm trước",
+    "gia_tri_sau_dong": "Giá trị năm sau",
+    "chenh_lech_dong": "Chênh lệch",
+    "loi_nhuan_gop_dong": "Lợi nhuận gộp",
+    "loi_nhuan_sau_thue_dong": "Lợi nhuận sau thuế",
+    "tien_thuan_hdkd_dong": "Tiền thuần từ HĐKD",
+    "tien_kinh_doanh_dong": "Tiền thuần từ HĐKD",
 }
 
 DON_VI_CHIA = {
@@ -261,3 +285,376 @@ def tao_nhan_xet(ket_qua: dict[str, Any]) -> list[str]:
         else:
             cau.append("Chưa đủ cơ sở để kết luận không có mã thỏa điều kiện.")
     return cau
+
+
+_COT_META = frozenset({
+    "ma", "ma_ck", "nam", "nam_goc", "hang", "ghi_chu",
+    "chi_tieu", "pham_vi", "ma_nguon", "trang_thai", "ly_do_thieu",
+})
+
+
+def _bo_dau_chot(text: str) -> str:
+    s = str(text or "").replace("đ", "d").replace("Đ", "D")
+    s = unicodedata.normalize("NFKD", s)
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    return re.sub(r"\s+", " ", s.lower()).strip()
+
+
+def _la_so_huu_han(val: Any) -> bool:
+    if isinstance(val, bool) or val is None:
+        return False
+    try:
+        return math.isfinite(float(val))
+    except (TypeError, ValueError):
+        return False
+
+
+def _lay_ma_dong(row: dict[str, Any]) -> str:
+    return str(row.get("ma") or row.get("ma_ck") or "").strip().upper()
+
+
+def _nhan_cot_ngan(cot: str, yc: dict[str, Any]) -> str:
+    if cot == "gia_tri_dong" and yc.get("chi_tieu"):
+        return TEN_CHI_TIEU.get(str(yc["chi_tieu"]), "chỉ tiêu")
+    if cot in NHAN_COT_NHAN_XET:
+        return NHAN_COT_NHAN_XET[cot]
+    if cot in TEN_CHI_TIEU:
+        return TEN_CHI_TIEU[cot]
+    if cot.endswith("_dong"):
+        base = cot[:-5]
+        return TEN_CHI_TIEU.get(base, base.replace("_", " "))
+    for suf in ("_diem_pct", "_pct", "_lan"):
+        if cot.endswith(suf):
+            return cot[: -len(suf)].replace("_", " ")
+    return cot.replace("_", " ")
+
+
+def _dinh_dang_gia_tri_ngan(cot: str, val: Any, don_vi: str) -> str:
+    if val is None or not _la_so_huu_han(val):
+        return "Không tính được"
+    if cot.endswith("_dong") or cot in TEN_CHI_TIEU:
+        return dinh_dang_tien(val, don_vi)
+    if cot.endswith("_diem_pct"):
+        return f"{dinh_dang_so(val)} đpt"
+    if cot.endswith("_pct"):
+        return f"{dinh_dang_so(val)}%"
+    if cot.endswith("_lan"):
+        return f"{dinh_dang_so(val)} lần"
+    return dinh_dang_so(val)
+
+
+def _lay_cac_cot_so(bang: list[dict[str, Any]]) -> list[str]:
+    cols: list[str] = []
+    for row in bang:
+        if not isinstance(row, dict):
+            continue
+        for k, v in row.items():
+            if k in _COT_META or k in cols:
+                continue
+            if _la_so_huu_han(v):
+                cols.append(k)
+    return cols
+
+
+def _chon_cot_chinh(bang: list[dict[str, Any]], q_norm: str, yc: dict[str, Any]) -> str | None:
+    cols = _lay_cac_cot_so(bang)
+    if not cols:
+        return None
+    if len(cols) == 1:
+        return cols[0]
+
+    # Ưu tiên khớp tường minh với chỉ số/công thức trong câu hỏi
+    keyword_rules: list[tuple[str, tuple[str, ...]]] = [
+        (r"\broe\b", ("roe",)),
+        (r"\broa\b", ("roa",)),
+        (r"no\s*/\s*vcsh|no\s+tren\s+von|no\s+phai\s+tra\s+tren\s+von|don\s+bay|d/e", ("no_tren_vcsh", "ty_le_no_tren_vcsh", "ty_trong_no", "don_bay")),
+        (r"ton\s+kho.*tai\s+san|ty\s+trong\s+ton\s+kho", ("ton_kho_tren_tts", "ty_trong_ton_kho", "ty_le_ton_kho")),
+        (r"no\s+tren\s+tong\s+tai\s+san|no\s+tren\s+tai\s+san|no/tts", ("no_tren_tts", "ty_le_no_tren_tts", "no_tren_tai_san")),
+        (r"bien\s+(?:loi\s+nhuan\s+)?rong|bien\s+lnst|lnst\s*/\s*dtt", ("bien_rong", "bien_lnst", "bien_loi_nhuan_rong")),
+        (r"bien\s+(?:loi\s+nhuan\s+|lai\s+)?gop|ty\s+le\s+lai\s+gop", ("chenh_bien", "bien_lai_gop", "bien_gop", "bien_sau")),
+        (r"tang\s+truong|toc\s+do\s+tang|tang\s+bao\s+nhieu\s*(?:%|phan\s+tram)", ("tang_truong_pct", "tang_truong")),
+        (r"cfo\s*/\s*lnst|chat\s+luong\s+loi\s+nhuan", ("cfo_tren_lnst",)),
+    ]
+    for pat, hints in keyword_rules:
+        if re.search(pat, q_norm):
+            for c in cols:
+                cl = c.lower()
+                if any(h in cl for h in hints):
+                    return c
+
+    # Ưu tiên cột dẫn xuất (*_pct, *_lan, *_diem_pct) so với cột tiền gốc
+    derived = [c for c in cols if c.endswith(("_pct", "_lan", "_diem_pct"))]
+    if derived:
+        return derived[-1]
+    if "gia_tri_dong" in cols:
+        return "gia_tri_dong"
+    if "chenh_lech_dong" in cols:
+        return "chenh_lech_dong"
+    return cols[-1]
+
+
+def _ghep_ds_ma(cac_ma: list[str]) -> str:
+    if not cac_ma:
+        return ""
+    if len(cac_ma) == 1:
+        return cac_ma[0]
+    if len(cac_ma) == 2:
+        return f"{cac_ma[0]} và {cac_ma[1]}"
+    return ", ".join(cac_ma[:-1]) + f" và {cac_ma[-1]}"
+
+
+def _xac_thuc_cau_chot(cau: str, ket_qua: dict[str, Any], du_phong: str) -> str:
+    """Đảm bảo mọi con số trong câu chốt đều qua `verify_commentary_numbers()` (0% Hallucination)."""
+    check = verify_commentary_numbers([cau], ket_qua)
+    if check["hop_le"]:
+        return cau
+    check_fb = verify_commentary_numbers([du_phong], ket_qua)
+    return du_phong if check_fb["hop_le"] else "Kết luận: Vui lòng đối chiếu trực tiếp bảng số liệu đã kiểm chứng bên dưới."
+
+
+def tao_cau_chot(ket_qua: dict[str, Any], cau_hoi: str = "") -> str | None:
+    """Deterministic Template-based Grounded NLG: sinh 1 câu đáp án chốt ngắn gọn, 0% ảo giác.
+
+    Mọi phép chọn cực trị/so sánh/liệt kê đều thực hiện bằng Python trực tiếp trên `ket_qua['bang']`
+    và kiểm định lại qua `verify_commentary_numbers()`.
+    """
+    trang_thai = ket_qua.get("trang_thai")
+    if trang_thai not in {"tra_loi", "khong_du_dieu_kien", "thieu_du_lieu"}:
+        return None
+
+    bang = [r for r in (ket_qua.get("bang") or []) if isinstance(r, dict)]
+    yc = ket_qua.get("yeu_cau") if isinstance(ket_qua.get("yeu_cau"), dict) else {}
+    phep = str(yc.get("phep_tinh") or "")
+    don_vi = lay_don_vi_hien_thi(ket_qua)
+    q_eff = str(ket_qua.get("cau_hoi_viet_lai") or cau_hoi or "")
+    q_norm = _bo_dau_chot(q_eff)
+
+    if not bang:
+        if trang_thai == "tra_loi":
+            return "Kết luận: Đã kiểm tra đủ các mã đã chọn, không có doanh nghiệp nào thỏa điều kiện."
+        if trang_thai == "khong_du_dieu_kien":
+            tb = str(ket_qua.get("thong_bao") or "").strip()
+            return f"Kết luận: {tb}" if tb else "Kết luận: Không đủ điều kiện toán học để tính tỷ lệ yêu cầu."
+        return "Kết luận: Chưa đủ dữ liệu để đưa ra kết luận."
+
+    primary_col = _chon_cot_chinh(bang, q_norm, yc)
+    ma_list = list(dict.fromkeys(_lay_ma_dong(r) for r in bang if _lay_ma_dong(r)))
+    nam_list = list(dict.fromkeys(
+        int(r["nam"]) for r in bang if r.get("nam") is not None and str(r["nam"]).isdigit()
+    ))
+    nam_txt = f" năm {nam_list[0]}" if len(nam_list) == 1 else (
+        f" giai đoạn {min(nam_list)}–{max(nam_list)}" if len(nam_list) > 1 else ""
+    )
+    pham_vi_txt = f" trong {', '.join(ma_list)}" if len(ma_list) > 1 else ""
+
+    # --- Template 1: Cực trị (thấp nhất / cao nhất / lớn hơn / thấp hơn) ---
+    la_thap_nhat = bool(re.search(r"\b(?:thap\s+nhat|nho\s+nhat|it\s+nhat|kem\s+nhat|ben\s+nao\s+thap\s+hon|ma\s+nao\s+thap\s+hon|nam\s+nao\s+thap\s+hon)\b", q_norm))
+    la_cao_nhat = bool(re.search(r"\b(?:cao\s+nhat|lon\s+nhat|nhieu\s+nhat|tot\s+nhat|dung\s+dau|ben\s+nao\s+cao\s+hon|ma\s+nao\s+cao\s+hon|nam\s+nao\s+cao\s+hon)\b", q_norm))
+
+    if (la_thap_nhat or la_cao_nhat) and primary_col and len(bang) >= 1:
+        valid_rows = [r for r in bang if _la_so_huu_han(r.get(primary_col))]
+        if valid_rows:
+            best_val = (
+                min(float(r[primary_col]) for r in valid_rows)
+                if la_thap_nhat
+                else max(float(r[primary_col]) for r in valid_rows)
+            )
+            winners = [
+                r for r in valid_rows
+                if math.isclose(float(r[primary_col]), best_val, rel_tol=1e-9, abs_tol=1e-9)
+            ]
+            lbl = _nhan_cot_ngan(primary_col, yc)
+            val_fmt = _dinh_dang_gia_tri_ngan(primary_col, best_val, don_vi)
+            tu_cuc_tri = "thấp nhất" if la_thap_nhat else "cao nhất"
+
+            # Trường hợp cùng 1 mã so sánh nhiều năm (vd. FRT năm 2023 vs 2025)
+            if len(ma_list) == 1 and len(nam_list) >= 2:
+                win_years = [str(w.get("nam")) for w in winners if w.get("nam") is not None]
+                win_y_txt = _ghep_ds_ma([f"năm {y}" for y in win_years])
+                if len(valid_rows) == 2 and len(winners) == 1:
+                    loser = next(r for r in valid_rows if r is not winners[0])
+                    loser_fmt = _dinh_dang_gia_tri_ngan(primary_col, loser[primary_col], don_vi)
+                    so_sanh_tu = "thấp hơn" if la_thap_nhat else "cao hơn"
+                    cau = (
+                        f"Kết luận: {win_y_txt.capitalize()} của {ma_list[0]} {so_sanh_tu} về {lbl} "
+                        f"({val_fmt} so với {loser_fmt} năm {loser.get('nam')})."
+                    )
+                    fb = f"Kết luận: {win_y_txt.capitalize()} của {ma_list[0]} {so_sanh_tu} về {lbl}."
+                else:
+                    cau = f"Kết luận: {win_y_txt.capitalize()} của {ma_list[0]} có {lbl} {tu_cuc_tri} ({val_fmt})."
+                    fb = f"Kết luận: {win_y_txt.capitalize()} của {ma_list[0]} có {lbl} {tu_cuc_tri}."
+                return _xac_thuc_cau_chot(cau, ket_qua, fb)
+
+            win_codes = list(dict.fromkeys(_lay_ma_dong(w) for w in winners if _lay_ma_dong(w)))
+            if win_codes:
+                if len(win_codes) > 1:
+                    cau = (
+                        f"Kết luận: {_ghep_ds_ma(win_codes)} đồng hạng {tu_cuc_tri} về {lbl} "
+                        f"({val_fmt}){pham_vi_txt}{nam_txt}."
+                    )
+                    fb = f"Kết luận: {_ghep_ds_ma(win_codes)} đồng hạng {tu_cuc_tri} về {lbl}{nam_txt}."
+                elif len(valid_rows) == 2 and re.search(r"so\s+sanh|ben\s+nao|giua\b", q_norm):
+                    loser = next(r for r in valid_rows if r is not winners[0])
+                    loser_code = _lay_ma_dong(loser)
+                    loser_fmt = _dinh_dang_gia_tri_ngan(primary_col, loser[primary_col], don_vi)
+                    so_sanh_tu = "thấp hơn" if la_thap_nhat else "cao hơn"
+                    cau = (
+                        f"Kết luận: {win_codes[0]} {so_sanh_tu} {loser_code} về {lbl}{nam_txt} "
+                        f"({val_fmt} so với {loser_fmt})."
+                    )
+                    fb = f"Kết luận: {win_codes[0]} {so_sanh_tu} {loser_code} về {lbl}{nam_txt}."
+                else:
+                    cau = f"Kết luận: {win_codes[0]} có {lbl} {tu_cuc_tri} ({val_fmt}){pham_vi_txt}{nam_txt}."
+                    fb = f"Kết luận: {win_codes[0]} có {lbl} {tu_cuc_tri}{pham_vi_txt}{nam_txt}."
+                return _xac_thuc_cau_chot(cau, ket_qua, fb)
+
+    # --- Template 2: Tăng trưởng qua 2 năm ---
+    if (phep == "tang_truong" or any("tang_truong_pct" in r for r in bang)) and len(bang) == 1:
+        r0 = bang[0]
+        ma0 = _lay_ma_dong(r0)
+        pct = r0.get("tang_truong_pct")
+        nam_goc = r0.get("nam_goc")
+        nam_sau = r0.get("nam")
+        lbl = TEN_CHI_TIEU.get(str(yc.get("chi_tieu") or ""), "Chỉ tiêu")
+        if _la_so_huu_han(pct):
+            huong = "tăng" if float(pct) >= 0 else "giảm"
+            ky = f" năm {nam_sau} so với {nam_goc}" if nam_goc and nam_sau else nam_txt
+            cau = f"Kết luận: {lbl} của {ma0}{ky} {huong} {dinh_dang_so(abs(float(pct)))}%."
+            if _la_so_huu_han(r0.get("gia_tri_goc_dong")) and _la_so_huu_han(r0.get("gia_tri_sau_dong")):
+                cau = (
+                    f"Kết luận: {lbl} của {ma0}{ky} {huong} {dinh_dang_so(abs(float(pct)))}% "
+                    f"({dinh_dang_tien(r0['gia_tri_goc_dong'], don_vi)} → {dinh_dang_tien(r0['gia_tri_sau_dong'], don_vi)})."
+                )
+            fb = f"Kết luận: {lbl} của {ma0}{ky} {huong}."
+            return _xac_thuc_cau_chot(cau, ket_qua, fb)
+        if nam_goc is not None:
+            cau = f"Kết luận: Không tính % tăng trưởng cho {ma0} do năm gốc {nam_goc} không dương."
+            return _xac_thuc_cau_chot(cau, ket_qua, cau)
+
+    # --- Template 3: So sánh 2 mã ---
+    if (phep == "so_sanh" or re.search(r"\bso\s+sanh\b", q_norm)) and len(bang) == 2 and primary_col:
+        valid_rows = [r for r in bang if _la_so_huu_han(r.get(primary_col))]
+        if len(valid_rows) == 2:
+            r_hi, r_lo = sorted(valid_rows, key=lambda r: float(r[primary_col]), reverse=True)
+            lbl = _nhan_cot_ngan(primary_col, yc)
+            v_hi = _dinh_dang_gia_tri_ngan(primary_col, r_hi[primary_col], don_vi)
+            v_lo = _dinh_dang_gia_tri_ngan(primary_col, r_lo[primary_col], don_vi)
+            if len(ma_list) == 2:
+                m_hi, m_lo = _lay_ma_dong(r_hi), _lay_ma_dong(r_lo)
+                if math.isclose(float(r_hi[primary_col]), float(r_lo[primary_col]), rel_tol=1e-9, abs_tol=1e-9):
+                    cau = f"Kết luận: {m_hi} và {m_lo} ngang nhau về {lbl}{nam_txt} ({v_hi})."
+                else:
+                    cau = f"Kết luận: {m_hi} cao hơn {m_lo} về {lbl}{nam_txt} ({v_hi} so với {v_lo})."
+                fb = f"Kết luận: {m_hi} cao hơn {m_lo} về {lbl}{nam_txt}."
+                return _xac_thuc_cau_chot(cau, ket_qua, fb)
+            if len(ma_list) == 1 and len(nam_list) == 2:
+                cau = (
+                    f"Kết luận: Năm {r_hi.get('nam')} của {ma_list[0]} cao hơn năm {r_lo.get('nam')} "
+                    f"về {lbl} ({v_hi} so với {v_lo})."
+                )
+                fb = f"Kết luận: Năm {r_hi.get('nam')} của {ma_list[0]} cao hơn năm {r_lo.get('nam')} về {lbl}."
+                return _xac_thuc_cau_chot(cau, ket_qua, fb)
+
+    # --- Template 4: Xếp hạng / Top-k ---
+    la_xep_hang = (
+        phep == "xep_hang"
+        or bool(re.search(r"\b(?:xep\s+hang|top\s+\d+|tu\s+cao\s+xuong|tu\s+thap\s+len|thu\s+tu)\b", q_norm))
+        or (len(bang) >= 2 and any("hang" in r for r in bang))
+    )
+    if la_xep_hang and primary_col and len(bang) >= 2:
+        if all(_la_so_huu_han(r.get("hang")) for r in bang):
+            ordered = sorted(bang, key=lambda r: float(r["hang"]))
+        else:
+            asc = bool(re.search(r"tu\s+thap\s+len|tang\s+dan|thap\s+den\s+cao", q_norm))
+            ordered = sorted(
+                [r for r in bang if _la_so_huu_han(r.get(primary_col))],
+                key=lambda r: float(r[primary_col]),
+                reverse=not asc,
+            )
+        if ordered:
+            lbl = _nhan_cot_ngan(primary_col, yc)
+            muc = [
+                f"{_lay_ma_dong(r)} ({_dinh_dang_gia_tri_ngan(primary_col, r.get(primary_col), don_vi)})"
+                for r in ordered[:5]
+                if _lay_ma_dong(r)
+            ]
+            if muc:
+                cau = f"Kết luận: Thứ tự {lbl}{nam_txt} — {' → '.join(muc)}."
+                fb = f"Kết luận: Thứ tự {lbl}{nam_txt} — {' → '.join(_lay_ma_dong(r) for r in ordered[:5] if _lay_ma_dong(r))}."
+                return _xac_thuc_cau_chot(cau, ket_qua, fb)
+
+    # --- Template 5: Lọc doanh nghiệp theo điều kiện ---
+    la_loc = (
+        phep in {"lai_duong_tien_am", "doanh_thu_tang_bien_giam", "loc_dieu_kien"}
+        or bool(re.search(r"\b(?:ma\s+nao|doanh\s+nghiep\s+nao|cong\s+ty\s+nao|nhung\s+ma\s+nao)\b", q_norm))
+    )
+    if la_loc and ma_list:
+        if len(ma_list) == 1:
+            r0 = bang[0]
+            cols_show = [c for c in _lay_cac_cot_so([r0])][:2]
+            chi_tiet = "; ".join(
+                f"{_nhan_cot_ngan(c, yc)} {_dinh_dang_gia_tri_ngan(c, r0[c], don_vi)}"
+                for c in cols_show
+            )
+            hau_to = f" ({chi_tiet})" if chi_tiet else ""
+            cau = f"Kết luận: {ma_list[0]} là doanh nghiệp thỏa điều kiện{nam_txt}{hau_to}."
+            fb = f"Kết luận: {ma_list[0]} là doanh nghiệp thỏa điều kiện{nam_txt}."
+            return _xac_thuc_cau_chot(cau, ket_qua, fb)
+        cau = f"Kết luận: Các doanh nghiệp thỏa điều kiện{nam_txt} là {_ghep_ds_ma(ma_list)}."
+        return _xac_thuc_cau_chot(cau, ket_qua, cau)
+
+    # --- Template 6: Tra cứu đơn / đa chỉ tiêu hoặc chuỗi nhiều năm ---
+    if len(bang) == 1:
+        r0 = bang[0]
+        ma0 = _lay_ma_dong(r0)
+        cols_show = _lay_cac_cot_so([r0])
+        # Nếu có cả cột gốc lẫn tỷ lệ dẫn xuất (vd. ROE), ưu tiên hiển thị tỷ lệ dẫn xuất trước
+        derived = [c for c in cols_show if c.endswith(("_pct", "_lan", "_diem_pct"))]
+        picked = (derived + [c for c in cols_show if c not in derived])[:3]
+        if picked:
+            chi_tiet = "; ".join(
+                f"{_nhan_cot_ngan(c, yc)} {_dinh_dang_gia_tri_ngan(c, r0[c], don_vi)}"
+                for c in picked
+            )
+            prefix = f"{ma0}{nam_txt}" if ma0 else (f"Năm {nam_list[0]}" if nam_list else "Kết quả")
+            cau = f"Kết luận: {prefix} — {chi_tiet}."
+            fb = f"Kết luận: Đã hoàn tất tra cứu cho {prefix}."
+            return _xac_thuc_cau_chot(cau, ket_qua, fb)
+
+    if len(ma_list) == 1 and len(nam_list) >= 2 and primary_col:
+        lbl = _nhan_cot_ngan(primary_col, yc)
+        ordered = sorted(
+            [r for r in bang if r.get("nam") is not None and _la_so_huu_han(r.get(primary_col))],
+            key=lambda r: int(r["nam"]),
+        )
+        if ordered:
+            pts = "; ".join(
+                f"{r['nam']}: {_dinh_dang_gia_tri_ngan(primary_col, r[primary_col], don_vi)}"
+                for r in ordered
+            )
+            cau = f"Kết luận: {lbl} của {ma_list[0]} — {pts}."
+            fb = f"Kết luận: Đã hoàn tất tra cứu {lbl} của {ma_list[0]}{nam_txt}."
+            return _xac_thuc_cau_chot(cau, ket_qua, fb)
+
+    if len(ma_list) >= 2 and primary_col:
+        cols_show = _lay_cac_cot_so(bang)
+        derived = [c for c in cols_show if c.endswith(("_pct", "_lan", "_diem_pct"))]
+        picked = derived[:2] if derived else [primary_col]
+        parts = []
+        for r in bang[:4]:
+            m = _lay_ma_dong(r)
+            if not m:
+                continue
+            vals = ", ".join(
+                f"{_nhan_cot_ngan(c, yc)} {_dinh_dang_gia_tri_ngan(c, r.get(c), don_vi)}"
+                for c in picked
+                if _la_so_huu_han(r.get(c))
+            )
+            if vals:
+                parts.append(f"{m} ({vals})")
+        if parts:
+            cau = f"Kết luận{nam_txt}: {', '.join(parts)}."
+            fb = f"Kết luận{nam_txt}: Đã hoàn tất tính toán cho {', '.join(ma_list)}."
+            return _xac_thuc_cau_chot(cau, ket_qua, fb)
+
+    return None

@@ -17,6 +17,7 @@ from .loi_nhan_xet import (
     dinh_dang_so,
     dinh_dang_tien,
     lay_don_vi_hien_thi,
+    tao_cau_chot,
     tao_nhan_xet,
     verify_commentary_numbers,
 )
@@ -240,6 +241,9 @@ def tao_html(ket_qua, cau_hoi="", *, luc_xuat=None):
         )
 
     cac_cau_nx = tao_nhan_xet(k)
+    cau_chot = k.get("ket_luan_ngan") or tao_cau_chot(k, cau_hoi)
+    if cau_chot and cau_chot not in cac_cau_nx:
+        cac_cau_nx = [cau_chot, *cac_cau_nx]
     kiem_nx = verify_commentary_numbers(cac_cau_nx, k)
     if not kiem_nx["hop_le"]:
         cac_cau_nx = [
