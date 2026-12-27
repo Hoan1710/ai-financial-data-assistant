@@ -250,7 +250,7 @@ class TestRunEvalIntegrationAndUserStudyFiles(unittest.TestCase):
                     code = "def solve(df):\n    return {'ans': 20.0}"
                 return {"cau_hoi_viet_lai": cau_hoi, "pandas_code": code}
 
-            with patch("src.hieu_cau.bo_dinh_tuyen.dinh_tuyen", side_effect=fake_dinh_tuyen):
+            with patch("scripts.run_eval.sinh_pandas_bang_ngoai", side_effect=fake_dinh_tuyen):
                 res_db = reval.chay_external_suite(
                     "databench_lite",
                     ["llm_api"],

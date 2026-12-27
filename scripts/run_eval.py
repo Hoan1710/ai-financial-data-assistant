@@ -807,6 +807,7 @@ def chay_external_suite(
     use_subprocess: bool = False,
     max_vong_sua: int = 2,
     external_file: str | None = None,
+    input_file: str | None = None,
     items: list[dict[str, Any]] | None = None,
     llm_fn: Any | None = None,
     ollama_fn: Any | None = None,
@@ -815,6 +816,7 @@ def chay_external_suite(
     """Chạy đánh giá bảng ngoài (DataBench Lite / ConvFinQA) trực tiếp qua `sinh_pandas_bang_ngoai()`."""
     _dat_seed(seed)
     ext_mod = _tai_external_eval()
+    resolved_external_file = external_file if external_file is not None else input_file
     if items is None:
         if ext_mod is None:
             raise RuntimeError(
@@ -822,7 +824,7 @@ def chay_external_suite(
                 "Cần đồng bộ nhánh của Hưởng hoặc truyền `items` trực tiếp."
             )
         raw_items = _tai_mau_ngoai(
-            suite, ext_mod, seed=seed, limit=limit, external_file=external_file
+            suite, ext_mod, seed=seed, limit=limit, external_file=resolved_external_file
         )
     else:
         raw_items = list(items)
@@ -991,7 +993,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--data-dir", default=None)
     parser.add_argument("--golden-file", default=None)
-    parser.add_argument("--external-file", default=None)
+    parser.add_argument(
+        "--external-file",
+        "--input-file",
+        dest="external_file",
+        default=None,
+        help="Tệp JSON/JSONL/ZIP cục bộ cho databench_lite / convfinqa",
+    )
     parser.add_argument("--log-dir", default=str(ROOT_DIR / "danh_gia" / "logs"))
     parser.add_argument("--out", required=True)
     parser.add_argument("--resume", action="store_true")

@@ -887,7 +887,20 @@ def nap_convfinqa_dev(
     - Đặt `giu_lich_su=False` khi chạy Ablation *Không Có Query Rewriter / History*.
     """
     p = Path(duong_dan)
-    raw = json.loads(p.read_text(encoding="utf-8-sig"))
+    if p.suffix.lower() == ".zip":
+        import zipfile
+
+        with zipfile.ZipFile(p, "r") as zf:
+            names = zf.namelist()
+            target = next(
+                (n for n in ("data/dev.json", "dev.json") if n in names),
+                next((n for n in names if n.lower().endswith("dev.json")), None),
+            )
+            if not target:
+                raise FileNotFoundError(f"Không tìm thấy `dev.json` bên trong tệp zip: {p}")
+            raw = json.loads(zf.read(target).decode("utf-8-sig"))
+    else:
+        raw = json.loads(p.read_text(encoding="utf-8-sig"))
     if isinstance(raw, dict) and isinstance(raw.get("data"), list):
         raw = raw["data"]
     if not isinstance(raw, list):

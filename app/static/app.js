@@ -172,11 +172,16 @@
     }
   }
 
-  function unitInfo(ketQua) {
-    const code = ketQua?.yeu_cau?.don_vi_hien_thi || "ty_dong";
+  function unitInfo(ketQua, hieuCau = null) {
+    const code = ketQua?.yeu_cau?.don_vi_hien_thi || hieuCau?.don_vi_hien_thi || "ty_dong";
     if (code === "dong") return { code, factor: 1, label: "đồng", short: "đ" };
     if (code === "trieu_dong") return { code, factor: 1e6, label: "triệu đồng", short: "tr.đ" };
     return { code, factor: 1e9, label: "tỷ đồng", short: "tỷ" };
+  }
+
+  function isMoneyColumn(col) {
+    const key = String(col || "");
+    return key.endsWith("_dong") || Boolean(state.initData?.ten_chi_tieu?.[key]);
   }
 
   function fmtMoney(dong, factor) {
@@ -212,7 +217,7 @@
   function colLabel(col, unitShort) {
     const key = String(col || "");
     if (COL_LABELS[key]) {
-      if (key.endsWith("_dong") && unitShort) return `${COL_LABELS[key]} (${unitShort})`;
+      if (isMoneyColumn(key) && unitShort) return `${COL_LABELS[key]} (${unitShort})`;
       if (key.endsWith("_pct")) return `${COL_LABELS[key]} (%)`;
       if (key.endsWith("_diem_pct")) return `${COL_LABELS[key]} (đpt)`;
       if (key.endsWith("_lan")) return `${COL_LABELS[key]} (lần)`;
@@ -220,6 +225,10 @@
     }
     if (key.endsWith("_dong")) {
       const base = metricName(key.slice(0, -5));
+      return unitShort ? `${base} (${unitShort})` : base;
+    }
+    if (isMoneyColumn(key)) {
+      const base = metricName(key);
       return unitShort ? `${base} (${unitShort})` : base;
     }
     if (key.endsWith("_diem_pct")) return `${key.slice(0, -9).replace(/_/g, " ")} (đpt)`;
@@ -474,7 +483,7 @@
     const bang = ketQua.bang || [];
     if (!bang.length) return "";
 
-    const unit = unitInfo(ketQua);
+    const unit = unitInfo(ketQua, turn.hieu_cau);
     const phep = yc.phep_tinh;
     let headers = "";
     let rowsHtml = "";
@@ -562,7 +571,7 @@
       const hasRowCode = cols.includes("ma") || cols.includes("ma_ck");
       const hasSources = (ketQua.nguon || []).length > 0;
       headers = `<tr>${cols.map((c) => {
-        const isNum = c.endsWith("_dong") || c.endsWith("_pct") || c.endsWith("_diem_pct") || c.endsWith("_lan") || c === "gia_tri";
+        const isNum = isMoneyColumn(c) || c.endsWith("_pct") || c.endsWith("_diem_pct") || c.endsWith("_lan") || c === "gia_tri";
         return `<th class="${isNum ? "num" : ""}">${esc(colLabel(c, unit.short))}</th>`;
       }).join("")}${hasSources ? '<th style="text-align:right;">Nguồn</th>' : ""}</tr>`;
 
@@ -574,7 +583,7 @@
             const val = d[c];
             if (c === "ma" || c === "ma_ck") return `<td><strong>${esc(val)}</strong></td>`;
             if (c === "chi_tieu") return `<td>${esc(metricName(val))}</td>`;
-            if (c.endsWith("_dong")) {
+            if (isMoneyColumn(c)) {
               const neg = Number(val) < 0 ? "neg" : "";
               return `<td class="num ${neg}">${esc(fmtMoney(val, unit.factor))}</td>`;
             }
@@ -707,6 +716,7 @@
     }
 
     // Scope pills
+    const unit = unitInfo(ketQua, hieu);
     const scopeParts = [];
     const maList = yc.cac_ma || phamVi.ma || [];
     if (maList.length) scopeParts.push(`Mã: ${maList.join(", ")}`);
@@ -714,6 +724,7 @@
     else if (yc.nam) scopeParts.push(`Năm: ${yc.nam}`);
     else if ((phamVi.nam || []).length) scopeParts.push(`Năm: ${phamVi.nam.join(", ")}`);
     if (yc.phep_tinh) scopeParts.push(`Phép: ${opName(yc.phep_tinh)}`);
+    scopeParts.push(`Đơn vị hiển thị: ${unit.label}`);
     scopeParts.push(`Bản: ${turn.ban_du_lieu}`);
     const scopeHtml = scopeParts.length
       ? `<div class="card-scope-strip">${scopeParts.map((s) => `<span class="card-scope-pill">${esc(s)}</span>`).join("")}</div>`
