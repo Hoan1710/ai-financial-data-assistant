@@ -17,7 +17,14 @@ from typing import Any
 
 import numpy as np
 
-from .doc_cau_hoi import CONG_TY_TEN_GOI_KHAC, MA_MAC_DINH, _chuan_hoa
+from .doc_cau_hoi import CONG_TY_TEN_GOI_KHAC, MA_MAC_DINH, VIET_TAT_HOP_LE, _chuan_hoa
+
+_EXTRA_ALLOWED_UPPER = frozenset({
+    "CTCP", "TNHH", "USD", "EUR", "TOP", "MAX", "MIN", "SUM", "AVG",
+    "YOY", "CEO", "CTO", "PDF", "CSV", "HTML", "JSON", "API", "LLM",
+    "NLP", "SQL", "UPCOM", "VND", "DTT", "LNG", "LNST", "VCSH", "TTS",
+    "HTK", "ROE", "ROA", "CFO", "HDKD", "TNDN", "TGDD", "KPMG", "PWC",
+})
 
 
 MODEL_EMBEDDING_MAC_DINH = "intfloat/multilingual-e5-small"
@@ -417,6 +424,35 @@ class SchemaRetriever:
                 "thoi_gian_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             }
 
+        # 3b. Kiểm tra mã chứng khoán viết hoa ngoài danh mục hỗ trợ (vd. VNM, VIC, HPG)
+        valid_set = {m.upper() for m in ma_hop_le}
+        ma_trong_cau = _tim_ma_cong_ty(text_norm, ma_hop_le)
+        matched_alias_words: set[str] = set()
+        for code in ma_trong_cau:
+            for phrase in CONG_TY_TEN_GOI_KHAC.get(code, ()):
+                matched_alias_words.update(re.findall(r"[a-z0-9]+", phrase))
+        allowed_upper = valid_set | VIET_TAT_HOP_LE | _EXTRA_ALLOWED_UPPER
+        unknown_tickers = list(dict.fromkeys(
+            tok for tok in re.findall(r"\b[A-Z]{3,5}\b", cau_hoi)
+            if tok not in allowed_upper and tok.lower() not in matched_alias_words
+        ))
+        if unknown_tickers:
+            return {
+                "trang_thai": "ngoai_pham_vi",
+                "truong_can_lam_ro": [],
+                "thong_diep": (
+                    f"Mã doanh nghiệp {', '.join(unknown_tickers)} nằm ngoài danh mục hỗ trợ "
+                    f"({', '.join(sorted(valid_set))})."
+                ),
+                "chi_tieu_lien_quan": [],
+                "diem_chi_tieu": {},
+                "cong_thuc_goi_y": [],
+                "ma_nhan_dien": [],
+                "oos_score": round(oos_score, 4),
+                "backend_embedding": self.backend_embedding,
+                "thoi_gian_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+            }
+
         # 4. Kiểm tra mơ hồ ("lãi"/"lợi nhuận" đứng riêng; phân biệt rõ "lãi" với "lại"!)
         co_dau_tv = any(ord(ch) > 127 for ch in cau_hoi)
         if co_dau_tv:
@@ -461,8 +497,26 @@ class SchemaRetriever:
             if k not in top_metrics and len(top_metrics) < max(top_k, len(mo_rong_cong_thuc)):
                 top_metrics.append(k)
 
+        # 5b. Chặn câu hỏi không nêu bất kỳ chỉ tiêu hoặc công thức nào (vd. "Xếp hạng các doanh nghiệp năm 2025.")
+        if not co_khop_noi_bo:
+            return {
+                "trang_thai": "can_hoi_lai",
+                "truong_can_lam_ro": ["chi_tieu"],
+                "thong_diep": (
+                    "Bạn muốn xem hoặc xếp hạng theo chỉ tiêu nào "
+                    "(doanh thu thuần, lợi nhuận gộp, LNST, tiền HĐKD, tổng tài sản, "
+                    "nợ phải trả, VCSH, hàng tồn kho, ROE, ROA...)?"
+                ),
+                "chi_tieu_lien_quan": [],
+                "diem_chi_tieu": {},
+                "cong_thuc_goi_y": [],
+                "ma_nhan_dien": ma_trong_cau,
+                "oos_score": round(oos_score, 4),
+                "backend_embedding": self.backend_embedding,
+                "thoi_gian_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+            }
+
         # 6. Kiểm tra thiếu mã doanh nghiệp (nếu không có trong câu, không chọn trên UI và không nói toàn bộ)
-        ma_trong_cau = _tim_ma_cong_ty(text_norm, ma_hop_le)
         ma_ui = [str(m).strip().upper() for m in (ma_dang_chon or []) if str(m).strip()]
         co_toan_danh_muc = _co_cum(text_norm, _ALL_TICKERS_PHRASES)
         if not ma_trong_cau and not ma_ui and not co_toan_danh_muc:
@@ -473,6 +527,7 @@ class SchemaRetriever:
                 "chi_tieu_lien_quan": top_metrics,
                 "diem_chi_tieu": {k: diem_tong[k] for k in top_metrics},
                 "cong_thuc_goi_y": cong_thuc,
+                "ma_nhan_dien": [],
                 "oos_score": round(oos_score, 4),
                 "backend_embedding": self.backend_embedding,
                 "thoi_gian_ms": round((time.perf_counter() - t0) * 1000.0, 2),
@@ -485,6 +540,7 @@ class SchemaRetriever:
             "chi_tieu_lien_quan": top_metrics,
             "diem_chi_tieu": {k: diem_tong[k] for k in top_metrics},
             "cong_thuc_goi_y": cong_thuc,
+            "ma_nhan_dien": ma_trong_cau,
             "oos_score": round(oos_score, 4),
             "backend_embedding": self.backend_embedding,
             "thoi_gian_ms": round((time.perf_counter() - t0) * 1000.0, 2),

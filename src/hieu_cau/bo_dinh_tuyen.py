@@ -317,6 +317,8 @@ def dinh_tuyen(
         )
 
     schema_hint = list(ret_res.get("chi_tieu_lien_quan") or [])
+    ma_cho_llm = list(ret_res.get("ma_nhan_dien") or []) or ma_chon
+    cac_nam_trong_cau = set(re.findall(r"\b20\d{2}\b", cau_viet_lai))
 
     # --- Bước 3 (riêng `hybrid`): thử nhánh nhanh M0 (< 5ms) cho câu v1 đơn giản ---
     if che_do == "hybrid" and not _co_dau_hieu_v2_hoac_phuc_tap(cau_viet_lai):
@@ -329,11 +331,14 @@ def dinh_tuyen(
             ma_hop_le=ma_hop_le_tuple,
         )
         fast_ms = (time.perf_counter() - t_fast) * 1000.0
-        if v1_res.get("trang_thai") == "san_sang" or (
+        can_lam_ro = set(v1_res.get("truong_can_lam_ro") or [])
+        la_hoi_lai_m0_hop_le = (
             v1_res.get("trang_thai") == "can_hoi_lai"
-            and v1_res.get("truong_can_lam_ro")
-            and set(v1_res["truong_can_lam_ro"]) <= {"ma", "nam", "nam_goc"}
-        ):
+            and bool(can_lam_ro)
+            and can_lam_ro <= {"ma", "nam", "nam_goc"}
+            and not (len(cac_nam_trong_cau) >= 2 and can_lam_ro <= {"nam", "nam_goc"})
+        )
+        if v1_res.get("trang_thai") == "san_sang" or la_hoi_lai_m0_hop_le:
             out = _boc_phan_hoi_m0(cau_hoi, cau_viet_lai, v1_res)
             return _gan_thoi_gian(
                 out, rewriter_ms=rewriter_ms, retriever_ms=retriever_ms, generator_ms=fast_ms, t0=t0
@@ -347,7 +352,7 @@ def dinh_tuyen(
         out = sinh_pandas_llm_api(
             cau_hoi,
             cau_viet_lai,
-            ma_dang_chon=ma_chon,
+            ma_dang_chon=ma_cho_llm,
             lich_su=history_eff,
             schema_hint=schema_hint,
             llm_fn=llm_fn,
@@ -369,7 +374,7 @@ def dinh_tuyen(
         out = sinh_pandas_qlora_local(
             cau_hoi,
             cau_viet_lai,
-            ma_dang_chon=ma_chon,
+            ma_dang_chon=ma_cho_llm,
             lich_su=history_eff,
             schema_hint=schema_hint,
             llm_fn=ollama_fn,
@@ -379,22 +384,35 @@ def dinh_tuyen(
             out, rewriter_ms=rewriter_ms, retriever_ms=retriever_ms, generator_ms=generator_ms, t0=t0
         )
 
-    # `hybrid`: ưu tiên M4 (`qlora_local`), tự động fallback sang M3 (`llm_api`) nếu Ollama tắt.
+    # `hybrid`: ưu tiên M4 (`qlora_local`), tự động fallback sang M3 (`llm_api`) nếu Ollama tắt/thiếu model/lỗi.
     t_gen = time.perf_counter()
     if ollama_fn is not None or check_ollama():
-        out = sinh_pandas_qlora_local(
-            cau_hoi,
-            cau_viet_lai,
-            ma_dang_chon=ma_chon,
-            lich_su=history_eff,
-            schema_hint=schema_hint,
-            llm_fn=ollama_fn,
-        )
+        try:
+            out = sinh_pandas_qlora_local(
+                cau_hoi,
+                cau_viet_lai,
+                ma_dang_chon=ma_cho_llm,
+                lich_su=history_eff,
+                schema_hint=schema_hint,
+                llm_fn=ollama_fn,
+            )
+        except Exception:
+            if llm_fn is not None or os.getenv("GEMINI_API_KEY") or os.getenv("OPENAI_API_KEY"):
+                out = sinh_pandas_llm_api(
+                    cau_hoi,
+                    cau_viet_lai,
+                    ma_dang_chon=ma_cho_llm,
+                    lich_su=history_eff,
+                    schema_hint=schema_hint,
+                    llm_fn=llm_fn,
+                )
+            else:
+                raise
     else:
         out = sinh_pandas_llm_api(
             cau_hoi,
             cau_viet_lai,
-            ma_dang_chon=ma_chon,
+            ma_dang_chon=ma_cho_llm,
             lich_su=history_eff,
             schema_hint=schema_hint,
             llm_fn=llm_fn,

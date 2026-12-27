@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import math
 import os
@@ -345,10 +346,17 @@ def kiem_tra_ollama_san_sang(
             resp = sess.get(f"{base}/api/tags", timeout=timeout)
         if resp.status_code != 200:
             return False
-        target = (model or "").strip()
+        target = (
+            os.getenv("VNFIN_OLLAMA_MODEL") or OLLAMA_MODEL_MAC_DINH
+            if model is None
+            else model
+        ).strip()
         if not target:
             return True
-        models = (resp.json() or {}).get("models") or []
+        data = resp.json() or {}
+        if not isinstance(data, dict) or not isinstance(data.get("models"), list):
+            return True
+        models = data["models"]
         for entry in models:
             if not isinstance(entry, dict):
                 continue
@@ -974,6 +982,43 @@ def sinh_pandas_bang_ngoai(
     return result
 
 
+def _goi_y_sua_syntax(code_cu: str, thong_bao_loi: str, *, tieng_anh: bool = False) -> str:
+    """Tạo gợi ý cụ thể cho lỗi cú pháp (đặc biệt `unterminated string literal`)."""
+    err = str(thong_bao_loi or "")
+    if "SyntaxError" not in err:
+        return ""
+    m = re.search(r"line\s+(\d+)", err)
+    offending = ""
+    if m:
+        line_no = int(m.group(1))
+        lines = code_cu.splitlines()
+        if 1 <= line_no <= len(lines):
+            offending = lines[line_no - 1].strip()
+    if tieng_anh:
+        detail = f"Offending line: `{offending}`. " if offending else ""
+        return f"\nHint: {detail}Check all quotes (' or \") and brackets ((), [], {{}}) are properly closed."
+    detail = f"Dòng lỗi: `{offending}`. " if offending else ""
+    if "unterminated string" in err.lower():
+        return (
+            f"\nGợi ý sửa lỗi cú pháp: {detail}"
+            "Kiểm tra chuỗi bị thiếu dấu nháy đóng (`'` hoặc `\"`), đặc biệt ở cuối danh sách tên cột `[[...]]`."
+        )
+    return (
+        f"\nGợi ý sửa lỗi cú pháp: {detail}"
+        "Kiểm tra cân bằng dấu ngoặc `()`, `[]`, `{}` và dấu nháy `'`/`\"`."
+    )
+
+
+def _co_loi_cu_phap(code_str: str | None) -> bool:
+    if not isinstance(code_str, str) or not code_str.strip():
+        return True
+    try:
+        ast.parse(code_str, mode="exec")
+        return False
+    except SyntaxError:
+        return True
+
+
 def sua_code_pandas(
     cau_hoi: str,
     code_cu: str,
@@ -992,10 +1037,11 @@ def sua_code_pandas(
     Khi `la_bang_ngoai=True`, dùng prompt sửa lỗi bảng ngoài (không ép hậu tố `*_dong`).
     """
     sys_prompt = SYSTEM_PROMPT_FIX_EXTERNAL_TABLE if la_bang_ngoai else SYSTEM_PROMPT_FIX_PANDAS
+    hint = _goi_y_sua_syntax(code_cu, thong_bao_loi, tieng_anh=la_bang_ngoai)
     if la_bang_ngoai:
         user_prompt = (
             f"Question: {cau_hoi}\n"
-            f"Error message: {thong_bao_loi}\n"
+            f"Error message: {thong_bao_loi}{hint}\n"
             f"Table schema: {json.dumps(schema_info, ensure_ascii=False, default=str)}\n"
             f"Failing Python code:\n```python\n{code_cu}\n```\n"
             "Fix `def solve(df):` and return EXACTLY ONE valid JSON object."
@@ -1003,16 +1049,34 @@ def sua_code_pandas(
     else:
         user_prompt = (
             f"Câu hỏi: {cau_hoi}\n"
-            f"Thông báo lỗi: {thong_bao_loi}\n"
+            f"Thông báo lỗi: {thong_bao_loi}{hint}\n"
             f"Schema hợp lệ: {json.dumps(schema_info, ensure_ascii=False)}\n"
             f"Mã Python bị lỗi:\n```python\n{code_cu}\n```\n"
             "Hãy sửa lại hàm `def solve(df):` và trả về ĐÚNG 1 đối tượng JSON `nlp-v2.0` hợp lệ."
         )
     check_ollama = ollama_ready_fn or kiem_tra_ollama_san_sang
+    has_cloud = bool(os.getenv("GEMINI_API_KEY") or os.getenv("OPENAI_API_KEY"))
     chat_msgs = [
         {"role": "system", "content": sys_prompt},
         {"role": "user", "content": user_prompt},
     ]
+    used_backend = backend if backend in {"llm_api", "qlora_local", "hybrid"} else "qlora_local"
+
+    def _parse_raw(raw_text: str) -> dict[str, Any]:
+        try:
+            return _trich_json(raw_text)
+        except ValueError:
+            if not la_bang_ngoai:
+                raise
+            code_fb = _trich_code_du_phong(raw_text)
+            if not code_fb:
+                raise
+            return {
+                "trang_thai": "san_sang",
+                "cau_hoi_viet_lai": cau_hoi,
+                "pandas_code": code_fb,
+            }
+
     if backend == "qlora_local":
         if callable(ollama_fn):
             raw = ollama_fn(chat_msgs)
@@ -1026,36 +1090,47 @@ def sua_code_pandas(
                     f"Ollama chưa sẵn sàng tại {host} (model '{model}') để tự sửa mã ở chế độ `qlora_local`."
                 )
             raw = goi_ollama_chat(chat_msgs)
+        parsed = _parse_raw(raw)
     elif backend == "hybrid":
         if callable(ollama_fn):
             raw = ollama_fn(chat_msgs)
+            parsed = _parse_raw(raw)
         elif callable(llm_fn):
             raw = llm_fn(sys_prompt, user_prompt)
+            parsed = _parse_raw(raw)
         elif check_ollama():
-            raw = goi_ollama_chat(chat_msgs)
+            try:
+                raw = goi_ollama_chat(chat_msgs)
+                parsed = _parse_raw(raw)
+                cand_code = parsed.get("pandas_code")
+                if has_cloud and (
+                    _co_loi_cu_phap(cand_code)
+                    or (isinstance(cand_code, str) and cand_code.strip() == code_cu.strip())
+                ):
+                    raw_cloud = goi_llm_api(sys_prompt, user_prompt, temperature=0.0)
+                    parsed = _parse_raw(raw_cloud)
+                    used_backend = "llm_api"
+            except Exception:
+                if has_cloud:
+                    raw_cloud = goi_llm_api(sys_prompt, user_prompt, temperature=0.0)
+                    parsed = _parse_raw(raw_cloud)
+                    used_backend = "llm_api"
+                else:
+                    raise
         else:
             raw = goi_llm_api(sys_prompt, user_prompt, temperature=0.0)
+            parsed = _parse_raw(raw)
+            used_backend = "llm_api"
     elif callable(llm_fn):
         raw = llm_fn(sys_prompt, user_prompt)
+        parsed = _parse_raw(raw)
     else:
         raw = goi_llm_api(sys_prompt, user_prompt, temperature=0.0)
+        parsed = _parse_raw(raw)
 
-    try:
-        parsed = _trich_json(raw)
-    except ValueError:
-        if not la_bang_ngoai:
-            raise
-        code_fb = _trich_code_du_phong(raw)
-        if not code_fb:
-            raise
-        parsed = {
-            "trang_thai": "san_sang",
-            "cau_hoi_viet_lai": cau_hoi,
-            "pandas_code": code_fb,
-        }
     return chuan_hoa_phan_hoi_nlp_v2(
         parsed,
-        che_do=backend if backend in {"llm_api", "qlora_local", "hybrid"} else "qlora_local",
+        che_do=used_backend,
         cau_hoi_goc=cau_hoi,
         cau_hoi_viet_lai=cau_hoi,
     )
