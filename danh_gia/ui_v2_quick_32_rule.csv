@@ -1,0 +1,2 @@
+﻿suite,mode,seed,tong_cau,pa_pct,ea_pct,hallucination_rate_pct,abstention_f1,self_correction_rate_pct,p50_latency_ms,p95_latency_ms,so_loi_runtime
+vn_bctc,rule,42,32,56.25,56.25,0.0,0.5,0.0,1.09,39.19,0

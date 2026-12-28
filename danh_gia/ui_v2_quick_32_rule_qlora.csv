@@ -1,0 +1,3 @@
+﻿suite,mode,seed,tong_cau,pa_pct,ea_pct,hallucination_rate_pct,abstention_f1,self_correction_rate_pct,p50_latency_ms,p95_latency_ms,so_loi_runtime
+vn_bctc,rule,42,32,56.25,56.25,0.0,0.5,0.0,0.72,19.62,0
+vn_bctc,qlora_local,42,32,56.25,56.25,3.12,0.6667,0.0,5883.38,17946.6,0

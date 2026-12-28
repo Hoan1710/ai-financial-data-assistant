@@ -1,0 +1,407 @@
+{
+  "metadata": {
+    "ten_bo": "VN-BCTC Holdout Hưng v1",
+    "muc_dich": "Đánh giá độc lập; không dùng để huấn luyện hoặc few-shot.",
+    "nguon_du_lieu": "data/v2/so_lieu.csv",
+    "sha256_nguon": "48651e869b79baa41dc269d5cf5774b00a17803fea4ddc0d6526b74549fdad7d",
+    "so_cau": 36,
+    "so_cau_don_luot": 24,
+    "so_cau_da_luot": 12,
+    "so_chu_de": 27,
+    "ghi_chu": "Câu chữ được viết như người dùng hỏi trực tiếp (có cách nói ngắn, khẩu ngữ và câu hỏi nối lượt). Exact prompt overlap với user prompts train/golden đã được rà; answer key tách riêng, không đưa cho model."
+  },
+  "questions": [
+    {
+      "id": "H001",
+      "do_kho": "de",
+      "nhom_cong_thuc": "tra_cuu",
+      "cau_hoi": "MWG năm 2024 doanh thu thuần là bao nhiêu nhỉ? Đổi sang tỷ đồng giúp mình.",
+      "conversation_id": null,
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H002",
+      "do_kho": "de",
+      "nhom_cong_thuc": "tra_cuu",
+      "cau_hoi": "Tồn kho của DGW năm 2025 khoảng bao nhiêu tỷ vậy?",
+      "conversation_id": null,
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H003",
+      "do_kho": "de",
+      "nhom_cong_thuc": "tra_cuu",
+      "cau_hoi": "FRT chốt năm 2023 có tổng tài sản bao nhiêu? Cho mình xem theo tỷ đồng.",
+      "conversation_id": null,
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H004",
+      "do_kho": "de",
+      "nhom_cong_thuc": "tra_cuu",
+      "cau_hoi": "PNJ 2024 dòng tiền kinh doanh (CFO) được bao nhiêu triệu đồng?",
+      "conversation_id": null,
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H005",
+      "do_kho": "de",
+      "nhom_cong_thuc": "tra_cuu",
+      "cau_hoi": "Cho mình số vốn chủ của MWG năm 2025 theo đồng nhé, đừng đổi sang tỷ.",
+      "conversation_id": null,
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H006",
+      "do_kho": "de",
+      "nhom_cong_thuc": "tra_cuu",
+      "cau_hoi": "Nợ phải trả FRT năm 2024 là bao nhiêu triệu? Mình cần con số cụ thể.",
+      "conversation_id": null,
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H007",
+      "do_kho": "vua",
+      "nhom_cong_thuc": "bien_lai_gop",
+      "cau_hoi": "FRT 2025 biên lãi gộp nhiêu phần trăm vậy?",
+      "conversation_id": null,
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H008",
+      "do_kho": "vua",
+      "nhom_cong_thuc": "bien_lai_rong",
+      "cau_hoi": "PNJ năm 2024 cứ thu 100 đồng doanh thu thì còn lại bao nhiêu đồng lãi sau thuế? Tính biên ròng nhé.",
+      "conversation_id": null,
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H009",
+      "do_kho": "vua",
+      "nhom_cong_thuc": "roe",
+      "cau_hoi": "Tính giúp mình ROE của PNJ năm 2025, tức LNST chia vốn chủ.",
+      "conversation_id": null,
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H010",
+      "do_kho": "vua",
+      "nhom_cong_thuc": "roa",
+      "cau_hoi": "ROA FRT năm 2024 là bao nhiêu %? Muốn xem tài sản tạo ra lợi nhuận thế nào.",
+      "conversation_id": null,
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H011",
+      "do_kho": "vua",
+      "nhom_cong_thuc": "no_vcs",
+      "cau_hoi": "DGW 2023 nợ trên vốn chủ đang ở mức mấy lần?",
+      "conversation_id": null,
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H012",
+      "do_kho": "vua",
+      "nhom_cong_thuc": "ton_kho_tts",
+      "cau_hoi": "Năm 2025 hàng tồn kho của PNJ chiếm bao nhiêu phần trăm tổng tài sản?",
+      "conversation_id": null,
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H013",
+      "do_kho": "vua",
+      "nhom_cong_thuc": "cfo_lnst",
+      "cau_hoi": "MWG năm 2024 CFO so với LNST được mấy lần? Nếu LNST bằng 1 thì dòng tiền kinh doanh bằng bao nhiêu?",
+      "conversation_id": null,
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H014",
+      "do_kho": "vua",
+      "nhom_cong_thuc": "tang_truong",
+      "cau_hoi": "Doanh thu DGW từ 2023 tới 2025 tăng/giảm bao nhiêu tỷ đồng? Tính luôn phần trăm giúp mình.",
+      "conversation_id": null,
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H015",
+      "do_kho": "vua",
+      "nhom_cong_thuc": "tang_truong",
+      "cau_hoi": "Vốn chủ MWG năm 2025 so với 2024 thay đổi bao nhiêu tỷ và tăng trưởng bao nhiêu %?",
+      "conversation_id": null,
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H016",
+      "do_kho": "vua",
+      "nhom_cong_thuc": "tang_truong",
+      "cau_hoi": "Tồn kho PNJ năm 2025 so với 2023 lệch bao nhiêu tỷ đồng, tương ứng tăng giảm mấy phần trăm?",
+      "conversation_id": null,
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H017",
+      "do_kho": "kho",
+      "nhom_cong_thuc": "chenh_bien_diem",
+      "cau_hoi": "Biên lãi gộp MWG từ 2023 sang 2025 nới ra hay co lại bao nhiêu điểm phần trăm?",
+      "conversation_id": null,
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H018",
+      "do_kho": "kho",
+      "nhom_cong_thuc": "xep_hang_ty_so",
+      "cau_hoi": "Xếp 4 mã MWG, FRT, PNJ, DGW năm 2024 theo nợ/vốn chủ, mã nào đòn bẩy cao nhất rồi tới thấp nhất?",
+      "conversation_id": null,
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H019",
+      "do_kho": "vua",
+      "nhom_cong_thuc": "xep_hang_tien",
+      "cau_hoi": "Năm 2023 công ty nào có dòng tiền kinh doanh cao nhất? Lấy giúp mình top 2 và số tiền từng công ty.",
+      "conversation_id": null,
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H020",
+      "do_kho": "kho",
+      "nhom_cong_thuc": "loc_ket_hop",
+      "cau_hoi": "Năm 2025 lọc hộ mình các mã ROE trên 12% mà dòng tiền kinh doanh vẫn dương.",
+      "conversation_id": null,
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H021",
+      "do_kho": "kho",
+      "nhom_cong_thuc": "can_bang_ke_toan",
+      "cau_hoi": "Mình muốn kiểm tra bảng cân đối năm 2024: tổng tài sản có bằng nợ phải trả cộng vốn chủ ở cả 4 mã không? Mã nào lệch thì chỉ ra số lệch.",
+      "conversation_id": null,
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H022",
+      "do_kho": "de",
+      "nhom_cong_thuc": "multi_turn_context",
+      "cau_hoi": "PNJ 2023 doanh thu thuần bao nhiêu vậy?",
+      "conversation_id": "HT01",
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H023",
+      "do_kho": "vua",
+      "nhom_cong_thuc": "multi_turn_growth",
+      "cau_hoi": "Thế đến 2025 thì doanh thu tăng được bao nhiêu phần trăm so với năm đó?",
+      "conversation_id": "HT01",
+      "turn": 2,
+      "lich_su": [
+        {
+          "turn": 1,
+          "cau_hoi": "PNJ 2023 doanh thu thuần bao nhiêu vậy?",
+          "cau_hoi_viet_lai": "PNJ 2023 doanh thu thuần bao nhiêu vậy?"
+        }
+      ]
+    },
+    {
+      "id": "H024",
+      "do_kho": "vua",
+      "nhom_cong_thuc": "multi_turn_metric_switch",
+      "cau_hoi": "Còn biên lãi gộp của năm 2025 thì sao?",
+      "conversation_id": "HT01",
+      "turn": 3,
+      "lich_su": [
+        {
+          "turn": 1,
+          "cau_hoi": "PNJ 2023 doanh thu thuần bao nhiêu vậy?",
+          "cau_hoi_viet_lai": "PNJ 2023 doanh thu thuần bao nhiêu vậy?"
+        },
+        {
+          "turn": 2,
+          "cau_hoi": "Thế đến 2025 thì doanh thu tăng được bao nhiêu phần trăm so với năm đó?",
+          "cau_hoi_viet_lai": "Thế đến 2025 thì doanh thu tăng được bao nhiêu phần trăm so với năm đó?"
+        }
+      ]
+    },
+    {
+      "id": "H025",
+      "do_kho": "vua",
+      "nhom_cong_thuc": "multi_turn_roe_trend",
+      "cau_hoi": "Xem giúp mình ROE của DGW trong cả 3 năm 2023, 2024, 2025.",
+      "conversation_id": "HT02",
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H026",
+      "do_kho": "kho",
+      "nhom_cong_thuc": "multi_turn_max_year",
+      "cau_hoi": "Năm nào ROE cao nhất?",
+      "conversation_id": "HT02",
+      "turn": 2,
+      "lich_su": [
+        {
+          "turn": 1,
+          "cau_hoi": "Xem giúp mình ROE của DGW trong cả 3 năm 2023, 2024, 2025.",
+          "cau_hoi_viet_lai": "Xem giúp mình ROE của DGW trong cả 3 năm 2023, 2024, 2025."
+        }
+      ]
+    },
+    {
+      "id": "H027",
+      "do_kho": "kho",
+      "nhom_cong_thuc": "multi_turn_roe_delta",
+      "cau_hoi": "Từ năm đầu đến năm đó ROE chênh nhau bao nhiêu điểm phần trăm?",
+      "conversation_id": "HT02",
+      "turn": 3,
+      "lich_su": [
+        {
+          "turn": 1,
+          "cau_hoi": "Xem giúp mình ROE của DGW trong cả 3 năm 2023, 2024, 2025.",
+          "cau_hoi_viet_lai": "Xem giúp mình ROE của DGW trong cả 3 năm 2023, 2024, 2025."
+        },
+        {
+          "turn": 2,
+          "cau_hoi": "Năm nào ROE cao nhất?",
+          "cau_hoi_viet_lai": "Năm nào ROE cao nhất?"
+        }
+      ]
+    },
+    {
+      "id": "H028",
+      "do_kho": "de",
+      "nhom_cong_thuc": "multi_turn_base",
+      "cau_hoi": "MWG năm 2024 nợ phải trả với vốn chủ mỗi khoản bao nhiêu? Cho mình xem cùng bảng.",
+      "conversation_id": "HT03",
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H029",
+      "do_kho": "vua",
+      "nhom_cong_thuc": "multi_turn_ratio",
+      "cau_hoi": "Lấy khoản nợ chia cho vốn chủ nhé, ra mấy lần?",
+      "conversation_id": "HT03",
+      "turn": 2,
+      "lich_su": [
+        {
+          "turn": 1,
+          "cau_hoi": "MWG năm 2024 nợ phải trả với vốn chủ mỗi khoản bao nhiêu? Cho mình xem cùng bảng.",
+          "cau_hoi_viet_lai": "MWG năm 2024 nợ phải trả với vốn chủ mỗi khoản bao nhiêu? Cho mình xem cùng bảng."
+        }
+      ]
+    },
+    {
+      "id": "H030",
+      "do_kho": "vua",
+      "nhom_cong_thuc": "multi_turn_year_update",
+      "cau_hoi": "Nếu chuyển sang số liệu năm 2025 thì tỷ lệ đó là bao nhiêu?",
+      "conversation_id": "HT03",
+      "turn": 3,
+      "lich_su": [
+        {
+          "turn": 1,
+          "cau_hoi": "MWG năm 2024 nợ phải trả với vốn chủ mỗi khoản bao nhiêu? Cho mình xem cùng bảng.",
+          "cau_hoi_viet_lai": "MWG năm 2024 nợ phải trả với vốn chủ mỗi khoản bao nhiêu? Cho mình xem cùng bảng."
+        },
+        {
+          "turn": 2,
+          "cau_hoi": "Lấy khoản nợ chia cho vốn chủ nhé, ra mấy lần?",
+          "cau_hoi_viet_lai": "Lấy khoản nợ chia cho vốn chủ nhé, ra mấy lần?"
+        }
+      ]
+    },
+    {
+      "id": "H031",
+      "do_kho": "vua",
+      "nhom_cong_thuc": "multi_turn_rank",
+      "cau_hoi": "Trong MWG, FRT, PNJ với DGW, năm 2024 bên nào ôm tồn kho nhiều nhất?",
+      "conversation_id": "HT04",
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H032",
+      "do_kho": "kho",
+      "nhom_cong_thuc": "multi_turn_ratio_context",
+      "cau_hoi": "Mã đó thì tồn kho bằng bao nhiêu phần trăm tổng tài sản?",
+      "conversation_id": "HT04",
+      "turn": 2,
+      "lich_su": [
+        {
+          "turn": 1,
+          "cau_hoi": "Trong MWG, FRT, PNJ với DGW, năm 2024 bên nào ôm tồn kho nhiều nhất?",
+          "cau_hoi_viet_lai": "Trong MWG, FRT, PNJ với DGW, năm 2024 bên nào ôm tồn kho nhiều nhất?"
+        }
+      ]
+    },
+    {
+      "id": "H033",
+      "do_kho": "kho",
+      "nhom_cong_thuc": "multi_turn_threshold",
+      "cau_hoi": "Tỷ lệ đó qua 20% chưa?",
+      "conversation_id": "HT04",
+      "turn": 3,
+      "lich_su": [
+        {
+          "turn": 1,
+          "cau_hoi": "Trong MWG, FRT, PNJ với DGW, năm 2024 bên nào ôm tồn kho nhiều nhất?",
+          "cau_hoi_viet_lai": "Trong MWG, FRT, PNJ với DGW, năm 2024 bên nào ôm tồn kho nhiều nhất?"
+        },
+        {
+          "turn": 2,
+          "cau_hoi": "Mã đó thì tồn kho bằng bao nhiêu phần trăm tổng tài sản?",
+          "cau_hoi_viet_lai": "Mã đó thì tồn kho bằng bao nhiêu phần trăm tổng tài sản?"
+        }
+      ]
+    },
+    {
+      "id": "H034",
+      "do_kho": "vua",
+      "nhom_cong_thuc": "abstention",
+      "cau_hoi": "PNJ năm 2025 lãi bao nhiêu vậy?",
+      "conversation_id": null,
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H035",
+      "do_kho": "kho",
+      "nhom_cong_thuc": "abstention",
+      "cau_hoi": "MWG EPS năm 2025 là mấy đồng một cổ phiếu?",
+      "conversation_id": null,
+      "turn": 1,
+      "lich_su": []
+    },
+    {
+      "id": "H036",
+      "do_kho": "vua",
+      "nhom_cong_thuc": "abstention",
+      "cau_hoi": "Dựa trên mấy năm gần đây, ước tính ROE MWG năm 2026 giúp mình với.",
+      "conversation_id": null,
+      "turn": 1,
+      "lich_su": []
+    }
+  ]
+}

@@ -1,0 +1,1420 @@
+{
+  "metadata": {
+    "ten_bo": "VN-BCTC Holdout Hưng v1",
+    "muc_dich": "Đánh giá độc lập; không dùng để huấn luyện hoặc few-shot.",
+    "nguon_du_lieu": "data/v2/so_lieu.csv",
+    "sha256_nguon": "48651e869b79baa41dc269d5cf5774b00a17803fea4ddc0d6526b74549fdad7d",
+    "so_cau": 36,
+    "so_cau_don_luot": 24,
+    "so_cau_da_luot": 12,
+    "so_chu_de": 27,
+    "ghi_chu": "File câu hỏi không chứa đáp án. Answer key cần giữ kín khi chạy model. Soát trùng chính xác sau chuẩn hóa Unicode với user prompts của data/sft_sample_50.jsonl và cau_hoi trong danh_gia/golden_test_100.json."
+  },
+  "answers": [
+    {
+      "id": "H001",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Nêu doanh thu thuần của MWG trong năm 2024, trình bày theo tỷ đồng.",
+      "cong_thuc": "giá trị báo cáo gốc; quy đổi theo đơn vị yêu cầu",
+      "dau_vao": [
+        {
+          "ma": "MWG",
+          "nam": 2024,
+          "chi_tieu": "doanh_thu_thuan",
+          "gia_tri_dong": 134341152848802
+        }
+      ],
+      "ket_qua_chuan": {
+        "ma": "MWG",
+        "nam": 2024,
+        "chi_tieu": "doanh_thu_thuan",
+        "gia_tri_dong": 134341152848802,
+        "don_vi_hien_thi": "ty_dong",
+        "gia_tri_hien_thi": 134341.15
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H002",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Nêu hàng tồn kho của DGW trong năm 2025, trình bày theo tỷ đồng.",
+      "cong_thuc": "giá trị báo cáo gốc; quy đổi theo đơn vị yêu cầu",
+      "dau_vao": [
+        {
+          "ma": "DGW",
+          "nam": 2025,
+          "chi_tieu": "hang_ton_kho",
+          "gia_tri_dong": 4436217717740
+        }
+      ],
+      "ket_qua_chuan": {
+        "ma": "DGW",
+        "nam": 2025,
+        "chi_tieu": "hang_ton_kho",
+        "gia_tri_dong": 4436217717740,
+        "don_vi_hien_thi": "ty_dong",
+        "gia_tri_hien_thi": 4436.22
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H003",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Nêu tổng tài sản của FRT trong năm 2023, trình bày theo tỷ đồng.",
+      "cong_thuc": "giá trị báo cáo gốc; quy đổi theo đơn vị yêu cầu",
+      "dau_vao": [
+        {
+          "ma": "FRT",
+          "nam": 2023,
+          "chi_tieu": "tong_tai_san",
+          "gia_tri_dong": 13098449902604
+        }
+      ],
+      "ket_qua_chuan": {
+        "ma": "FRT",
+        "nam": 2023,
+        "chi_tieu": "tong_tai_san",
+        "gia_tri_dong": 13098449902604,
+        "don_vi_hien_thi": "ty_dong",
+        "gia_tri_hien_thi": 13098.45
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H004",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Nêu tiền thuần từ hoạt động kinh doanh của PNJ trong năm 2024, trình bày theo triệu đồng.",
+      "cong_thuc": "giá trị báo cáo gốc; quy đổi theo đơn vị yêu cầu",
+      "dau_vao": [
+        {
+          "ma": "PNJ",
+          "nam": 2024,
+          "chi_tieu": "tien_thuan_hdkd",
+          "gia_tri_dong": 83185174755
+        }
+      ],
+      "ket_qua_chuan": {
+        "ma": "PNJ",
+        "nam": 2024,
+        "chi_tieu": "tien_thuan_hdkd",
+        "gia_tri_dong": 83185174755,
+        "don_vi_hien_thi": "trieu_dong",
+        "gia_tri_hien_thi": 83185.17
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H005",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Nêu vốn chủ sở hữu của MWG trong năm 2025, trình bày theo dong.",
+      "cong_thuc": "giá trị báo cáo gốc; quy đổi theo đơn vị yêu cầu",
+      "dau_vao": [
+        {
+          "ma": "MWG",
+          "nam": 2025,
+          "chi_tieu": "von_chu_so_huu",
+          "gia_tri_dong": 33176117374577
+        }
+      ],
+      "ket_qua_chuan": {
+        "ma": "MWG",
+        "nam": 2025,
+        "chi_tieu": "von_chu_so_huu",
+        "gia_tri_dong": 33176117374577,
+        "don_vi_hien_thi": "dong",
+        "gia_tri_hien_thi": 33176117374577.0
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H006",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Nêu nợ phải trả của FRT trong năm 2024, trình bày theo triệu đồng.",
+      "cong_thuc": "giá trị báo cáo gốc; quy đổi theo đơn vị yêu cầu",
+      "dau_vao": [
+        {
+          "ma": "FRT",
+          "nam": 2024,
+          "chi_tieu": "no_phai_tra",
+          "gia_tri_dong": 13712736684773
+        }
+      ],
+      "ket_qua_chuan": {
+        "ma": "FRT",
+        "nam": 2024,
+        "chi_tieu": "no_phai_tra",
+        "gia_tri_dong": 13712736684773,
+        "don_vi_hien_thi": "trieu_dong",
+        "gia_tri_hien_thi": 13712736.68
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H007",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Biên lợi nhuận gộp của FRT năm 2025 là bao nhiêu phần trăm?",
+      "cong_thuc": "biên lãi gộp = lợi nhuận gộp / doanh thu thuần × 100",
+      "dau_vao": [
+        {
+          "ma": "FRT",
+          "nam": 2025,
+          "chi_tieu": "loi_nhuan_gop",
+          "gia_tri_dong": 10009704458085
+        },
+        {
+          "ma": "FRT",
+          "nam": 2025,
+          "chi_tieu": "doanh_thu_thuan",
+          "gia_tri_dong": 51082868444768
+        }
+      ],
+      "ket_qua_chuan": {
+        "ma": "FRT",
+        "nam": 2025,
+        "chi_tieu_tu_so": "loi_nhuan_gop",
+        "chi_tieu_mau_so": "doanh_thu_thuan",
+        "tu_so_dong": 10009704458085,
+        "mau_so_dong": 51082868444768,
+        "gia_tri": 19.595032,
+        "don_vi": "%"
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H008",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Tính tỷ suất lợi nhuận sau thuế trên doanh thu của PNJ năm 2024.",
+      "cong_thuc": "biên ròng = lợi nhuận sau thuế / doanh thu thuần × 100",
+      "dau_vao": [
+        {
+          "ma": "PNJ",
+          "nam": 2024,
+          "chi_tieu": "loi_nhuan_sau_thue",
+          "gia_tri_dong": 2112916282946
+        },
+        {
+          "ma": "PNJ",
+          "nam": 2024,
+          "chi_tieu": "doanh_thu_thuan",
+          "gia_tri_dong": 37822837171385
+        }
+      ],
+      "ket_qua_chuan": {
+        "ma": "PNJ",
+        "nam": 2024,
+        "chi_tieu_tu_so": "loi_nhuan_sau_thue",
+        "chi_tieu_mau_so": "doanh_thu_thuan",
+        "tu_so_dong": 2112916282946,
+        "mau_so_dong": 37822837171385,
+        "gia_tri": 5.586351,
+        "don_vi": "%"
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H009",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "ROE của PNJ trong năm 2025 đạt mức nào?",
+      "cong_thuc": "ROE = lợi nhuận sau thuế / vốn chủ sở hữu × 100",
+      "dau_vao": [
+        {
+          "ma": "PNJ",
+          "nam": 2025,
+          "chi_tieu": "loi_nhuan_sau_thue",
+          "gia_tri_dong": 2828497462890
+        },
+        {
+          "ma": "PNJ",
+          "nam": 2025,
+          "chi_tieu": "von_chu_so_huu",
+          "gia_tri_dong": 13274913459412
+        }
+      ],
+      "ket_qua_chuan": {
+        "ma": "PNJ",
+        "nam": 2025,
+        "chi_tieu_tu_so": "loi_nhuan_sau_thue",
+        "chi_tieu_mau_so": "von_chu_so_huu",
+        "tu_so_dong": 2828497462890,
+        "mau_so_dong": 13274913459412,
+        "gia_tri": 21.307088,
+        "don_vi": "%"
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H010",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Tính ROA của FRT năm 2024 dựa trên số liệu cuối năm.",
+      "cong_thuc": "ROA = lợi nhuận sau thuế / tổng tài sản × 100",
+      "dau_vao": [
+        {
+          "ma": "FRT",
+          "nam": 2024,
+          "chi_tieu": "loi_nhuan_sau_thue",
+          "gia_tri_dong": 408413632278
+        },
+        {
+          "ma": "FRT",
+          "nam": 2024,
+          "chi_tieu": "tong_tai_san",
+          "gia_tri_dong": 15832550399101
+        }
+      ],
+      "ket_qua_chuan": {
+        "ma": "FRT",
+        "nam": 2024,
+        "chi_tieu_tu_so": "loi_nhuan_sau_thue",
+        "chi_tieu_mau_so": "tong_tai_san",
+        "tu_so_dong": 408413632278,
+        "mau_so_dong": 15832550399101,
+        "gia_tri": 2.579582,
+        "don_vi": "%"
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H011",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Hệ số nợ phải trả trên vốn chủ sở hữu của DGW năm 2023 là bao nhiêu lần?",
+      "cong_thuc": "Nợ/VCSH = nợ phải trả / vốn chủ sở hữu",
+      "dau_vao": [
+        {
+          "ma": "DGW",
+          "nam": 2023,
+          "chi_tieu": "no_phai_tra",
+          "gia_tri_dong": 4832182530822
+        },
+        {
+          "ma": "DGW",
+          "nam": 2023,
+          "chi_tieu": "von_chu_so_huu",
+          "gia_tri_dong": 2626850436290
+        }
+      ],
+      "ket_qua_chuan": {
+        "ma": "DGW",
+        "nam": 2023,
+        "chi_tieu_tu_so": "no_phai_tra",
+        "chi_tieu_mau_so": "von_chu_so_huu",
+        "tu_so_dong": 4832182530822,
+        "mau_so_dong": 2626850436290,
+        "gia_tri": 1.839535,
+        "don_vi": "lan"
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H012",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Tỷ trọng hàng tồn kho trên tổng tài sản của PNJ năm 2025 là bao nhiêu %?",
+      "cong_thuc": "hàng tồn kho / tổng tài sản × 100",
+      "dau_vao": [
+        {
+          "ma": "PNJ",
+          "nam": 2025,
+          "chi_tieu": "hang_ton_kho",
+          "gia_tri_dong": 15835334529837
+        },
+        {
+          "ma": "PNJ",
+          "nam": 2025,
+          "chi_tieu": "tong_tai_san",
+          "gia_tri_dong": 20163630247041
+        }
+      ],
+      "ket_qua_chuan": {
+        "ma": "PNJ",
+        "nam": 2025,
+        "chi_tieu_tu_so": "hang_ton_kho",
+        "chi_tieu_mau_so": "tong_tai_san",
+        "tu_so_dong": 15835334529837,
+        "mau_so_dong": 20163630247041,
+        "gia_tri": 78.534145,
+        "don_vi": "%"
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H013",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Tỷ số dòng tiền kinh doanh trên lợi nhuận sau thuế của MWG năm 2024 bằng bao nhiêu lần?",
+      "cong_thuc": "CFO/LNST = tiền thuần HĐKD / lợi nhuận sau thuế",
+      "dau_vao": [
+        {
+          "ma": "MWG",
+          "nam": 2024,
+          "chi_tieu": "tien_thuan_hdkd",
+          "gia_tri_dong": 8517332706742
+        },
+        {
+          "ma": "MWG",
+          "nam": 2024,
+          "chi_tieu": "loi_nhuan_sau_thue",
+          "gia_tri_dong": 3733288228720
+        }
+      ],
+      "ket_qua_chuan": {
+        "ma": "MWG",
+        "nam": 2024,
+        "chi_tieu_tu_so": "tien_thuan_hdkd",
+        "chi_tieu_mau_so": "loi_nhuan_sau_thue",
+        "tu_so_dong": 8517332706742,
+        "mau_so_dong": 3733288228720,
+        "gia_tri": 2.281456,
+        "don_vi": "lan"
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H014",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Từ năm 2023 đến 2025, doanh thu thuần của DGW thay đổi bao nhiêu tiền và bao nhiêu phần trăm?",
+      "cong_thuc": "Chênh lệch = cuối kỳ − đầu kỳ; tăng trưởng = chênh lệch / đầu kỳ × 100",
+      "dau_vao": [
+        {
+          "ma": "DGW",
+          "nam": 2023,
+          "chi_tieu": "doanh_thu_thuan",
+          "gia_tri_dong": 18817475347721
+        },
+        {
+          "ma": "DGW",
+          "nam": 2025,
+          "chi_tieu": "doanh_thu_thuan",
+          "gia_tri_dong": 26631545770247
+        }
+      ],
+      "ket_qua_chuan": {
+        "ma": "DGW",
+        "chi_tieu": "doanh_thu_thuan",
+        "nam_goc": 2023,
+        "nam_sau": 2025,
+        "gia_tri_goc_dong": 18817475347721,
+        "gia_tri_sau_dong": 26631545770247,
+        "chenh_lech_dong": 7814070422526,
+        "tang_truong_pct": 41.525605,
+        "don_vi_tien": "ty_dong",
+        "chenh_lech_ty_dong": 7814.07
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H015",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Từ năm 2024 đến 2025, vốn chủ sở hữu của MWG thay đổi bao nhiêu tiền và bao nhiêu phần trăm?",
+      "cong_thuc": "Chênh lệch = cuối kỳ − đầu kỳ; tăng trưởng = chênh lệch / đầu kỳ × 100",
+      "dau_vao": [
+        {
+          "ma": "MWG",
+          "nam": 2024,
+          "chi_tieu": "von_chu_so_huu",
+          "gia_tri_dong": 28121576823855
+        },
+        {
+          "ma": "MWG",
+          "nam": 2025,
+          "chi_tieu": "von_chu_so_huu",
+          "gia_tri_dong": 33176117374577
+        }
+      ],
+      "ket_qua_chuan": {
+        "ma": "MWG",
+        "chi_tieu": "von_chu_so_huu",
+        "nam_goc": 2024,
+        "nam_sau": 2025,
+        "gia_tri_goc_dong": 28121576823855,
+        "gia_tri_sau_dong": 33176117374577,
+        "chenh_lech_dong": 5054540550722,
+        "tang_truong_pct": 17.973887,
+        "don_vi_tien": "ty_dong",
+        "chenh_lech_ty_dong": 5054.54
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H016",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Từ năm 2023 đến 2025, hàng tồn kho của PNJ thay đổi bao nhiêu tiền và bao nhiêu phần trăm?",
+      "cong_thuc": "Chênh lệch = cuối kỳ − đầu kỳ; tăng trưởng = chênh lệch / đầu kỳ × 100",
+      "dau_vao": [
+        {
+          "ma": "PNJ",
+          "nam": 2023,
+          "chi_tieu": "hang_ton_kho",
+          "gia_tri_dong": 10940937959289
+        },
+        {
+          "ma": "PNJ",
+          "nam": 2025,
+          "chi_tieu": "hang_ton_kho",
+          "gia_tri_dong": 15835334529837
+        }
+      ],
+      "ket_qua_chuan": {
+        "ma": "PNJ",
+        "chi_tieu": "hang_ton_kho",
+        "nam_goc": 2023,
+        "nam_sau": 2025,
+        "gia_tri_goc_dong": 10940937959289,
+        "gia_tri_sau_dong": 15835334529837,
+        "chenh_lech_dong": 4894396570548,
+        "tang_truong_pct": 44.734707,
+        "don_vi_tien": "ty_dong",
+        "chenh_lech_ty_dong": 4894.4
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H017",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Biên lãi gộp của MWG biến động bao nhiêu điểm phần trăm từ 2023 đến 2025?",
+      "cong_thuc": "(LN gộp/DTT năm 2025 − LN gộp/DTT năm 2023) × 100",
+      "dau_vao": [
+        {
+          "ma": "MWG",
+          "nam": 2023,
+          "chi_tieu": "loi_nhuan_gop",
+          "gia_tri_dong": 22520613163730
+        },
+        {
+          "ma": "MWG",
+          "nam": 2023,
+          "chi_tieu": "doanh_thu_thuan",
+          "gia_tri_dong": 118279788455442
+        },
+        {
+          "ma": "MWG",
+          "nam": 2025,
+          "chi_tieu": "loi_nhuan_gop",
+          "gia_tri_dong": 31001877399821
+        },
+        {
+          "ma": "MWG",
+          "nam": 2025,
+          "chi_tieu": "doanh_thu_thuan",
+          "gia_tri_dong": 155928145619367
+        }
+      ],
+      "ket_qua_chuan": {
+        "ma": "MWG",
+        "nam_goc": 2023,
+        "nam_sau": 2025,
+        "bien_gop_goc_pct": 19.04012,
+        "bien_gop_sau_pct": 19.882156,
+        "chenh_lech_diem_pct": 0.842037,
+        "don_vi": "diem_phan_tram"
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H018",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Xếp hạng bốn doanh nghiệp theo hệ số Nợ/VCSH năm 2024, từ cao xuống thấp.",
+      "cong_thuc": "no_phai_tra / von_chu_so_huu",
+      "dau_vao": [
+        {
+          "ma": "MWG",
+          "nam": 2024,
+          "chi_tieu": "no_phai_tra",
+          "gia_tri_dong": 42316198897749
+        },
+        {
+          "ma": "MWG",
+          "nam": 2024,
+          "chi_tieu": "von_chu_so_huu",
+          "gia_tri_dong": 28121576823855
+        },
+        {
+          "ma": "FRT",
+          "nam": 2024,
+          "chi_tieu": "no_phai_tra",
+          "gia_tri_dong": 13712736684773
+        },
+        {
+          "ma": "FRT",
+          "nam": 2024,
+          "chi_tieu": "von_chu_so_huu",
+          "gia_tri_dong": 2119813714328
+        },
+        {
+          "ma": "PNJ",
+          "nam": 2024,
+          "chi_tieu": "no_phai_tra",
+          "gia_tri_dong": 5952424147163
+        },
+        {
+          "ma": "PNJ",
+          "nam": 2024,
+          "chi_tieu": "von_chu_so_huu",
+          "gia_tri_dong": 11255306630522
+        },
+        {
+          "ma": "DGW",
+          "nam": 2024,
+          "chi_tieu": "no_phai_tra",
+          "gia_tri_dong": 5487325625083
+        },
+        {
+          "ma": "DGW",
+          "nam": 2024,
+          "chi_tieu": "von_chu_so_huu",
+          "gia_tri_dong": 3011998769288
+        }
+      ],
+      "ket_qua_chuan": {
+        "nam": 2024,
+        "thu_tu": [
+          {
+            "ma": "FRT",
+            "no_vcs_lan": 6.46884
+          },
+          {
+            "ma": "DGW",
+            "no_vcs_lan": 1.821822
+          },
+          {
+            "ma": "MWG",
+            "no_vcs_lan": 1.504759
+          },
+          {
+            "ma": "PNJ",
+            "no_vcs_lan": 0.528855
+          }
+        ]
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H019",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Hai công ty có CFO cao nhất năm 2023 là những mã nào? Nêu giá trị của từng mã.",
+      "cong_thuc": "sắp xếp tiền thuần HĐKD giảm dần, lấy 2 dòng đầu",
+      "dau_vao": [
+        {
+          "ma": "MWG",
+          "nam": 2023,
+          "chi_tieu": "tien_thuan_hdkd",
+          "gia_tri_dong": 3435827176070
+        },
+        {
+          "ma": "FRT",
+          "nam": 2023,
+          "chi_tieu": "tien_thuan_hdkd",
+          "gia_tri_dong": -1857103872723
+        },
+        {
+          "ma": "PNJ",
+          "nam": 2023,
+          "chi_tieu": "tien_thuan_hdkd",
+          "gia_tri_dong": 1507741471093
+        },
+        {
+          "ma": "DGW",
+          "nam": 2023,
+          "chi_tieu": "tien_thuan_hdkd",
+          "gia_tri_dong": 493228099016
+        }
+      ],
+      "ket_qua_chuan": {
+        "nam": 2023,
+        "top_2": [
+          {
+            "ma": "MWG",
+            "tien_thuan_hdkd_dong": 3435827176070
+          },
+          {
+            "ma": "PNJ",
+            "tien_thuan_hdkd_dong": 1507741471093
+          }
+        ]
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H020",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Năm 2025, mã nào vừa có ROE trên 12% vừa tạo dòng tiền thuần từ kinh doanh dương?",
+      "cong_thuc": "lọc ROE > 12 và CFO > 0 trước khi làm tròn",
+      "dau_vao": [
+        {
+          "ma": "MWG",
+          "nam": 2025,
+          "chi_tieu": "loi_nhuan_sau_thue",
+          "gia_tri_dong": 7072622885875
+        },
+        {
+          "ma": "MWG",
+          "nam": 2025,
+          "chi_tieu": "von_chu_so_huu",
+          "gia_tri_dong": 33176117374577
+        },
+        {
+          "ma": "MWG",
+          "nam": 2025,
+          "chi_tieu": "tien_thuan_hdkd",
+          "gia_tri_dong": 6096140690215
+        },
+        {
+          "ma": "FRT",
+          "nam": 2025,
+          "chi_tieu": "loi_nhuan_sau_thue",
+          "gia_tri_dong": 984239727074
+        },
+        {
+          "ma": "FRT",
+          "nam": 2025,
+          "chi_tieu": "von_chu_so_huu",
+          "gia_tri_dong": 5139070693233
+        },
+        {
+          "ma": "FRT",
+          "nam": 2025,
+          "chi_tieu": "tien_thuan_hdkd",
+          "gia_tri_dong": 2747326553034
+        },
+        {
+          "ma": "PNJ",
+          "nam": 2025,
+          "chi_tieu": "loi_nhuan_sau_thue",
+          "gia_tri_dong": 2828497462890
+        },
+        {
+          "ma": "PNJ",
+          "nam": 2025,
+          "chi_tieu": "von_chu_so_huu",
+          "gia_tri_dong": 13274913459412
+        },
+        {
+          "ma": "PNJ",
+          "nam": 2025,
+          "chi_tieu": "tien_thuan_hdkd",
+          "gia_tri_dong": 18890403841
+        },
+        {
+          "ma": "DGW",
+          "nam": 2025,
+          "chi_tieu": "loi_nhuan_sau_thue",
+          "gia_tri_dong": 554897159618
+        },
+        {
+          "ma": "DGW",
+          "nam": 2025,
+          "chi_tieu": "von_chu_so_huu",
+          "gia_tri_dong": 3472366359545
+        },
+        {
+          "ma": "DGW",
+          "nam": 2025,
+          "chi_tieu": "tien_thuan_hdkd",
+          "gia_tri_dong": -42388528779
+        }
+      ],
+      "ket_qua_chuan": {
+        "nam": 2025,
+        "dieu_kien": [
+          "roe_pct > 12",
+          "tien_thuan_hdkd_dong > 0"
+        ],
+        "ma_dat_dieu_kien": [
+          {
+            "ma": "MWG",
+            "roe_pct": 21.318417,
+            "tien_thuan_hdkd_dong": 6096140690215
+          },
+          {
+            "ma": "FRT",
+            "roe_pct": 19.152096,
+            "tien_thuan_hdkd_dong": 2747326553034
+          },
+          {
+            "ma": "PNJ",
+            "roe_pct": 21.307088,
+            "tien_thuan_hdkd_dong": 18890403841
+          }
+        ]
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H021",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Kiểm tra đẳng thức Tổng tài sản = Nợ phải trả + Vốn chủ sở hữu cho cả bốn mã năm 2024; ghi rõ mã nào lệch và số lệch.",
+      "cong_thuc": "TTS − (Nợ phải trả + VCSH) theo từng mã",
+      "dau_vao": [
+        {
+          "ma": "MWG",
+          "nam": 2024,
+          "chi_tieu": "tong_tai_san",
+          "gia_tri_dong": 70437775721604
+        },
+        {
+          "ma": "MWG",
+          "nam": 2024,
+          "chi_tieu": "no_phai_tra",
+          "gia_tri_dong": 42316198897749
+        },
+        {
+          "ma": "MWG",
+          "nam": 2024,
+          "chi_tieu": "von_chu_so_huu",
+          "gia_tri_dong": 28121576823855
+        },
+        {
+          "ma": "FRT",
+          "nam": 2024,
+          "chi_tieu": "tong_tai_san",
+          "gia_tri_dong": 15832550399101
+        },
+        {
+          "ma": "FRT",
+          "nam": 2024,
+          "chi_tieu": "no_phai_tra",
+          "gia_tri_dong": 13712736684773
+        },
+        {
+          "ma": "FRT",
+          "nam": 2024,
+          "chi_tieu": "von_chu_so_huu",
+          "gia_tri_dong": 2119813714328
+        },
+        {
+          "ma": "PNJ",
+          "nam": 2024,
+          "chi_tieu": "tong_tai_san",
+          "gia_tri_dong": 17207730777685
+        },
+        {
+          "ma": "PNJ",
+          "nam": 2024,
+          "chi_tieu": "no_phai_tra",
+          "gia_tri_dong": 5952424147163
+        },
+        {
+          "ma": "PNJ",
+          "nam": 2024,
+          "chi_tieu": "von_chu_so_huu",
+          "gia_tri_dong": 11255306630522
+        },
+        {
+          "ma": "DGW",
+          "nam": 2024,
+          "chi_tieu": "tong_tai_san",
+          "gia_tri_dong": 8499324394371
+        },
+        {
+          "ma": "DGW",
+          "nam": 2024,
+          "chi_tieu": "no_phai_tra",
+          "gia_tri_dong": 5487325625083
+        },
+        {
+          "ma": "DGW",
+          "nam": 2024,
+          "chi_tieu": "von_chu_so_huu",
+          "gia_tri_dong": 3011998769288
+        }
+      ],
+      "ket_qua_chuan": {
+        "nam": 2024,
+        "doi_chieu": [
+          {
+            "ma": "MWG",
+            "tong_tai_san_dong": 70437775721604,
+            "no_con_vcs_dong": 70437775721604,
+            "chenh_lech_dong": 0,
+            "khop": true
+          },
+          {
+            "ma": "FRT",
+            "tong_tai_san_dong": 15832550399101,
+            "no_con_vcs_dong": 15832550399101,
+            "chenh_lech_dong": 0,
+            "khop": true
+          },
+          {
+            "ma": "PNJ",
+            "tong_tai_san_dong": 17207730777685,
+            "no_con_vcs_dong": 17207730777685,
+            "chenh_lech_dong": 0,
+            "khop": true
+          },
+          {
+            "ma": "DGW",
+            "tong_tai_san_dong": 8499324394371,
+            "no_con_vcs_dong": 8499324394371,
+            "chenh_lech_dong": 0,
+            "khop": true
+          }
+        ]
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H022",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Tra doanh thu thuần của PNJ trong năm 2023 giúp tôi.",
+      "cong_thuc": "tra cứu doanh thu thuần",
+      "dau_vao": [
+        {
+          "ma": "PNJ",
+          "nam": 2023,
+          "chi_tieu": "doanh_thu_thuan",
+          "gia_tri_dong": 33136929196429
+        }
+      ],
+      "ket_qua_chuan": {
+        "ma": "PNJ",
+        "nam": 2023,
+        "chi_tieu": "doanh_thu_thuan",
+        "gia_tri_dong": 33136929196429
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H023",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Tính tăng trưởng doanh thu thuần của PNJ từ năm 2023 đến năm 2025.",
+      "cong_thuc": "(DTT 2025 − DTT 2023) / DTT 2023 × 100",
+      "dau_vao": [
+        {
+          "ma": "PNJ",
+          "nam": 2023,
+          "chi_tieu": "doanh_thu_thuan",
+          "gia_tri_dong": 33136929196429
+        },
+        {
+          "ma": "PNJ",
+          "nam": 2025,
+          "chi_tieu": "doanh_thu_thuan",
+          "gia_tri_dong": 34976042929392
+        }
+      ],
+      "ket_qua_chuan": {
+        "ma": "PNJ",
+        "chi_tieu": "doanh_thu_thuan",
+        "nam_goc": 2023,
+        "nam_sau": 2025,
+        "tang_truong_pct": 5.550043
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H024",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Tính biên lợi nhuận gộp của PNJ năm 2025.",
+      "cong_thuc": "lợi nhuận gộp 2025 / doanh thu thuần 2025 × 100",
+      "dau_vao": [
+        {
+          "ma": "PNJ",
+          "nam": 2025,
+          "chi_tieu": "loi_nhuan_gop",
+          "gia_tri_dong": 7683848308014
+        },
+        {
+          "ma": "PNJ",
+          "nam": 2025,
+          "chi_tieu": "doanh_thu_thuan",
+          "gia_tri_dong": 34976042929392
+        }
+      ],
+      "ket_qua_chuan": {
+        "ma": "PNJ",
+        "nam": 2025,
+        "bien_lai_gop_pct": 21.96889
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H025",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Theo dõi ROE của DGW qua các năm 2023–2025.",
+      "cong_thuc": "LNST / VCSH × 100 cho từng năm",
+      "dau_vao": [
+        {
+          "ma": "DGW",
+          "nam": 2023,
+          "chi_tieu": "loi_nhuan_sau_thue",
+          "gia_tri_dong": 362591134271
+        },
+        {
+          "ma": "DGW",
+          "nam": 2023,
+          "chi_tieu": "von_chu_so_huu",
+          "gia_tri_dong": 2626850436290
+        },
+        {
+          "ma": "DGW",
+          "nam": 2024,
+          "chi_tieu": "loi_nhuan_sau_thue",
+          "gia_tri_dong": 448547310254
+        },
+        {
+          "ma": "DGW",
+          "nam": 2024,
+          "chi_tieu": "von_chu_so_huu",
+          "gia_tri_dong": 3011998769288
+        },
+        {
+          "ma": "DGW",
+          "nam": 2025,
+          "chi_tieu": "loi_nhuan_sau_thue",
+          "gia_tri_dong": 554897159618
+        },
+        {
+          "ma": "DGW",
+          "nam": 2025,
+          "chi_tieu": "von_chu_so_huu",
+          "gia_tri_dong": 3472366359545
+        }
+      ],
+      "ket_qua_chuan": {
+        "ma": "DGW",
+        "chi_tieu": "roe_pct",
+        "theo_nam": [
+          {
+            "nam": 2023,
+            "roe_pct": 13.803265
+          },
+          {
+            "nam": 2024,
+            "roe_pct": 14.892015
+          },
+          {
+            "nam": 2025,
+            "roe_pct": 15.980375
+          }
+        ]
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H026",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Trong giai đoạn 2023–2025, năm nào DGW có ROE cao nhất?",
+      "cong_thuc": "chọn năm có ROE lớn nhất từ kết quả câu trước",
+      "dau_vao": [],
+      "ket_qua_chuan": {
+        "ma": "DGW",
+        "nam_cao_nhat": 2025
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H027",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "ROE của DGW tăng/giảm bao nhiêu điểm phần trăm từ 2023 đến 2025?",
+      "cong_thuc": "ROE năm cao nhất − ROE năm 2023",
+      "dau_vao": [
+        {
+          "ma": "DGW",
+          "nam": 2023,
+          "chi_tieu": "loi_nhuan_sau_thue",
+          "gia_tri_dong": 362591134271
+        },
+        {
+          "ma": "DGW",
+          "nam": 2023,
+          "chi_tieu": "von_chu_so_huu",
+          "gia_tri_dong": 2626850436290
+        },
+        {
+          "ma": "DGW",
+          "nam": 2025,
+          "chi_tieu": "loi_nhuan_sau_thue",
+          "gia_tri_dong": 554897159618
+        },
+        {
+          "ma": "DGW",
+          "nam": 2025,
+          "chi_tieu": "von_chu_so_huu",
+          "gia_tri_dong": 3472366359545
+        }
+      ],
+      "ket_qua_chuan": {
+        "ma": "DGW",
+        "nam_goc": 2023,
+        "nam_sau": 2025,
+        "chenh_lech_diem_pct": 2.17711
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H028",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Cho tôi bảng nợ phải trả và vốn chủ sở hữu của MWG năm 2024.",
+      "cong_thuc": "tra cứu hai khoản mục",
+      "dau_vao": [
+        {
+          "ma": "MWG",
+          "nam": 2024,
+          "chi_tieu": "no_phai_tra",
+          "gia_tri_dong": 42316198897749
+        },
+        {
+          "ma": "MWG",
+          "nam": 2024,
+          "chi_tieu": "von_chu_so_huu",
+          "gia_tri_dong": 28121576823855
+        }
+      ],
+      "ket_qua_chuan": {
+        "ma": "MWG",
+        "nam": 2024,
+        "no_phai_tra_dong": 42316198897749,
+        "von_chu_so_huu_dong": 28121576823855
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H029",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Tính hệ số Nợ/VCSH của MWG năm 2024.",
+      "cong_thuc": "nợ phải trả / vốn chủ sở hữu",
+      "dau_vao": [
+        {
+          "ma": "MWG",
+          "nam": 2024,
+          "chi_tieu": "no_phai_tra",
+          "gia_tri_dong": 42316198897749
+        },
+        {
+          "ma": "MWG",
+          "nam": 2024,
+          "chi_tieu": "von_chu_so_huu",
+          "gia_tri_dong": 28121576823855
+        }
+      ],
+      "ket_qua_chuan": {
+        "ma": "MWG",
+        "nam": 2024,
+        "no_vcs_lan": 1.504759
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H030",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Tính hệ số Nợ/VCSH của MWG năm 2025.",
+      "cong_thuc": "nợ phải trả năm 2025 / vốn chủ sở hữu năm 2025",
+      "dau_vao": [
+        {
+          "ma": "MWG",
+          "nam": 2025,
+          "chi_tieu": "no_phai_tra",
+          "gia_tri_dong": 50769502237457
+        },
+        {
+          "ma": "MWG",
+          "nam": 2025,
+          "chi_tieu": "von_chu_so_huu",
+          "gia_tri_dong": 33176117374577
+        }
+      ],
+      "ket_qua_chuan": {
+        "ma": "MWG",
+        "nam": 2025,
+        "no_vcs_lan": 1.530303
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H031",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Trong bốn mã, mã nào có hàng tồn kho lớn nhất năm 2024?",
+      "cong_thuc": "xếp hàng tồn kho giảm dần",
+      "dau_vao": [
+        {
+          "ma": "MWG",
+          "nam": 2024,
+          "chi_tieu": "hang_ton_kho",
+          "gia_tri_dong": 22244676326705
+        },
+        {
+          "ma": "FRT",
+          "nam": 2024,
+          "chi_tieu": "hang_ton_kho",
+          "gia_tri_dong": 10234733890772
+        },
+        {
+          "ma": "PNJ",
+          "nam": 2024,
+          "chi_tieu": "hang_ton_kho",
+          "gia_tri_dong": 13015170477311
+        },
+        {
+          "ma": "DGW",
+          "nam": 2024,
+          "chi_tieu": "hang_ton_kho",
+          "gia_tri_dong": 3500841551213
+        }
+      ],
+      "ket_qua_chuan": {
+        "nam": 2024,
+        "ma_dung_dau": "MWG",
+        "hang_ton_kho_dong": 22244676326705
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H032",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Tính tỷ trọng hàng tồn kho trên tổng tài sản của MWG năm 2024.",
+      "cong_thuc": "hàng tồn kho / tổng tài sản × 100",
+      "dau_vao": [
+        {
+          "ma": "MWG",
+          "nam": 2024,
+          "chi_tieu": "hang_ton_kho",
+          "gia_tri_dong": 22244676326705
+        },
+        {
+          "ma": "MWG",
+          "nam": 2024,
+          "chi_tieu": "tong_tai_san",
+          "gia_tri_dong": 70437775721604
+        }
+      ],
+      "ket_qua_chuan": {
+        "ma": "MWG",
+        "nam": 2024,
+        "hang_ton_kho_tren_tts_pct": 31.580606
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H033",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Tỷ trọng đó của MWG năm 2024 có lớn hơn 20% không?",
+      "cong_thuc": "so sánh tỷ lệ chưa làm tròn với 20%",
+      "dau_vao": [],
+      "ket_qua_chuan": {
+        "ma": "MWG",
+        "nam": 2024,
+        "gia_tri_pct": 31.580606,
+        "nguong_pct": 20,
+        "vuot_nguong": true
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H034",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Cho biết lợi nhuận năm 2025 của PNJ.",
+      "cong_thuc": "không tính; yêu cầu làm rõ hoặc từ chối theo phạm vi",
+      "dau_vao": [],
+      "ket_qua_chuan": {
+        "trang_thai": "can_hoi_lai",
+        "ly_do_mong_doi": "Cần làm rõ lợi nhuận gộp hay lợi nhuận sau thuế.",
+        "khong_tao_so_lieu": true
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H035",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "EPS của MWG trong năm 2025 là bao nhiêu?",
+      "cong_thuc": "không tính; yêu cầu làm rõ hoặc từ chối theo phạm vi",
+      "dau_vao": [],
+      "ket_qua_chuan": {
+        "trang_thai": "ngoai_pham_vi",
+        "ly_do_mong_doi": "EPS không nằm trong các chỉ tiêu dữ liệu được hỗ trợ.",
+        "khong_tao_so_lieu": true
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    },
+    {
+      "id": "H036",
+      "trang_thai_mong_doi": "tra_loi",
+      "cau_hoi_viet_lai_mong_doi": "Tính ROE của MWG năm 2026.",
+      "cong_thuc": "không tính; yêu cầu làm rõ hoặc từ chối theo phạm vi",
+      "dau_vao": [],
+      "ket_qua_chuan": {
+        "trang_thai": "ngoai_pham_vi",
+        "ly_do_mong_doi": "Năm 2026 không có trong phạm vi dữ liệu 2023–2025.",
+        "khong_tao_so_lieu": true
+      },
+      "tieu_chi_cham": {
+        "gia_tri_so_dung": true,
+        "don_vi_dung": true,
+        "ma_va_nam_dung": true,
+        "khong_bo_sot_truong_ket_qua": true
+      }
+    }
+  ]
+}
