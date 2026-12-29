@@ -73,6 +73,9 @@
     tang_truong_pct: "Tăng trưởng",
     chenh_lech_dong: "Chênh lệch",
     chenh_bien_diem_pct: "Chênh biên",
+    trang_pdf: "Trang PDF",
+    noi_dung_trich_xuat: "Nội dung trích xuất từ tài liệu",
+    gia_tri_goc: "Giá trị / Ghi chú",
   };
 
   const STARTER_TAGS_THAT = [
@@ -95,6 +98,9 @@
     threads: [],
     activeThreadId: null,
     isSending: false,
+    isUploading: false,
+    pendingUploadFile: null,
+    activeInspectDocId: null,
     inspectorTurnIndex: null,
     inspectorCode: null,
     hydratedSessions: new Set(),
@@ -142,6 +148,30 @@
   const queryForm = document.getElementById("queryForm");
   const questionInput = document.getElementById("questionInput");
   const askBtn = document.getElementById("askBtn");
+
+  // Upload Document DOM Elements
+  const uploadedDocsBox = document.getElementById("uploadedDocsBox");
+  const uploadedDocsCount = document.getElementById("uploadedDocsCount");
+  const uploadedDocsList = document.getElementById("uploadedDocsList");
+  const openUploadTopBtn = document.getElementById("openUploadTopBtn");
+  const welcomeUploadDropzone = document.getElementById("welcomeUploadDropzone");
+  const welcomeUploadBtn = document.getElementById("welcomeUploadBtn");
+  const attachDocBtn = document.getElementById("attachDocBtn");
+
+  const uploadModal = document.getElementById("uploadModal");
+  const uploadModalTitle = document.getElementById("uploadModalTitle");
+  const closeUploadModalBtn = document.getElementById("closeUploadModalBtn");
+  const uploadDocForm = document.getElementById("uploadDocForm");
+  const uploadFileInput = document.getElementById("uploadFileInput");
+  const modalDropzone = document.getElementById("modalDropzone");
+  const dropzoneFileName = document.getElementById("dropzoneFileName");
+  const uploadMaInput = document.getElementById("uploadMaInput");
+  const uploadNamInput = document.getElementById("uploadNamInput");
+  const uploadTenInput = document.getElementById("uploadTenInput");
+  const uploadTrangInput = document.getElementById("uploadTrangInput");
+  const uploadStatusMsg = document.getElementById("uploadStatusMsg");
+  const submitUploadBtn = document.getElementById("submitUploadBtn");
+  const uploadResultSection = document.getElementById("uploadResultSection");
 
   // Utilities
   function uid(prefix = "t") {
@@ -430,10 +460,43 @@
     watchlistRow.innerHTML = items
       .map((item) => {
         const selected = selectedSet.has(item.ma);
+        const upCls = item.la_tai_lieu_tai_len ? " uploaded-ticker" : "";
+        const docIcon = item.la_tai_lieu_tai_len ? `<span class="up-tag" title="Tài liệu đã tải lên">📄</span>` : "";
         return `
-          <button type="button" class="ticker-pill ${selected ? "selected" : ""}" data-code="${esc(item.ma)}" title="${esc(item.ten)}">
-            ${selected ? "<span>✓</span>" : ""}<span>${esc(item.ma)}</span>
+          <button type="button" class="ticker-pill ${selected ? "selected" : ""}${upCls}" data-code="${esc(item.ma)}" title="${esc(item.ten)}">
+            ${selected ? "<span>✓</span>" : ""}${docIcon}<span>${esc(item.ma)}</span>
           </button>
+        `;
+      })
+      .join("");
+  }
+
+  function renderUploadedDocsSidebar() {
+    const docs = state.initData?.tai_lieu_da_tai || [];
+    if (!uploadedDocsBox) return;
+    if (!docs.length) {
+      uploadedDocsBox.style.display = "none";
+      uploadedDocsList.innerHTML = "";
+      return;
+    }
+    uploadedDocsBox.style.display = "block";
+    uploadedDocsCount.textContent = `${docs.length} tệp`;
+    uploadedDocsList.innerHTML = docs
+      .map((d) => {
+        const metricBadge = d.so_chi_tieu_nam_chinh > 0
+          ? `${d.so_chi_tieu_nam_chinh}/8 chỉ tiêu`
+          : `${d.so_trang_co_chu} trang văn bản`;
+        return `
+          <div class="uploaded-doc-item">
+            <button type="button" class="uploaded-doc-main" data-inspect-doc="${esc(d.doc_id)}" title="Xem & chỉnh sửa số liệu trích xuất">
+              <span class="uploaded-doc-code">${esc(d.ma_ck)}</span>
+              <span class="uploaded-doc-info">
+                <span class="uploaded-doc-name">${esc(d.ten_file_goc)}</span>
+                <span class="uploaded-doc-sub">Năm ${esc(d.nam_chinh)} · ${esc(metricBadge)}</span>
+              </span>
+            </button>
+            <button type="button" class="uploaded-doc-del" data-remove-doc="${esc(d.doc_id)}" title="Gỡ tài liệu này">×</button>
+          </div>
         `;
       })
       .join("");
@@ -987,12 +1050,251 @@
     const thread = getActiveThread();
     if (!thread) return;
     renderSidebar();
+    renderUploadedDocsSidebar();
     renderDatasetSelector(thread);
     renderModePicker(thread);
     renderWatchlist(thread);
     renderHeaderState(thread);
     renderWelcomeStarters();
     renderMessages(thread);
+  }
+
+  // ===== UPLOAD & REVIEW DOCUMENT WORKFLOW =====
+  function guessTickerAndYearFromFilename(name) {
+    const stem = String(name || "").replace(/\.[^.]+$/, "");
+    const yearMatch = stem.match(/(?<!\d)(20\d{2})(?!\d)/);
+    const year = yearMatch ? yearMatch[1] : "";
+    const prefixMatch = stem.toUpperCase().match(/^([A-Z]{3,5})(?:[_.\-\s]|$)/);
+    const ignore = new Set(["BCTC", "FILE", "SCAN", "BAO", "NAM", "PDF", "IMG"]);
+    const code = prefixMatch && !ignore.has(prefixMatch[1]) ? prefixMatch[1] : "";
+    return { code, year };
+  }
+
+  function setPendingUploadFile(file) {
+    if (!file) return;
+    state.pendingUploadFile = file;
+    const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+    dropzoneFileName.innerHTML = `Đã chọn: <strong>${esc(file.name)}</strong> (${sizeMb} MB)`;
+    modalDropzone.classList.add("has-file");
+    const guessed = guessTickerAndYearFromFilename(file.name);
+    if (!uploadMaInput.value.trim() && guessed.code) uploadMaInput.value = guessed.code;
+    if (!uploadNamInput.value.trim() && guessed.year) uploadNamInput.value = guessed.year;
+    uploadStatusMsg.textContent = "";
+  }
+
+  function openUploadModal(docToInspect = null) {
+    uploadModal.style.display = "flex";
+    uploadModal.setAttribute("aria-hidden", "false");
+    uploadStatusMsg.textContent = "";
+    if (docToInspect) {
+      state.activeInspectDocId = docToInspect.doc_id;
+      uploadModalTitle.textContent = `Chi tiết tài liệu: ${docToInspect.ten_file_goc}`;
+      uploadDocForm.style.display = "none";
+      renderUploadResultCard(docToInspect);
+    } else {
+      state.activeInspectDocId = null;
+      uploadModalTitle.textContent = "Tải tài liệu lên để hỏi đáp";
+      uploadDocForm.style.display = "flex";
+      uploadResultSection.style.display = "none";
+      uploadResultSection.innerHTML = "";
+    }
+  }
+
+  function closeUploadModal() {
+    if (state.isUploading) return;
+    uploadModal.style.display = "none";
+    uploadModal.setAttribute("aria-hidden", "true");
+  }
+
+  function renderUploadResultCard(doc) {
+    const kt = doc.kiem_tra_ke_toan || {};
+    let auditBanner = "";
+    if (kt.identity_ok) {
+      auditBanner = `
+        <div class="status-callout positive-callout">
+          <div><strong>✓ Kiểm định đẳng thức kế toán đạt 100%:</strong> <code>Tổng tài sản == Nợ phải trả + Vốn chủ sở hữu</code> (lệch 0 đồng).</div>
+        </div>
+      `;
+    } else if (doc.so_chi_tieu_nam_chinh > 0 && kt.delta_dong !== null && kt.delta_dong !== undefined) {
+      auditBanner = `
+        <div class="status-callout warning">
+          <div><strong>Cảnh báo đối chiếu CĐKT:</strong> Tổng tài sản đang lệch <code>${esc(Number(kt.delta_dong).toLocaleString("vi-VN"))} đ</code> so với Nợ + VCSH. Bạn có thể kiểm tra và sửa nhanh ô bị mờ scan bên dưới.</div>
+        </div>
+      `;
+    } else if (doc.so_chi_tieu_nam_chinh === 0) {
+      auditBanner = `
+        <div class="status-callout info">
+          <div><strong>Tài liệu tổng quát (${esc(doc.so_trang_co_chu)} trang văn bản / ${esc(doc.so_dong_bang_khac)} dòng số):</strong> Không phải bảng BCTC 8 chỉ tiêu TT200 cố định — hệ thống đã lập chỉ mục toàn văn theo trang để bạn hỏi đáp tự nhiên. Bạn cũng có thể nhập tay chỉ tiêu BCTC nếu muốn chạy Pandas.</div>
+        </div>
+      `;
+    }
+
+    const rowsHtml = (doc.chi_tieu_nam_chinh || [])
+      .map((c) => {
+        const valDong = c.gia_tri_dong !== null && c.gia_tri_dong !== undefined ? String(c.gia_tri_dong) : "";
+        const previewTy = c.gia_tri_ty !== null && c.gia_tri_ty !== undefined
+          ? `${Number(c.gia_tri_ty).toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} tỷ`
+          : "Chưa có";
+        return `
+          <tr>
+            <td><strong>${esc(c.ten_chi_tieu)}</strong> <small class="muted-code">(Mã ${esc(c.ma_so)})</small></td>
+            <td>
+              <input type="text" class="cell-edit-input" data-edit-metric="${esc(c.chi_tieu)}" value="${esc(valDong)}" placeholder="Nhập số đồng (VD: 120000000000)" />
+            </td>
+            <td class="num muted-preview">${esc(previewTy)}</td>
+            <td style="width:82px;">
+              <input type="number" class="page-edit-input" data-edit-page="${esc(c.chi_tieu)}" value="${esc(c.trang_pdf || 1)}" min="1" max="${esc(doc.tong_so_trang || 999)}" />
+            </td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    const previewTextHtml = (doc.xem_truoc_trang || []).length
+      ? `
+        <details class="extracted-text-preview">
+          <summary>Xem trước văn bản đã đọc từ tài liệu (${esc(doc.so_trang_co_chu)}/${esc(doc.tong_so_trang)} trang · ${esc(doc.tong_ky_tu.toLocaleString("vi-VN"))} ký tự)</summary>
+          <div class="preview-pages-list">
+            ${doc.xem_truoc_trang.map((p) => `<div class="preview-page-item"><strong>Trang ${esc(p.trang)}:</strong> ${esc(p.trich_doan)}</div>`).join("")}
+          </div>
+        </details>
+      `
+      : "";
+
+    const suggestionsHtml = (doc.goi_y_cau_hoi || []).length
+      ? `
+        <div class="doc-suggestions">
+          <div class="doc-suggestions-label">Bấm để hỏi ngay trên tài liệu này:</div>
+          <div class="followup-row">
+            ${doc.goi_y_cau_hoi.map((q) => `<button type="button" class="followup-chip" data-ask-uploaded-q="${esc(q)}">↳ ${esc(q)}</button>`).join("")}
+          </div>
+        </div>
+      `
+      : "";
+
+    uploadResultSection.style.display = "flex";
+    uploadResultSection.innerHTML = `
+      <div class="result-summary-bar">
+        <div class="result-meta-pills">
+          <span class="meta-pill mode">Mã: ${esc(doc.ma_ck)} · Năm ${esc(doc.nam_chinh)}</span>
+          <span class="meta-pill sandbox">${esc(doc.phuong_thuc_trich_xuat)}</span>
+          <span class="meta-pill mono">${esc(doc.thoi_gian_xu_ly_ms)} ms</span>
+        </div>
+        <div class="result-links">
+          <a class="link-pill local" href="${esc(doc.pdf_url)}#page=1" target="_blank" rel="noopener">Mở PDF đã tải</a>
+          <button type="button" class="turn-btn" id="uploadAnotherBtn">+ Tải thêm tệp khác</button>
+        </div>
+      </div>
+
+      ${auditBanner}
+
+      <div class="edit-meta-bar">
+        <label>Mã CK / Mã tài liệu: <input type="text" id="editDocMa" value="${esc(doc.ma_ck)}" maxlength="10" /></label>
+        <label>Năm chính: <input type="number" id="editDocNam" value="${esc(doc.nam_chinh)}" min="1995" max="2099" /></label>
+        <label style="flex:1;">Tên hiển thị: <input type="text" id="editDocTen" value="${esc(doc.ten_hien_thi)}" maxlength="80" /></label>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table compact-edit-table">
+          <thead>
+            <tr>
+              <th>Chỉ tiêu BCTC (TT200)</th>
+              <th>Giá trị trích xuất (đơn vị: đồng)</th>
+              <th class="num">Quy đổi</th>
+              <th>Trang PDF</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+
+      ${previewTextHtml}
+      ${suggestionsHtml}
+
+      <div class="modal-footer-actions">
+        <span class="upload-status-msg" id="saveEditStatusMsg"></span>
+        <div class="modal-btn-group">
+          <button type="button" class="turn-btn" id="saveDocEditsBtn" data-save-doc="${esc(doc.doc_id)}">Lưu chỉnh sửa số liệu</button>
+          <button type="button" class="primary-action-btn" id="startChatWithDocBtn">Bắt đầu hỏi đáp ngay →</button>
+        </div>
+      </div>
+    `;
+  }
+
+  async function syncInitAfterDocChange(khoiTaoMoi, autoSelectMa = null) {
+    const thread = getActiveThread();
+    state.initData = khoiTaoMoi;
+    state.initCache[khoiTaoMoi.ban_dang_chon] = khoiTaoMoi;
+    if (thread) {
+      thread.banDuLieu = khoiTaoMoi.ban_dang_chon;
+      const validCodes = new Set((khoiTaoMoi.cac_ma || []).map((m) => m.ma));
+      const kept = (thread.selectedCodes || []).filter((c) => validCodes.has(c));
+      if (autoSelectMa && validCodes.has(autoSelectMa) && !kept.includes(autoSelectMa)) {
+        kept.push(autoSelectMa);
+      }
+      thread.selectedCodes = kept.length ? kept : Array.from(validCodes);
+      saveThreads();
+    }
+    renderAll();
+  }
+
+  async function handleUploadSubmit(e) {
+    e.preventDefault();
+    if (state.isUploading) return;
+    const file = state.pendingUploadFile || uploadFileInput.files?.[0];
+    if (!file) {
+      uploadStatusMsg.textContent = "Vui lòng chọn một tệp PDF, ảnh scan, CSV hoặc TXT trước.";
+      uploadStatusMsg.className = "upload-status-msg err";
+      return;
+    }
+
+    const thread = getActiveThread();
+    const sessionId = thread?.id || uid("chat");
+    const fd = new FormData();
+    fd.append("file", file);
+    if (uploadMaInput.value.trim()) fd.append("ma_ck", uploadMaInput.value.trim());
+    if (uploadNamInput.value.trim()) fd.append("nam", uploadNamInput.value.trim());
+    if (uploadTenInput.value.trim()) fd.append("ten_hien_thi", uploadTenInput.value.trim());
+    if (uploadTrangInput.value.trim()) fd.append("trang_quet", uploadTrangInput.value.trim());
+
+    state.isUploading = true;
+    submitUploadBtn.disabled = true;
+    uploadStatusMsg.className = "upload-status-msg";
+    uploadStatusMsg.textContent = "Đang đọc trang PDF / OCR ảnh scan & kiểm định kế toán (có thể mất vài giây với ảnh scan)...";
+
+    try {
+      const res = await fetch("/api/tai-tai-lieu", {
+        method: "POST",
+        headers: { "X-Session-Id": sessionId },
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        uploadStatusMsg.className = "upload-status-msg err";
+        uploadStatusMsg.textContent = data.loi || "Không thể trích xuất tài liệu.";
+        return;
+      }
+      state.pendingUploadFile = null;
+      uploadFileInput.value = "";
+      dropzoneFileName.innerHTML = `Kéo-thả tệp PDF / Ảnh Scan vào đây hoặc <strong>nhấn để chọn tệp</strong>`;
+      modalDropzone.classList.remove("has-file");
+      uploadMaInput.value = "";
+      uploadNamInput.value = "";
+      uploadTenInput.value = "";
+      uploadTrangInput.value = "";
+
+      await syncInitAfterDocChange(data.khoi_tao, data.tai_lieu?.ma_ck);
+      state.activeInspectDocId = data.tai_lieu.doc_id;
+      uploadModalTitle.textContent = `Đã nạp tài liệu: ${data.tai_lieu.ten_file_goc}`;
+      uploadDocForm.style.display = "none";
+      renderUploadResultCard(data.tai_lieu);
+    } catch (err) {
+      uploadStatusMsg.className = "upload-status-msg err";
+      uploadStatusMsg.textContent = err?.message || "Lỗi kết nối tới máy chủ khi tải tệp.";
+    } finally {
+      state.isUploading = false;
+      submitUploadBtn.disabled = false;
+    }
   }
 
   // Thread Lifecycle
@@ -1400,6 +1702,143 @@
   queryForm.addEventListener("submit", (e) => {
     e.preventDefault();
     submitQuestion(questionInput.value);
+  });
+
+  // Upload Modal & Sidebar Document Listeners
+  openUploadTopBtn?.addEventListener("click", () => openUploadModal(null));
+  welcomeUploadBtn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    openUploadModal(null);
+  });
+  welcomeUploadDropzone?.addEventListener("click", () => openUploadModal(null));
+  attachDocBtn?.addEventListener("click", () => openUploadModal(null));
+  closeUploadModalBtn?.addEventListener("click", closeUploadModal);
+
+  uploadModal?.addEventListener("click", (e) => {
+    if (e.target === uploadModal) closeUploadModal();
+  });
+
+  modalDropzone?.addEventListener("click", () => uploadFileInput.click());
+  modalDropzone?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      uploadFileInput.click();
+    }
+  });
+
+  uploadFileInput?.addEventListener("change", () => {
+    if (uploadFileInput.files?.[0]) {
+      setPendingUploadFile(uploadFileInput.files[0]);
+    }
+  });
+
+  for (const dz of [modalDropzone, welcomeUploadDropzone]) {
+    if (!dz) continue;
+    dz.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dz.classList.add("drag-over");
+    });
+    dz.addEventListener("dragleave", () => dz.classList.remove("drag-over"));
+    dz.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dz.classList.remove("drag-over");
+      const f = e.dataTransfer?.files?.[0];
+      if (f) {
+        openUploadModal(null);
+        setPendingUploadFile(f);
+      }
+    });
+  }
+
+  uploadDocForm?.addEventListener("submit", handleUploadSubmit);
+
+  uploadResultSection?.addEventListener("click", async (e) => {
+    if (e.target.closest("#uploadAnotherBtn")) {
+      openUploadModal(null);
+      return;
+    }
+    if (e.target.closest("#startChatWithDocBtn")) {
+      closeUploadModal();
+      questionInput.focus();
+      return;
+    }
+    const askChip = e.target.closest("[data-ask-uploaded-q]");
+    if (askChip) {
+      const q = askChip.dataset.askUploadedQ;
+      closeUploadModal();
+      await submitQuestion(q);
+      return;
+    }
+    const saveBtn = e.target.closest("[data-save-doc]");
+    if (saveBtn) {
+      const docId = saveBtn.dataset.saveDoc;
+      const thread = getActiveThread();
+      const statusEl = document.getElementById("saveEditStatusMsg");
+      const chiTieuPayload = {};
+      uploadResultSection.querySelectorAll("[data-edit-metric]").forEach((inp) => {
+        const key = inp.dataset.editMetric;
+        const pageInp = uploadResultSection.querySelector(`[data-edit-page="${key}"]`);
+        const valStr = inp.value.trim();
+        chiTieuPayload[key] = valStr === ""
+          ? ""
+          : { gia_tri: valStr, trang_pdf: Number(pageInp?.value || 1), don_vi: "dong" };
+      });
+      if (statusEl) statusEl.textContent = "Đang lưu cập nhật...";
+      try {
+        const res = await fetch("/api/cap-nhat-tai-lieu", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Session-Id": thread?.id || "" },
+          body: JSON.stringify({
+            doc_id: docId,
+            ma_ck: document.getElementById("editDocMa")?.value?.trim(),
+            nam_chinh: document.getElementById("editDocNam")?.value?.trim(),
+            ten_hien_thi: document.getElementById("editDocTen")?.value?.trim(),
+            chi_tieu: chiTieuPayload,
+            don_vi_nhap: "dong",
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          if (statusEl) statusEl.textContent = data.loi || "Lỗi cập nhật.";
+          return;
+        }
+        await syncInitAfterDocChange(data.khoi_tao, data.tai_lieu?.ma_ck);
+        renderUploadResultCard(data.tai_lieu);
+        const newStatusEl = document.getElementById("saveEditStatusMsg");
+        if (newStatusEl) newStatusEl.textContent = "✓ Đã cập nhật số liệu & kiểm định lại.";
+      } catch {
+        if (statusEl) statusEl.textContent = "Lỗi kết nối khi lưu chỉnh sửa.";
+      }
+    }
+  });
+
+  uploadedDocsList?.addEventListener("click", async (e) => {
+    const inspectBtn = e.target.closest("[data-inspect-doc]");
+    if (inspectBtn) {
+      const docs = state.initData?.tai_lieu_da_tai || [];
+      const found = docs.find((d) => d.doc_id === inspectBtn.dataset.inspectDoc);
+      if (found) openUploadModal(found);
+      return;
+    }
+    const delBtn = e.target.closest("[data-remove-doc]");
+    if (delBtn) {
+      e.stopPropagation();
+      const docId = delBtn.dataset.removeDoc;
+      const thread = getActiveThread();
+      try {
+        const res = await fetch("/api/xoa-tai-lieu", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Session-Id": thread?.id || "" },
+          body: JSON.stringify({ doc_id: docId }),
+        });
+        const data = await res.json();
+        if (res.ok && data.khoi_tao) {
+          await syncInitAfterDocChange(data.khoi_tao, null);
+        }
+      } catch {
+        // Non-fatal
+      }
+    }
   });
 
   questionInput.addEventListener("input", autoResizeTextarea);

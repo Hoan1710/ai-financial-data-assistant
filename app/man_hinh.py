@@ -7,6 +7,7 @@ Chạy từ thư mục gốc dự án:
 from __future__ import annotations
 
 import argparse
+import base64
 from collections import OrderedDict
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -22,6 +23,7 @@ import webbrowser
 
 from .phien_lam_viec import PDF_DIR, PhienLamViec
 from .phieu_adapter import sinh_phieu_html
+from .tai_lieu_tai_len import MAX_UPLOAD_BYTES, UPLOAD_DIR, phan_tich_multipart_upload
 
 
 def _nap_env() -> None:
@@ -174,13 +176,26 @@ def tao_bo_xu_ly(phien_mac_dinh: PhienLamViec | None = None) -> type[BaseHTTPReq
                 self.wfile.write(body)
                 return
 
+            if path == "/api/tai-lieu":
+                qs = parse_qs(parsed.query)
+                phien = _lay_phien(self._lay_session_id(qs))
+                self._gui_json({"tai_lieu_da_tai": phien.danh_sach_tai_lieu()})
+                return
+
             if path.startswith("/api/pdf/"):
-                ten_file = unquote(path[len("/api/pdf/"):])
-                tep = (PDF_DIR / ten_file).resolve()
-                if PDF_DIR.resolve() not in tep.parents or not tep.is_file():
+                ten_file = Path(unquote(path[len("/api/pdf/"):])).name
+                tep_tim_thay: Path | None = None
+                for thu_muc_pdf in (UPLOAD_DIR, PDF_DIR):
+                    if not thu_muc_pdf.exists():
+                        continue
+                    ung_vien = (thu_muc_pdf / ten_file).resolve()
+                    if thu_muc_pdf.resolve() in ung_vien.parents and ung_vien.is_file():
+                        tep_tim_thay = ung_vien
+                        break
+                if tep_tim_thay is None:
                     self._gui_json({"loi": "Không tìm thấy báo cáo PDF cục bộ"}, HTTPStatus.NOT_FOUND)
                     return
-                self._gui_tep(tep, "application/pdf")
+                self._gui_tep(tep_tim_thay, "application/pdf")
                 return
 
             self._gui_json({"loi": "Đường dẫn không tồn tại"}, HTTPStatus.NOT_FOUND)
@@ -188,11 +203,82 @@ def tao_bo_xu_ly(phien_mac_dinh: PhienLamViec | None = None) -> type[BaseHTTPReq
         def do_POST(self) -> None:  # noqa: N802
             parsed = urlparse(self.path)
             length = int(self.headers.get("Content-Length") or "0")
-            raw = self.rfile.read(length) if length > 0 else b"{}"
+            if length > MAX_UPLOAD_BYTES + 2 * 1024 * 1024:
+                self._gui_json({"loi": "Dữ liệu tải lên vượt quá dung lượng cho phép (35 MB)."}, HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+                return
+
+            content_type = self.headers.get("Content-Type") or ""
+            raw = self.rfile.read(length) if length > 0 else b""
+
+            if parsed.path == "/api/tai-tai-lieu":
+                qs = parse_qs(parsed.query)
+                phien = _lay_phien(self._lay_session_id(qs))
+                try:
+                    if "multipart/form-data" in content_type.lower():
+                        mp = phan_tich_multipart_upload(content_type, raw)
+                        fields = mp["fields"]
+                        ket_qua_tai = phien.tai_len_tai_lieu(
+                            mp["file_name"],
+                            mp["file_bytes"],
+                            ma_ck=fields.get("ma_ck"),
+                            ten_hien_thi=fields.get("ten_hien_thi"),
+                            nam=fields.get("nam"),
+                            trang_quet=fields.get("trang_quet"),
+                            uu_tien_phuong_thuc=fields.get("uu_tien_phuong_thuc") or "auto",
+                        )
+                    else:
+                        payload = json.loads(raw.decode("utf-8")) if raw else {}
+                        b64_str = str(payload.get("file_base64") or "")
+                        if "," in b64_str and b64_str.strip().startswith("data:"):
+                            b64_str = b64_str.split(",", 1)[1]
+                        file_bytes = base64.b64decode(b64_str) if b64_str else b""
+                        ket_qua_tai = phien.tai_len_tai_lieu(
+                            str(payload.get("file_name") or "tai_lieu.pdf"),
+                            file_bytes,
+                            ma_ck=payload.get("ma_ck"),
+                            ten_hien_thi=payload.get("ten_hien_thi"),
+                            nam=payload.get("nam"),
+                            trang_quet=payload.get("trang_quet"),
+                            uu_tien_phuong_thuc=str(payload.get("uu_tien_phuong_thuc") or "auto"),
+                        )
+                    self._gui_json(ket_qua_tai)
+                except ValueError as err:
+                    self._gui_json({"loi": str(err)}, HTTPStatus.BAD_REQUEST)
+                except Exception as err:  # noqa: BLE001
+                    self._gui_json({"loi": f"Lỗi trích xuất tài liệu: {err}"}, HTTPStatus.INTERNAL_SERVER_ERROR)
+                return
+
             try:
                 data = json.loads(raw.decode("utf-8")) if raw else {}
-            except json.JSONDecodeError:
+            except (UnicodeDecodeError, json.JSONDecodeError):
                 self._gui_json({"loi": "Dữ liệu gửi lên không phải JSON hợp lệ."}, HTTPStatus.BAD_REQUEST)
+                return
+
+            if parsed.path == "/api/cap-nhat-tai-lieu":
+                qs = parse_qs(parsed.query)
+                phien = _lay_phien(self._lay_session_id(qs))
+                try:
+                    res = phien.cap_nhat_tai_lieu(
+                        str(data.get("doc_id") or ""),
+                        ma_ck=data.get("ma_ck"),
+                        ten_hien_thi=data.get("ten_hien_thi"),
+                        nam_chinh=data.get("nam_chinh"),
+                        chi_tieu=data.get("chi_tieu"),
+                        don_vi_nhap=str(data.get("don_vi_nhap") or "dong"),
+                    )
+                    self._gui_json(res)
+                except ValueError as err:
+                    self._gui_json({"loi": str(err)}, HTTPStatus.BAD_REQUEST)
+                return
+
+            if parsed.path == "/api/xoa-tai-lieu":
+                qs = parse_qs(parsed.query)
+                phien = _lay_phien(self._lay_session_id(qs))
+                try:
+                    res = phien.xoa_tai_lieu(str(data.get("doc_id") or ""))
+                    self._gui_json(res)
+                except ValueError as err:
+                    self._gui_json({"loi": str(err)}, HTTPStatus.BAD_REQUEST)
                 return
 
             if parsed.path == "/api/bat-dau-lai":
