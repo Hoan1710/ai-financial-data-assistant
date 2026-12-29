@@ -252,6 +252,37 @@ class TestCauChotGroundedNLG(unittest.TestCase):
         self.assertIn("Kết luận: PNJ", html)
         self.assertIn("52,89%", html)
 
+    def test_roe_roa_ending_balance_note_is_grounded(self):
+        from .loi_nhan_xet import GHI_CHU_QUY_UOC_CUOI_KY, co_ty_so_cuoi_ky, tao_nhan_xet
+
+        kq = {
+            "trang_thai": "tra_loi",
+            "thong_bao": "Hoàn tất.",
+            "yeu_cau": {
+                "phep_tinh": "text_to_pandas",
+                "don_vi_hien_thi": "ty_dong",
+                "pham_vi_su_dung": {"ma": ["DGW"], "nam": [2025], "chi_tieu": ["loi_nhuan_sau_thue", "von_chu_so_huu"]},
+            },
+            "ban_du_lieu": "v2",
+            "thoi_diem_utc": "2026-12-30T00:00:00+00:00",
+            "bang": [{"ma": "DGW", "nam": 2025, "roe_pct": 15.98}],
+            "cac_ma_da_kiem": ["DGW"],
+            "thieu_du_lieu": [],
+            "khong_du_dieu_kien": [],
+            "do_phu": {"du": 1, "tong": 1},
+            "so_lieu_da_dung": [],
+            "nguon": [],
+            "buoc_tinh": [],
+            "don_vi": {"tien": "VND", "ty_le": "phan_tram", "chenh_ty_le": "diem_phan_tram"},
+        }
+        self.assertTrue(co_ty_so_cuoi_ky(kq))
+        nx = tao_nhan_xet(kq)
+        self.assertIn(GHI_CHU_QUY_UOC_CUOI_KY, nx)
+        self.assertTrue(verify_commentary_numbers(nx, kq)["hop_le"])
+        html = tao_html(kq, "ROE của DGW năm 2025?")
+        self.assertIn("cuối kỳ năm tài chính", html)
+        self.assertIn("Chỉ tiêu: Lợi nhuận sau thuế, Vốn chủ sở hữu", html)
+
 
 if __name__ == "__main__":
     unittest.main()

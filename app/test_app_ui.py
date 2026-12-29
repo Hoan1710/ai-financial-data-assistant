@@ -58,10 +58,12 @@ class TestAppWebV2(unittest.TestCase):
         base = f"http://127.0.0.1:{server.server_port}"
         try:
             with urlopen(Request(f"{base}/"), timeout=5) as r:
+                import re
                 html = r.read().decode("utf-8")
-                self.assertIn("FinSight VN", html)
-                self.assertNotIn("Bước 1", html)
-                self.assertNotIn("Bước 2", html)
+                visible_html = re.sub(r"<!--.*?-->", "", html, flags=re.DOTALL)
+                self.assertIn("FinSight VN", visible_html)
+                self.assertNotIn("Bước 1", visible_html)
+                self.assertNotIn("Bước 2", visible_html)
 
             req_hoi = Request(
                 f"{base}/api/hoi",
@@ -96,6 +98,26 @@ class TestAppWebV2(unittest.TestCase):
     def test_static_assets_exist(self):
         for name in ("index.html", "styles.css", "app.js"):
             self.assertTrue((STATIC_DIR / name).is_file())
+
+    def test_session_cache_returns_fresh_luot_id_and_verdict(self):
+        from unittest import mock
+        import src.tinh_so as tinh_so
+
+        phien = PhienLamViec()
+        orig = tinh_so.xu_ly_cau_hoi_v2
+        with mock.patch.object(tinh_so, "xu_ly_cau_hoi_v2", wraps=orig) as spy:
+            r1 = phien.hoi("Doanh thu thuần MWG năm 2025?", che_do="rule")
+            # Đặt lại ngữ cảnh (giữ nguyên cache) để mô phỏng cùng câu hỏi + cùng ngữ cảnh.
+            phien.khoi_phuc_ngu_canh(lich_su_hoi_thoai=[], yeu_cau_truoc=None)
+            r2 = phien.hoi("  doanh thu thuần MWG năm 2025? ", che_do="rule")
+            self.assertEqual(spy.call_count, 1)
+            self.assertNotEqual(r1["luot_id"], r2["luot_id"])
+            self.assertEqual(r1["ket_qua"].get("ket_luan_ngan"), r2["ket_qua"].get("ket_luan_ngan"))
+            self.assertIsNotNone(phien.lay_luot(r2["luot_id"]))
+            # Xóa cache khi bấm bắt đầu lại
+            phien.bat_dau_lai()
+            phien.hoi("Doanh thu thuần MWG năm 2025?", che_do="rule")
+            self.assertEqual(spy.call_count, 2)
 
 
 if __name__ == "__main__":

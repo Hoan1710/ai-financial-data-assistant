@@ -2,7 +2,7 @@
 
 **Trợ lý Hỏi đáp Số liệu Báo cáo Tài chính Việt Nam theo Kiến trúc Neuro-Symbolic NLP / DL / LLM**
 
-> Cập nhật thực nghiệm `v2` (24/12/2026). Toàn bộ số liệu đánh giá trong báo cáo được trích nguyên văn từ tệp thực nghiệm chạy thật (`seed = 42`, `temperature = 0.0`) tại `danh_gia/ket_qua_ablation.csv`, `danh_gia/logs/*.jsonl` và `ban_nop/error_taxonomy.csv`.
+> Cập nhật thực nghiệm `v2` (30/12/2026 — sau P0/P1/P2). Toàn bộ số liệu đánh giá trong báo cáo được trích nguyên văn từ tệp thực nghiệm chạy thật (`seed = 42`, `temperature = 0.0`) tại `danh_gia/ket_qua_ablation.csv`, `danh_gia/ket_qua_databench.csv`, `danh_gia/ket_qua_convfinqa.csv`, `danh_gia/ket_qua.csv`, `data/vlm_extraction_eval.csv` và kiểm chứng hồi quy offline P0+P1+P2.
 
 ---
 
@@ -35,6 +35,8 @@ Hệ thống thu thập **12 BCTC hợp nhất năm đã kiểm toán** (EY, PwC
 - **`data/v1/` (Baseline `M0`):** 48 ô hợp lệ + 48 dòng nguồn PDF phủ 4 chỉ tiêu BCKQKD & BCLCTT (`doanh_thu_thuan`, `loi_nhuan_gop`, `loi_nhuan_sau_thue` Mã 60, `tien_thuan_hdkd` Mã 20).
 - **`data/v2/` (Chính thức):** 96 ô hợp lệ + 96 dòng nguồn PDF (bổ sung cột `tep_pdf_cuc_bo`), mở rộng thêm 4 chỉ tiêu Bảng Cân đối Kế toán (`tong_tai_san` Mã 270, `no_phai_tra` Mã 300, `von_chu_so_huu` Mã 400, `hang_ton_kho` Mã 140).
 - **Kiểm định bất biến kế toán:** **12/12 cặp `(ma_ck, nam)` thỏa tuyệt đối đẳng thức `tong_tai_san == no_phai_tra + von_chu_so_huu` (sai lệch `0` đồng)**, `tong_tai_san > 0`, `hang_ton_kho >= 0`. Toàn bộ mã băm SHA-256 của `v1` và `v2` được lưu tại `data/lich_su_cap_nhat.md`.
+- **Trích xuất Document-AI VLM (`data/vlm_extraction_eval.csv`, 48 ô / 12 cặp):** `VLM Zero-shot` đạt Cell Exact Match **97,92%** (47/48) và Accounting Identity **91,67%** (11/12); bổ sung *Accounting Constraint Re-prompt* nâng lên **100,0%** (48/48 ô) và **100,0%** (12/12 đẳng thức).
+- **Kiểm chứng số trang nguồn PDF (`data/v2/nguon.csv`):** Đã kiểm tra ranh giới trang toàn bộ **96/96 dòng trên 12/12 PDF** (0 tệp thiếu, 0 trang ngoài giới hạn) và **kiểm tay trực quan 6/6 trang demo** (`DGW 2025` tr. 9, 10, 12; `MWG 2025` tr. 9; `PNJ 2024` tr. 10; `FRT 2025` tr. 10) khớp tuyệt đối từng đồng theo số trang trình xem PDF (`#page=N`).
 
 ---
 
@@ -43,8 +45,9 @@ Hệ thống thu thập **12 BCTC hợp nhất năm đã kiểm toán** (EY, PwC
 ### 4.1. Tầng Hiểu câu hỏi tiếng Việt (`src/hieu_cau/`)
 - **Baseline `M0` (`doc_cau_hoi.py`):** Bộ quy tắc `< 5ms` đã vá 5 lỗi nghiêm trọng (cho phép câu hỏi đuôi *“...không?”*, bổ sung từ viết tắt tài chính, chặn *silent failure* ở nhánh `tra_cuu`).
 - **ConvFinQA Query Rewriter (`viet_lai_cau.py`):** Giải tham chiếu 4 lượt, phân biệt phạm vi danh sách đang xét (`ma_da_xet`) với kết quả vừa trả (`ma_ket_qua`), chặn bịa ngữ cảnh khi lịch sử rỗng.
-- **FinQA Schema Retriever & Abstention (`retriever.py`):** Gợi ý Top-k chỉ tiêu liên quan, phát hiện sớm câu mơ hồ (vd. *“lãi”*) và ngoài phạm vi (`EPS`, `P/E`, `EBITDA`, báo cáo quý/riêng lẻ).
-- **Text-to-Pandas Generator & Hybrid Router (`sinh_pandas.py`, `bo_dinh_tuyen.py`):** Hỗ trợ đủ 5 chế độ (`rule`, `direct_cot`, `llm_api`, `qlora_local`, `hybrid`). Ở `qlora_local`, kết hợp System Prompt khớp nguyên văn SHA-256 với tập train, ChatML 4-shot và 1 vòng chống *over-abstention* có kiểm soát theo Retriever.
+- **FinQA Schema Retriever & Abstention (`retriever.py`):** Gợi ý Top-k chỉ tiêu liên quan, nhận diện tên công ty đầy đủ (`ma_nhan_dien`), hỏi lại khi mơ hồ (vd. *“lãi”*) hoặc **thiếu năm**, và từ chối ngoài phạm vi (`EPS`, `P/E`, `EBITDA`, báo cáo quý/riêng lẻ, mã lạ như `VNM`, **năm ngoài `2023–2025`**).
+- **Text-to-Pandas Generator & Hybrid Router (`sinh_pandas.py`, `bo_dinh_tuyen.py`):** Hỗ trợ đủ 5 chế độ (`rule`, `direct_cot`, `llm_api`, `qlora_local`, `hybrid`). Ở `qlora_local`, giữ nguyên System Prompt khớp SHA-256 với tập train, ChatML 4-shot, `keep_alive` Ollama, gợi ý sửa lỗi pivot/`KeyError` theo schema. Cờ **`HYBRID_OFFLINE_ONLY=1`** khóa tuyệt đối không fallback lên Cloud khi cần demo thuần ngoại tuyến.
+- **Quy ước công thức tài chính:** `ROE` và `ROA` tính theo **Vốn chủ sở hữu / Tổng tài sản cuối kỳ năm tài chính** (hiển thị tường minh ngay dưới bảng UI và trong phiếu HTML v2 do dữ liệu bắt đầu từ 2023).
 
 ### 4.2. AST Security Sandbox, Self-Correction & Provenance (`src/tinh_so/`)
 - **AST Security Sandbox 3 lớp (`sandbox_pandas.py`):**
@@ -54,7 +57,7 @@ Hệ thống thu thập **12 BCTC hợp nhất năm đã kiểm toán** (EY, PwC
 - **Self-Correction Loop & Provenance Auto-Tracker (`ket_noi.py`):** Tự sửa lỗi runtime tối đa 2 vòng kèm schema hợp lệ; tự thu thập `(mã, năm, chỉ tiêu)` từ 3 nguồn (NLP ∪ bảng kết quả + ánh xạ tỷ số `ROE`/`ROA` ∪ hằng số AST) để truy vết ngược trang PDF và độ phủ `du/tong`.
 
 ### 4.3. Giao diện Web đa phiên & Phiếu HTML v2 + Grounded NLG Verifier (`app/`, `src/phieu/`)
-- **Web UI đa phiên (`app/man_hinh.py`):** Thread-safe LRU 64 phiên, phản hồi lỗi JSON UTF-8 sạch (không lỗi `latin-1`), chọn bản `v1`/`v2` và chế độ NLP, hiển thị mã Pandas và nguồn PDF.
+- **Web UI đa phiên (`app/man_hinh.py`):** Thread-safe LRU 64 phiên, phản hồi lỗi JSON UTF-8 sạch, warm-up Ollama nền (`VNFIN_OLLAMA_WARMUP=1`), cache phiên an toàn kèm ngữ cảnh (`VNFIN_UI_CACHE=1`), nhãn `Hệ thống hiểu:` (Mã · Năm · Chỉ tiêu · Phép · Đơn vị · Bản), câu kết luận tất định (`tao_cau_chot()`), hiển thị mã Pandas và nguồn PDF.
 - **Phiếu HTML v2 ngoại tuyến & Grounded NLG Verifier (`src/phieu/`):** Thống nhất làm tròn 2 chữ số thập phân và đơn vị (`đồng`, `triệu đồng`, `tỷ đồng`), escape XSS cho `pandas_code`, nhúng JSON snapshot tự chứa. Hàm `verify_commentary_numbers()` đối chiếu mọi con số trong lời nhận xét với bảng kết quả, bảo đảm **0% NLG Hallucination**.
 
 ---
@@ -81,8 +84,24 @@ Thực nghiệm chạy tái lập qua `python scripts/run_eval.py --suite vn_bct
 
 ### Phân tích phát hiện chính
 1. **Chứng minh giá trị của kiến trúc Neuro-Symbolic:** `direct_cot` (`M1`) tuy đạt 70,0% EA nhưng chịu tới **26,0% Hallucination Rate** (tính nhầm/bịa số) và không có mã thực thi kiểm chứng được (`PA = 8,0%`). Ngược lại, toàn bộ nhánh Text-to-Pandas + AST Sandbox giảm Hallucination xuống **0,0%–1,0%** và đạt `0` lỗi runtime.
-2. **Hiệu quả của mô hình 3B Offline & Hybrid:** `qlora_local` (3B) đạt **72,0% EA** (vượt cả `rule` +23 đpt và `direct_cot` +2 đpt). Khi kết hợp thành **`Hybrid` (100% offline, chi phí API = 0)**, hệ thống đạt **77,0% EA** (chỉ kém Cloud LLM `llm_api` 5 đpt) và đạt **Abstention F1 = 0,7805 cao nhất toàn bảng**.
-3. **Kiểm thử tự động & Phiếu v2:** Toàn bộ **98/98 unit & integration test** (`tinh_so`, `hieu_cau`, `phieu`, `training`) đều pass; bộ phiếu thật `v2` đã xuất tại `ban_nop/phieu_that/`.
+2. **Hiệu quả nâng cấp P0+P1 trên `golden_test_100.json` (100% offline `HYBRID_OFFLINE_ONLY=1`, `seed = 42`):**
+   - `rule` (`M0`): **49,0% EA**, `0,0%` Hallucination, Abstention F1 `0,4250`, p50 **`0,35 ms`**, `0` lỗi.
+   - `qlora_local` (`M4`): **72,0% EA**, Hallucination giảm `1,0%` → **`0,0%`**, Abstention F1 tăng `0,7619` → **`0,7907`**, Self-Correction **`8,33%`**, p50 giảm `6.742,59` → **`3.956,14 ms`**.
+   - **`hybrid` (thuần offline):** EA tăng `77,0%` → **`82,0%`** (**ngang bằng Cloud `llm_api` 82,0%**), Hallucination **`0,0%`**, Abstention F1 **`0,8095` cao nhất toàn bảng**, p50 giảm `5.012,63` → **`3.051,62 ms`** (p95 giảm `15.624,31` → **`6.373,58 ms`**), `0` lỗi runtime.
+3. **Thực nghiệm ngoài miền & bộ kiểm tra bổ sung (`danh_gia/*.csv`, `seed = 42`):**
+
+| Bộ đánh giá | Chế độ | Số mẫu | PA / EA (%) | Self-Corr (%) | p50 / p95 (ms) | Lỗi runtime |
+|---|---|---:|---:|---:|---:|---:|
+| **DataBench Lite (dev)** | `llm_api` | 250 | **81,6%** | 0,0 | 10.639,92 / 24.017,98 | 0 |
+| **DataBench Lite (dev)** | `qlora_local` | 250 | **53,6%** | 12,0 | 1.518,78 / 5.011,84 | 39 |
+| **ConvFinQA (dev)** | `llm_api` *(có lịch sử)* | 200 | **68,5%** | **66,67** | 14.695,72 / 35.362,47 | 0 |
+| **ConvFinQA (dev)** | `llm_api_no_history` | 200 | **36,0%** | 0,0 | 10.247,86 / 35.690,73 | 0 |
+| **ConvFinQA (dev)** | `qlora_local` | 200 | **29,0%** | 4,0 | 2.344,09 / 10.452,70 | 50 |
+| **24 câu chấm kín (`ket_qua.csv`)** | `rule` | 24 | **100,0%** (24/24) | 0,0 | — | 0 |
+| **UI v2 quick 32 (sau P0+P1, offline)** | `rule` / `qlora_local` / `hybrid` | 32 | **56,25% / 59,38% / 75,00%** | 0,0 | 0,62 / 4.612,81 / **12,46** | 0 |
+
+   *(Đáng chú ý trên ConvFinQA dev 200 lượt: việc giữ lịch sử đa lượt giúp `llm_api` tăng từ **36,0% → 68,5% (+32,5 đpt)**, còn trên UI v2 quick 32 câu, P0+P1 xóa sạch hallucination `3,12% → 0,0%` và đẩy Abstention F1 của `qlora_local`/`hybrid` lên **`0,8000`**.)*
+4. **Kiểm thử tự động & Phiếu v2:** Toàn bộ **154 unit & integration test** (`src`: 140 với 1 skipped, `app`: 5, `danh_gia`: 9 — 0 fail) đều pass; bộ phiếu thật `v2` đã xuất tại `ban_nop/phieu_that/` và hash System Prompt `M4` khớp 100% (`9e1377d0...`).
 
 ![So sánh Ablation PA / EA / Hallucination](hinh/hinh1_ablation_pa_ea.png)
 ![Đường cong Multi-turn](hinh/hinh2_multiturn_curve.png)
@@ -107,7 +126,7 @@ Tổng hợp từ 69 bản ghi sai của 3 chế độ (`qlora_local`: 28 lỗi,
 
 ## Chương 8. Giới hạn, Đạo đức AI & Hướng phát triển
 
-- **Giới hạn bằng chứng hiện tại:** Bảng Ablation 100 câu và 98 kiểm thử kỹ thuật đã có số đo thật đầy đủ; các hạng mục đánh giá mở rộng gồm **DataBench Lite (250 dev)**, **ConvFinQA `dev`**, **24 câu chấm kín độc lập (`danh_gia/ket_qua.csv`)** và **nghiên cứu dùng thử 2 người (`danh_gia/dung_thu_nguoi_dung.csv`)** đã có hạ tầng sẵn sàng nhưng chưa công bố điểm khi chưa chạy/chấm thật.
+- **Giới hạn bằng chứng hiện tại:** Hệ thống đã hoàn tất số đo thật cho **VN-BCTC 100 câu** (baseline & P0+P1 offline), **DataBench Lite (250 dev)**, **ConvFinQA `dev` (200 lượt)**, **24 câu chấm kín (`24/24 DAT`)**, **UI v2 quick 32 câu**, **VLM Extraction Ablation (48 ô)**, **SFT Audit (50/50)**, **kiểm tay 6/6 trang PDF demo** và **154 unit tests**. Hiện còn **nghiên cứu dùng thử 2 người (`danh_gia/dung_thu_nguoi_dung.csv`)** đang ở khung trống `U1/U2 × A/B` và bước kiểm tra cài sạch trên **máy tính thứ hai** trước giờ nộp cuối.
 - **Giới hạn miền dữ liệu:** Hiện bao phủ 4 doanh nghiệp bán lẻ (`MWG`, `FRT`, `PNJ`, `DGW`), giai đoạn `2023–2025`, phạm vi BCTC hợp nhất năm (8 chỉ tiêu); chưa hỗ trợ BCTC quý, bán niên, báo cáo riêng lẻ hay dữ liệu thị trường thời gian thực (`EPS`, `P/E`, `P/B`).
 - **Đạo đức AI & Khuyến cáo tài chính (ACL Ethics):** Hệ thống là công cụ hỗ trợ tra cứu và sàng lọc định lượng có truy vết nguồn PDF, **không đưa ra khuyến nghị mua/bán hay tư vấn đầu tư**. Mọi mã Python do LLM sinh đều bị cô lập trong AST Security Sandbox 3 lớp, và chế độ `Hybrid/QLoRA` cho phép vận hành 100% ngoại tuyến để bảo vệ dữ liệu tài chính nhạy cảm.
 - **Hướng phát triển (QLoRA Run 2):** Cân bằng lại tập SFT (giảm `can_hoi_lai <= 12%`, bổ sung mẫu tăng trưởng 2 năm, Top-k/ngưỡng số và code-switching Anh–Việt) để kéo `vnfin-3b` 0-shot lên ngang tầm Cloud LLM (`>= 80% EA`) với độ trễ p50 dưới `2s`.

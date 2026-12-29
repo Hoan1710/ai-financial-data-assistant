@@ -20,6 +20,7 @@ from urllib.parse import urlparse
 import requests
 
 from .prompts import (
+    CHI_TIEU_V2,
     PHIEN_BAN_NLP_V2,
     SYSTEM_PROMPT_DIRECT_COT,
     SYSTEM_PROMPT_EXTERNAL_TABLE,
@@ -33,6 +34,22 @@ from .prompts import (
 OLLAMA_HOST_MAC_DINH = "http://127.0.0.1:11434"
 OLLAMA_MODEL_MAC_DINH = "vnfin-3b"
 GEMINI_MODEL_MAC_DINH = "gemini-2.5-flash"
+
+_CONG_THUC_GOI_Y_TEXT: dict[str, str] = {
+    "roe": "ROE (%) = (loi_nhuan_sau_thue / von_chu_so_huu * 100) với von_chu_so_huu > 0 (dùng số dư cuối kỳ)",
+    "roa": "ROA (%) = (loi_nhuan_sau_thue / tong_tai_san * 100) với tong_tai_san > 0 (dùng số dư cuối kỳ)",
+    "bien_lai_gop": "Biên lãi gộp (%) = (loi_nhuan_gop / doanh_thu_thuan * 100) với doanh_thu_thuan > 0",
+    "bien_rong": "Biên ròng (%) = (loi_nhuan_sau_thue / doanh_thu_thuan * 100) với doanh_thu_thuan > 0",
+    "no_tren_vcsh": "Nợ/VCSH (lần) = (no_phai_tra / von_chu_so_huu) với von_chu_so_huu > 0",
+    "ty_trong_ton_kho": "Tỷ trọng tồn kho (%) = (hang_ton_kho / tong_tai_san * 100) với tong_tai_san > 0",
+    "cfo_tren_lnst": "CFO/LNST (lần) = (tien_thuan_hdkd / loi_nhuan_sau_thue) với loi_nhuan_sau_thue > 0",
+    "no_tren_tai_san": "Nợ/TTS (%) = (no_phai_tra / tong_tai_san * 100) với tong_tai_san > 0",
+    "vong_quay_ton_kho": "Vòng quay tồn kho (lần) = (doanh_thu_thuan / hang_ton_kho) với hang_ton_kho > 0",
+}
+
+
+def _la_hybrid_chi_offline() -> bool:
+    return os.getenv("HYBRID_OFFLINE_ONLY", "").strip().lower() in {"1", "true", "yes", "on"}
 OPENAI_MODEL_MAC_DINH = "gpt-4o-mini"
 
 # 5 ví dụ Few-shot hoàn toàn mới cho M3 (không trùng với src/hieu_cau/cau_thu.csv hay các tập test).
@@ -389,6 +406,7 @@ def goi_ollama_chat(
         "model": model_name,
         "stream": False,
         "format": "json",
+        "keep_alive": os.getenv("OLLAMA_KEEP_ALIVE", "30m"),
         "options": {"temperature": 0, "seed": 42, "top_p": 1},
         "messages": messages,
     }
@@ -399,6 +417,32 @@ def goi_ollama_chat(
     resp.raise_for_status()
     data = resp.json()
     return str(((data.get("message") or {}).get("content")) or "")
+
+
+def lam_nong_ollama(
+    *,
+    model: str | None = None,
+    host: str | None = None,
+    timeout: float = 30.0,
+) -> bool:
+    """Nạp sẵn model Ollama vào RAM/VRAM để giảm độ trễ cold-start ở lượt hỏi đầu."""
+    try:
+        base = _chuan_hoa_ollama_host(host)
+        model_name = model or os.getenv("VNFIN_OLLAMA_MODEL") or OLLAMA_MODEL_MAC_DINH
+        if not kiem_tra_ollama_san_sang(host=base, model=model_name):
+            return False
+        payload = {
+            "model": model_name,
+            "messages": [],
+            "keep_alive": os.getenv("OLLAMA_KEEP_ALIVE", "30m"),
+        }
+        with requests.Session() as sess:
+            if _la_loopback(base):
+                sess.trust_env = False
+            resp = sess.post(f"{base}/api/chat", json=payload, timeout=timeout)
+        return resp.status_code == 200
+    except Exception:
+        return False
 
 
 def _goi_gemini(
@@ -602,6 +646,7 @@ def sinh_pandas_llm_api(
     ma_dang_chon: list[str] | None = None,
     lich_su: list[dict[str, Any]] | None = None,
     schema_hint: list[str] | None = None,
+    cong_thuc_goi_y: list[str] | None = None,
     llm_fn: Callable[[str, str], str] | None = None,
 ) -> dict[str, Any]:
     """Chế độ M3 (`llm_api` — Few-shot Text-to-Pandas qua Gemini / OpenAI-compatible API)."""
@@ -616,6 +661,13 @@ def sinh_pandas_llm_api(
         lich_su=lich_su,
         schema_hint=schema_hint,
     )
+    formula_lines = [
+        f"- {_CONG_THUC_GOI_Y_TEXT[f]}"
+        for f in (cong_thuc_goi_y or [])
+        if f in _CONG_THUC_GOI_Y_TEXT
+    ]
+    if formula_lines:
+        user_target = f"{user_target}\nGợi ý công thức dẫn xuất:\n" + "\n".join(formula_lines)
     user_prompt = f"{few_shot_block}\n\n### Yêu cầu thực tế\nUser:\n{user_target}\nAssistant:"
     raw = llm_fn(SYSTEM_PROMPT_QLORA, user_prompt) if callable(llm_fn) else goi_llm_api(
         SYSTEM_PROMPT_QLORA, user_prompt, temperature=0.0
@@ -983,8 +1035,31 @@ def sinh_pandas_bang_ngoai(
 
 
 def _goi_y_sua_syntax(code_cu: str, thong_bao_loi: str, *, tieng_anh: bool = False) -> str:
-    """Tạo gợi ý cụ thể cho lỗi cú pháp (đặc biệt `unterminated string literal`)."""
+    """Tạo gợi ý cụ thể cho lỗi cú pháp và lỗi pivot/KeyError phổ biến."""
     err = str(thong_bao_loi or "")
+    if not tieng_anh:
+        err_low = err.lower()
+        if "duplicate entries" in err_low:
+            return (
+                "\nGợi ý sửa lỗi pivot: `df` chứa nhiều dòng theo `chi_tieu`. "
+                "Hãy lọc `df['chi_tieu'] == '<ten_chi_tieu>'` trước khi `pivot(index='ma', columns='nam', values='gia_tri_dong')`, "
+                "hoặc dùng `pivot(index=['ma', 'nam'], columns='chi_tieu', values='gia_tri_dong')`."
+            )
+        if "keyerror" in err_low:
+            for metric in CHI_TIEU_V2:
+                if metric in err and "pivot(" in code_cu:
+                    return (
+                        f"\nGợi ý sửa lỗi KeyError `{metric}`: `df` ở dạng dọc gồm các cột `['ma', 'nam', 'chi_tieu', 'gia_tri_dong']`. "
+                        f"KHÔNG truyền `values='{metric}'` vào `pivot()`. "
+                        f"Hãy lọc `df['chi_tieu'] == '{metric}'` rồi dùng `pivot(index='ma', columns='nam', values='gia_tri_dong')`."
+                    )
+            m_yr = re.search(r"['\"](202[345])['\"]", err)
+            if m_yr:
+                yr = m_yr.group(1)
+                return (
+                    f"\nGợi ý sửa lỗi KeyError năm `'{yr}'`: cột `nam` có kiểu số nguyên `int`. "
+                    f"Hãy truy cập `piv[{yr}]` thay vì `piv['{yr}']`."
+                )
     if "SyntaxError" not in err:
         return ""
     m = re.search(r"line\s+(\d+)", err)
@@ -1055,7 +1130,9 @@ def sua_code_pandas(
             "Hãy sửa lại hàm `def solve(df):` và trả về ĐÚNG 1 đối tượng JSON `nlp-v2.0` hợp lệ."
         )
     check_ollama = ollama_ready_fn or kiem_tra_ollama_san_sang
-    has_cloud = bool(os.getenv("GEMINI_API_KEY") or os.getenv("OPENAI_API_KEY"))
+    has_cloud = (not _la_hybrid_chi_offline()) and bool(
+        os.getenv("GEMINI_API_KEY") or os.getenv("OPENAI_API_KEY")
+    )
     chat_msgs = [
         {"role": "system", "content": sys_prompt},
         {"role": "user", "content": user_prompt},

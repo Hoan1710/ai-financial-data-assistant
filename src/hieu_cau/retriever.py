@@ -29,6 +29,20 @@ _EXTRA_ALLOWED_UPPER = frozenset({
 
 MODEL_EMBEDDING_MAC_DINH = "intfloat/multilingual-e5-small"
 NGUONG_OOS_MAC_DINH = 0.86
+NAM_MAC_DINH: tuple[int, ...] = (2023, 2024, 2025)
+_MULTI_YEAR_PHRASES: tuple[str, ...] = (
+    "tat ca cac nam",
+    "qua cac nam",
+    "cac nam",
+    "nhieu nam",
+    "3 nam",
+    "ba nam",
+    "giai doan",
+    "chuoi nam",
+    "dien bien",
+    "moi nam",
+    "tung nam",
+)
 
 # Mô tả giàu ngữ nghĩa cho đủ 8 chỉ tiêu v2 (fallback an toàn nếu data/danh_muc.csv chưa cập nhật).
 CHI_TIEU_V2_MO_TA: dict[str, dict[str, Any]] = {
@@ -379,6 +393,8 @@ class SchemaRetriever:
         ma_hop_le: list[str] | tuple[str, ...] = MA_MAC_DINH,
         *,
         chi_tieu_ngu_canh: list[str] | None = None,
+        nam_hop_le: tuple[int, ...] = NAM_MAC_DINH,
+        co_nam_ngu_canh: bool = False,
     ) -> dict[str, Any]:
         """Truy xuất Top-k chỉ tiêu liên quan kèm kiểm tra Abstention."""
         t0 = time.perf_counter()
@@ -456,6 +472,28 @@ class SchemaRetriever:
                 "backend_embedding": self.backend_embedding,
                 "thoi_gian_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             }
+
+        # 3c. Kiểm tra năm nằm ngoài phạm vi dữ liệu hỗ trợ (vd. 2021, 2022, 2026)
+        nam_trong_cau = [int(y) for y in re.findall(r"\b(?:19|20)\d{2}\b", text_norm)]
+        if nam_hop_le:
+            valid_years = set(int(y) for y in nam_hop_le)
+            nam_ngoai = sorted({y for y in nam_trong_cau if y not in valid_years})
+            if nam_ngoai:
+                return {
+                    "trang_thai": "ngoai_pham_vi",
+                    "truong_can_lam_ro": [],
+                    "thong_diep": (
+                        f"Năm {', '.join(str(y) for y in nam_ngoai)} nằm ngoài phạm vi dữ liệu hỗ trợ "
+                        f"(hiện có BCTC hợp nhất kiểm toán giai đoạn {min(valid_years)}–{max(valid_years)})."
+                    ),
+                    "chi_tieu_lien_quan": [],
+                    "diem_chi_tieu": {},
+                    "cong_thuc_goi_y": [],
+                    "ma_nhan_dien": ma_trong_cau,
+                    "oos_score": round(oos_score, 4),
+                    "backend_embedding": self.backend_embedding,
+                    "thoi_gian_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                }
 
         # 4. Kiểm tra mơ hồ ("lãi"/"lợi nhuận" đứng riêng; phân biệt rõ "lãi" với "lại"!)
         co_dau_tv = any(ord(ch) > 127 for ch in cau_hoi)
@@ -544,6 +582,22 @@ class SchemaRetriever:
                 "thoi_gian_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             }
 
+        # 6b. Kiểm tra thiếu năm (không tự đoán năm nếu không nêu rõ, không có cụm nhiều năm và không kế thừa từ ngữ cảnh)
+        if not nam_trong_cau and not co_nam_ngu_canh and not _co_cum(text_norm, _MULTI_YEAR_PHRASES):
+            nam_ds_str = ", ".join(str(y) for y in nam_hop_le) if nam_hop_le else "2023, 2024, 2025"
+            return {
+                "trang_thai": "can_hoi_lai",
+                "truong_can_lam_ro": ["nam"],
+                "thong_diep": f"Bạn muốn xem số liệu cho năm nào ({nam_ds_str})?",
+                "chi_tieu_lien_quan": top_metrics,
+                "diem_chi_tieu": {k: diem_tong[k] for k in top_metrics},
+                "cong_thuc_goi_y": cong_thuc,
+                "ma_nhan_dien": ma_trong_cau,
+                "oos_score": round(oos_score, 4),
+                "backend_embedding": self.backend_embedding,
+                "thoi_gian_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+            }
+
         return {
             "trang_thai": "san_sang",
             "truong_can_lam_ro": [],
@@ -581,6 +635,8 @@ def truy_xuat_schema(
     *,
     use_embedding: bool | None = None,
     tau_oos: float = NGUONG_OOS_MAC_DINH,
+    nam_hop_le: tuple[int, ...] = NAM_MAC_DINH,
+    co_nam_ngu_canh: bool = False,
 ) -> dict[str, Any]:
     """Hàm tiện ích gọi singleton retriever."""
     return lay_retriever(use_embedding=use_embedding, tau_oos=tau_oos).truy_xuat(
@@ -588,6 +644,8 @@ def truy_xuat_schema(
         ma_dang_chon=ma_dang_chon,
         top_k=top_k,
         ma_hop_le=ma_hop_le,
+        nam_hop_le=nam_hop_le,
+        co_nam_ngu_canh=co_nam_ngu_canh,
     )
 
 

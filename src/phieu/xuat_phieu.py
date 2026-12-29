@@ -251,6 +251,14 @@ def tao_html(ket_qua, cau_hoi="", *, luc_xuat=None):
         ]
 
     cac_ma_yc = yc.get("cac_ma") or (yc.get("pham_vi_su_dung") or {}).get("ma") or []
+    raw_ct_yc = yc.get("chi_tieu") or (yc.get("pham_vi_su_dung") or {}).get("chi_tieu") or []
+    if isinstance(raw_ct_yc, str):
+        chi_tieu_yc = [raw_ct_yc]
+    elif isinstance(raw_ct_yc, list):
+        chi_tieu_yc = [str(c) for c in raw_ct_yc if c]
+    else:
+        chi_tieu_yc = []
+    nhan_ct_yc = [TEN_CHI_TIEU.get(c, c) for c in chi_tieu_yc]
     nam_hien = (
         f"{yc['nam_goc']} → {yc.get('nam', '')}"
         if yc.get("nam_goc")
@@ -266,7 +274,8 @@ def tao_html(ket_qua, cau_hoi="", *, luc_xuat=None):
         tieu_de=_e(cau_hoi or yc.get("phep_tinh", "Câu hỏi cần làm rõ")),
         pham_vi=_e(
             f"Mã đã chọn: {', '.join(cac_ma_yc) or 'Chưa xác định'} | Năm: {nam_hien}"
-            f" | Báo cáo hợp nhất năm | Bản dữ liệu: {k.get('ban_du_lieu', '')} | Đơn vị hiển thị: {ten_dv}"
+            + (f" | Chỉ tiêu: {', '.join(nhan_ct_yc)}" if nhan_ct_yc else "")
+            + f" | Báo cáo hợp nhất năm | Bản dữ liệu: {k.get('ban_du_lieu', '')} | Đơn vị hiển thị: {ten_dv}"
         ),
         thoi_gian=_e(f"Xuất: {_gio(luc_xuat):%d/%m/%Y %H:%M:%S} (UTC+07:00) | Tính lúc (UTC): {k.get('thoi_diem_utc', '')}"),
         minh_hoa=(

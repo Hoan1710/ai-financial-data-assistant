@@ -516,6 +516,7 @@ def chay_suite_vn_bctc(
         da_chay = _doc_jsonl_da_chay(log_path) if resume else {}
         open_mode = "a" if resume and log_path.is_file() else "w"
         ket_qua_mode: list[dict[str, Any]] = []
+        conv_history_by_id: dict[str, list[dict[str, Any]]] = {}
 
         with log_path.open(open_mode, encoding="utf-8") as log_f:
             for item in items:
@@ -523,6 +524,22 @@ def chay_suite_vn_bctc(
                 if resume and item_id in da_chay:
                     ket_qua_mode.append(da_chay[item_id])
                     continue
+
+                conv_id = str(item.get("conversation_id") or "").strip()
+                raw_lich_su = item.get("lich_su")
+                has_structured_ls = isinstance(raw_lich_su, list) and any(
+                    isinstance(t, dict)
+                    and any(k in t for k in ("cau_hoi_viet_lai", "ma_ket_qua", "ma_da_xet"))
+                    for t in raw_lich_su
+                )
+                eff_lich_su = raw_lich_su
+                if (
+                    conv_id
+                    and int(item.get("turn") or 1) > 1
+                    and not has_structured_ls
+                    and conv_history_by_id.get(conv_id)
+                ):
+                    eff_lich_su = conv_history_by_id[conv_id][-4:]
 
                 t0 = time.perf_counter()
                 loi_str: str | None = None
@@ -534,7 +551,7 @@ def chay_suite_vn_bctc(
                         nguon,
                         ten_ban,
                         ma_dang_chon=item.get("ma_dang_chon"),
-                        lich_su=item.get("lich_su"),
+                        lich_su=eff_lich_su,
                         yeu_cau_truoc=item.get("yeu_cau_truoc"),
                         bat_dau_lai=item.get("bat_dau_lai", False),
                         che_do=mode,
@@ -543,6 +560,49 @@ def chay_suite_vn_bctc(
                         use_subprocess=use_subprocess,
                     )
                     ket_qua = res["ket_qua"]
+                    if (
+                        conv_id
+                        and ket_qua.get("trang_thai") in {"tra_loi", "thieu_du_lieu", "khong_du_dieu_kien"}
+                    ):
+                        hieu_c = res.get("hieu_cau") or {}
+                        pv = hieu_c.get("pham_vi_su_dung") if isinstance(hieu_c.get("pham_vi_su_dung"), dict) else {}
+                        yc_r = hieu_c.get("yeu_cau") if isinstance(hieu_c.get("yeu_cau"), dict) else {}
+                        bang_r = ket_qua.get("bang") or []
+                        sl_dung = ket_qua.get("so_lieu_da_dung") or []
+                        ma_kq = list(dict.fromkeys(
+                            str(r.get("ma")).strip().upper()
+                            for r in bang_r
+                            if isinstance(r, dict) and r.get("ma")
+                        ))
+                        ma_dx = list(yc_r.get("ma") or pv.get("ma") or [])
+                        if not ma_dx:
+                            ma_dx = list(dict.fromkeys(
+                                [str(r.get("ma")).strip().upper() for r in sl_dung if isinstance(r, dict) and r.get("ma")]
+                                or ma_kq
+                                or [str(m).strip().upper() for m in (item.get("ma_dang_chon") or []) if str(m).strip()]
+                            ))
+                        nam_dx = (
+                            [n for n in (yc_r.get("nam_goc"), yc_r.get("nam")) if n is not None]
+                            if yc_r
+                            else list(pv.get("nam") or [])
+                        )
+                        if not nam_dx:
+                            nam_dx = list(dict.fromkeys(
+                                int(r["nam"]) for r in sl_dung if isinstance(r, dict) and str(r.get("nam", "")).isdigit()
+                            ))
+                        ct_dx = list(yc_r.get("chi_tieu") or pv.get("chi_tieu") or [])
+                        if not ct_dx:
+                            ct_dx = list(dict.fromkeys(
+                                str(r["chi_tieu"]) for r in sl_dung if isinstance(r, dict) and r.get("chi_tieu")
+                            ))
+                        conv_history_by_id.setdefault(conv_id, []).append({
+                            "cau_hoi_viet_lai": str(ket_qua.get("cau_hoi_viet_lai") or hieu_c.get("cau_hoi_viet_lai") or item["cau_hoi"]),
+                            "ma_da_xet": ma_dx,
+                            "ma_ket_qua": ma_kq,
+                            "nam": nam_dx,
+                            "chi_tieu": ct_dx,
+                        })
+                        conv_history_by_id[conv_id] = conv_history_by_id[conv_id][-4:]
                     diem = _cham_mau_vn_bctc(
                         item,
                         ket_qua,

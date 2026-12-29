@@ -198,6 +198,23 @@ def verify_commentary_numbers(cac_cau: list[str], ket_qua: dict[str, Any]) -> di
     }
 
 
+GHI_CHU_QUY_UOC_CUOI_KY = (
+    "Quy ước: ROE và ROA tính theo Vốn chủ sở hữu / Tổng tài sản cuối kỳ năm tài chính."
+)
+
+
+def co_ty_so_cuoi_ky(ket_qua: dict[str, Any]) -> bool:
+    """Kiểm tra bảng kết quả có chứa cột ROE hoặc ROA hay không."""
+    bang = ket_qua.get("bang") or []
+    for row in bang:
+        if not isinstance(row, dict):
+            continue
+        for k in row:
+            if re.search(r"(?:^|_)(?:roe|roa)(?:_|$)", str(k).lower()):
+                return True
+    return False
+
+
 def tao_nhan_xet(ket_qua: dict[str, Any]) -> list[str]:
     """Trả list[str] dùng chung cho màn hình và phiếu; giữ nguyên đầu vào."""
     trang_thai = ket_qua.get("trang_thai")
@@ -284,6 +301,8 @@ def tao_nhan_xet(ket_qua: dict[str, Any]) -> list[str]:
             cau.append("Đã kiểm tra đủ các mã đã chọn, không có mã thỏa điều kiện.")
         else:
             cau.append("Chưa đủ cơ sở để kết luận không có mã thỏa điều kiện.")
+    if co_ty_so_cuoi_ky(ket_qua) and GHI_CHU_QUY_UOC_CUOI_KY not in cau:
+        cau.append(GHI_CHU_QUY_UOC_CUOI_KY)
     return cau
 
 

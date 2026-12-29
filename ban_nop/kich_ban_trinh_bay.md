@@ -16,9 +16,9 @@
    - Demo sống trên `python -m app.man_hinh` (chọn bản `v2`, chế độ `hybrid`): hỏi *"ROE của DGW năm 2025 là bao nhiêu?"*, hỏi nối tiếp *"Còn năm 2024 thì sao?"*, và thử 1 câu mơ hồ (*"MWG năm 2025 lãi bao nhiêu?"*) để thấy cơ chế hỏi lại an toàn.
 
 4. **Nguyễn Tiến Hưởng · 5:30–7:30 · Slide 5–6 (Thực nghiệm Ablation & Robustness):**
-   - Trình bày bảng Ablation 100 câu (`seed = 42`): `M1 Direct CoT` bị **26,0% Hallucination**, trong khi nhánh Neuro-Symbolic chỉ `0–1%`; `M4 QLoRA 3B offline` đạt **72,0% EA**, **`Hybrid` offline đạt 77,0% EA & Abstention F1 = 0,7805 cao nhất**, `M3 LLM API` đạt **82,0% EA**.
-   - Trình bày độ bền ngôn ngữ (TV chuẩn / Không dấu / Code-switching) và đối chiếu số thật DGW 2025 (`554,90` tỷ / `−42,39` tỷ) & PNJ 2023–2024 (biên giảm `0,64` đpt).
+   - Trình bày bảng Ablation 100 câu (`seed = 42`): `M1 Direct CoT` bị **26,0% Hallucination**, trong khi sau P0+P1 nhánh offline đạt **0,0% Hallucination** (`M4 QLoRA 3B`: **72,0% EA**, **`Hybrid` thuần offline `HYBRID_OFFLINE_ONLY=1`: 82,0% EA — ngang Cloud `M3` & Abstention F1 = 0,8095 cao nhất**).
+   - Nêu kết quả ngoài miền (`DataBench Lite 250 dev`: `81,6%` / `53,6%`; `ConvFinQA 200 dev`: `36,0% → 68,5%` nhờ lịch sử; **24/24 câu kín `DAT`**) và UI v2 quick 32 câu (`Hybrid`: **75,0% EA**, p50 **12,46 ms**).
 
 5. **Đỗ Duy Hưng · 7:30–9:30 · Slide 7–8 (Phiếu HTML v2, Error Taxonomy & Kết luận):**
-   - Tắt server, mở phiếu HTML v2 ngoại tuyến trong `ban_nop/phieu_that/` cho thấy mã Pandas đã escape XSS, đơn vị chuẩn 2 chữ số, JSON snapshot và **Grounded NLG Verifier (`0%` NLG Hallucination)**; nêu mốc **98/98 unit test pass**.
-   - Tóm tắt **69 lỗi thật** trong `ban_nop/error_taxonomy.csv`, nêu trung thực các giới hạn hiện tại và cam kết đạo đức AI (**không khuyến nghị đầu tư**).
+   - Tắt server, mở phiếu HTML v2 ngoại tuyến trong `ban_nop/phieu_that/` cho thấy mã Pandas đã escape XSS, đơn vị chuẩn 2 chữ số, nhãn `Hệ thống hiểu:`, ghi chú quy ước **ROE/ROA cuối kỳ**, câu chốt tất định và **Grounded NLG Verifier (`0%` NLG Hallucination)**; nêu mốc **154 unit & integration test (153 pass, 1 skipped, 0 fail)**.
+   - Tóm tắt **69 lỗi thật** trong `ban_nop/error_taxonomy.csv`, nêu trung thực các giới hạn còn lại (dùng thử 2 người & kiểm máy thứ hai) và cam kết đạo đức AI (**không khuyến nghị đầu tư**).

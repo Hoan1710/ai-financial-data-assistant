@@ -6,6 +6,8 @@ from collections import OrderedDict
 from copy import deepcopy
 import csv
 from datetime import datetime, timezone
+import json
+import os
 from pathlib import Path
 import threading
 from typing import Any
@@ -213,6 +215,7 @@ class PhienLamViec:
         self.lich_su_luot: dict[int, dict[str, Any]] = {}
         self._bo_dem_ban: dict[str, tuple[Any, Any, list[str]]] = {}
         self.tai_lieu_da_tai: OrderedDict[str, TaiLieuDaTai] = OrderedDict()
+        self._cache_ket_qua: dict[tuple[Any, ...], dict[str, Any]] = {}
 
     def _nap_ban_goc(self, ban_du_lieu: str) -> tuple[Any, Any, list[str]]:
         if ban_du_lieu in self._bo_dem_ban:
@@ -304,6 +307,7 @@ class PhienLamViec:
                 self.ban_hien_tai = ban_chon
                 self.yeu_cau_truoc = None
                 self.lich_su_hoi_thoai.clear()
+                self._cache_ket_qua.clear()
 
             so_lieu, _, ma_hop_le = self._nap_ban(ban_chon)
             co_ngu_canh = self.yeu_cau_truoc is not None or bool(self.lich_su_hoi_thoai)
@@ -384,6 +388,7 @@ class PhienLamViec:
         )
         with self._lock:
             self.tai_lieu_da_tai[doc.doc_id] = doc
+            self._cache_ket_qua.clear()
             if self.ban_hien_tai == "MINH_HOA_v1":
                 self.ban_hien_tai = self.ban_mac_dinh
         return {
@@ -415,6 +420,7 @@ class PhienLamViec:
                 chi_tieu_cap_nhat=chi_tieu,
                 don_vi_nhap=don_vi_nhap,
             )
+            self._cache_ket_qua.clear()
             tom_tat = doc.tom_tat_json()
         return {
             "ok": True,
@@ -429,6 +435,7 @@ class PhienLamViec:
             if key not in self.tai_lieu_da_tai:
                 raise ValueError(f"Không tìm thấy tài liệu '{doc_id}'.")
             del self.tai_lieu_da_tai[key]
+            self._cache_ket_qua.clear()
             if not self.tai_lieu_da_tai and self.ban_hien_tai == "TAI_LIEU_RIENG":
                 self.ban_hien_tai = self.ban_mac_dinh
         return {
@@ -445,6 +452,7 @@ class PhienLamViec:
         with self._lock:
             self.yeu_cau_truoc = None
             self.lich_su_hoi_thoai.clear()
+            self._cache_ket_qua.clear()
             return {"ok": True, "co_ngu_canh_truoc": False, "so_luot_ngu_canh": 0}
 
     def khoi_phuc_ngu_canh(
@@ -488,6 +496,7 @@ class PhienLamViec:
                 self.ban_hien_tai = ban_dung
                 self.yeu_cau_truoc = None
                 self.lich_su_hoi_thoai.clear()
+                self._cache_ket_qua.clear()
 
             so_lieu, nguon, ma_hop_le = self._nap_ban(ban_dung)
             cac_ma_hop_le_set = set(ma_hop_le)
@@ -500,84 +509,115 @@ class PhienLamViec:
             if bat_dau_lai:
                 self.yeu_cau_truoc = None
                 self.lich_su_hoi_thoai.clear()
+                self._cache_ket_qua.clear()
 
             yeu_cau_truoc_snap = deepcopy(self.yeu_cau_truoc)
             lich_su_snap = deepcopy(self.lich_su_hoi_thoai)
             docs_snap = list(self.tai_lieu_da_tai.values())
 
-        cau_hoi_xu_ly, doc_lien_quan, nhac_tai_lieu = chuan_hoa_cau_hoi_tai_lieu(cau_hoi, docs_snap)
-        docs_theo_pham_vi = [
-            d for d in docs_snap
-            if not ds_ma_chon or d.ma_ck in ds_ma_chon or (doc_lien_quan and d.doc_id == doc_lien_quan.doc_id)
-        ] or docs_snap
+            dung_cache = (
+                not bat_dau_lai
+                and os.getenv("VNFIN_UI_CACHE", "1").strip().lower() not in {"0", "false", "no", "off"}
+            )
+            docs_sig = tuple(
+                (d.doc_id, d.ma_ck, len(d.bctc_cells), getattr(d, "nam_chinh", None))
+                for d in docs_snap
+            )
+            cache_key = (
+                ban_dung,
+                che_do,
+                " ".join(cau_hoi.split()).lower(),
+                tuple(ds_ma_chon),
+                docs_sig,
+                json.dumps(lich_su_snap, ensure_ascii=False, sort_keys=True),
+                json.dumps(yeu_cau_truoc_snap, ensure_ascii=False, sort_keys=True),
+            )
+            cached = deepcopy(self._cache_ket_qua.get(cache_key)) if dung_cache else None
 
-        phan_hoi: dict[str, Any] | None = None
+        if cached is not None:
+            phan_hoi = cached
+        else:
+            cau_hoi_xu_ly, doc_lien_quan, nhac_tai_lieu = chuan_hoa_cau_hoi_tai_lieu(cau_hoi, docs_snap)
+            docs_theo_pham_vi = [
+                d for d in docs_snap
+                if not ds_ma_chon or d.ma_ck in ds_ma_chon or (doc_lien_quan and d.doc_id == doc_lien_quan.doc_id)
+            ] or docs_snap
 
-        # Nhánh A: Tài liệu tổng quát (không phải BCTC 8 chỉ tiêu) hoặc câu hỏi trực tiếp về văn bản/tóm tắt/ý kiến kiểm toán
-        if docs_snap and ban_dung != "MINH_HOA_v1":
-            if (
-                so_lieu.empty
-                or (doc_lien_quan is not None and not doc_lien_quan.bctc_cells)
-                or la_cau_hoi_noi_dung_tai_lieu(cau_hoi)
-            ):
-                target_docs = [doc_lien_quan] if doc_lien_quan is not None else docs_theo_pham_vi
-                phan_hoi = tra_loi_tren_tai_lieu_bat_ky(
-                    cau_hoi,
-                    target_docs,
-                    ban_du_lieu=ban_dung,
-                    lich_su=lich_su_snap,
-                )
+            phan_hoi = None
 
-        # Nhánh B: Luồng Neuro-Symbolic Pandas AST Sandbox chuẩn (hỗ trợ cả mã mới tải lên & offline fallback)
-        if phan_hoi is None:
-            xu_ly_v2 = getattr(tinh_so, "xu_ly_cau_hoi_v2", None)
-            if callable(xu_ly_v2):
-                nam_hop_le = sorted({int(x) for x in so_lieu["nam"].dropna().tolist()}) if not so_lieu.empty else [2025]
-                router_ho_tro = tao_bo_dinh_tuyen_ho_tro_tai_lieu(
-                    dinh_tuyen_mac_dinh,
-                    nam_hop_le=nam_hop_le,
-                )
-                phan_hoi = xu_ly_v2(
-                    cau_hoi_xu_ly,
-                    so_lieu,
-                    nguon,
-                    ban_dung,
-                    ma_dang_chon=ds_ma_chon,
-                    lich_su=lich_su_snap,
-                    yeu_cau_truoc=yeu_cau_truoc_snap,
-                    bat_dau_lai=bat_dau_lai,
-                    ma_hop_le=ma_hop_le,
-                    che_do=che_do,
-                    bo_dinh_tuyen_fn=router_ho_tro,
-                )
-            else:
-                phan_hoi = xu_ly_cau_hoi(
-                    cau_hoi_xu_ly,
-                    so_lieu,
-                    nguon,
-                    ban_dung,
-                    ma_dang_chon=ds_ma_chon,
-                    yeu_cau_truoc=yeu_cau_truoc_snap,
-                    bat_dau_lai=bat_dau_lai,
-                    ma_hop_le=ma_hop_le,
-                )
+            # Nhánh A: Tài liệu tổng quát (không phải BCTC 8 chỉ tiêu) hoặc câu hỏi trực tiếp về văn bản/tóm tắt/ý kiến kiểm toán
+            if docs_snap and ban_dung != "MINH_HOA_v1":
+                if (
+                    so_lieu.empty
+                    or (doc_lien_quan is not None and not doc_lien_quan.bctc_cells)
+                    or la_cau_hoi_noi_dung_tai_lieu(cau_hoi)
+                ):
+                    target_docs = [doc_lien_quan] if doc_lien_quan is not None else docs_theo_pham_vi
+                    phan_hoi = tra_loi_tren_tai_lieu_bat_ky(
+                        cau_hoi,
+                        target_docs,
+                        ban_du_lieu=ban_dung,
+                        lich_su=lich_su_snap,
+                    )
 
-            # Nhánh C: Nếu người dùng đang hỏi về chỉ tiêu/thông tin ngoài 8 chỉ tiêu cố định nhưng có thật trong tài liệu đã tải lên
-            if (
-                docs_snap
-                and ban_dung != "MINH_HOA_v1"
-                and phan_hoi["ket_qua"].get("trang_thai") in {"ngoai_pham_vi", "hoi_lai"}
-                and (nhac_tai_lieu or doc_lien_quan is not None or ban_dung == "TAI_LIEU_RIENG")
-            ):
-                target_docs = [doc_lien_quan] if doc_lien_quan is not None else docs_theo_pham_vi
-                phan_hoi_doc = tra_loi_tren_tai_lieu_bat_ky(
-                    cau_hoi,
-                    target_docs,
-                    ban_du_lieu=ban_dung,
-                    lich_su=lich_su_snap,
-                )
-                if phan_hoi_doc is not None:
-                    phan_hoi = phan_hoi_doc
+            # Nhánh B: Luồng Neuro-Symbolic Pandas AST Sandbox chuẩn (hỗ trợ cả mã mới tải lên, năm động & offline fallback)
+            if phan_hoi is None:
+                xu_ly_v2 = getattr(tinh_so, "xu_ly_cau_hoi_v2", None)
+                if callable(xu_ly_v2):
+                    nam_hop_le = sorted({int(x) for x in so_lieu["nam"].dropna().tolist()}) if not so_lieu.empty else [2025]
+                    router_ho_tro = tao_bo_dinh_tuyen_ho_tro_tai_lieu(
+                        dinh_tuyen_mac_dinh,
+                        nam_hop_le=nam_hop_le,
+                    )
+                    phan_hoi = xu_ly_v2(
+                        cau_hoi_xu_ly,
+                        so_lieu,
+                        nguon,
+                        ban_dung,
+                        ma_dang_chon=ds_ma_chon,
+                        lich_su=lich_su_snap,
+                        yeu_cau_truoc=yeu_cau_truoc_snap,
+                        bat_dau_lai=bat_dau_lai,
+                        ma_hop_le=ma_hop_le,
+                        che_do=che_do,
+                        bo_dinh_tuyen_fn=router_ho_tro,
+                    )
+                else:
+                    phan_hoi = xu_ly_cau_hoi(
+                        cau_hoi_xu_ly,
+                        so_lieu,
+                        nguon,
+                        ban_dung,
+                        ma_dang_chon=ds_ma_chon,
+                        yeu_cau_truoc=yeu_cau_truoc_snap,
+                        bat_dau_lai=bat_dau_lai,
+                        ma_hop_le=ma_hop_le,
+                    )
+
+                # Nhánh C: Nếu người dùng đang hỏi về chỉ tiêu/thông tin ngoài 8 chỉ tiêu cố định nhưng có thật trong tài liệu đã tải lên
+                if (
+                    docs_snap
+                    and ban_dung != "MINH_HOA_v1"
+                    and phan_hoi["ket_qua"].get("trang_thai") in {"ngoai_pham_vi", "hoi_lai"}
+                    and (nhac_tai_lieu or doc_lien_quan is not None or ban_dung == "TAI_LIEU_RIENG")
+                ):
+                    target_docs = [doc_lien_quan] if doc_lien_quan is not None else docs_theo_pham_vi
+                    phan_hoi_doc = tra_loi_tren_tai_lieu_bat_ky(
+                        cau_hoi,
+                        target_docs,
+                        ban_du_lieu=ban_dung,
+                        lich_su=lich_su_snap,
+                    )
+                    if phan_hoi_doc is not None:
+                        phan_hoi = phan_hoi_doc
+
+            if dung_cache and (phan_hoi.get("ket_qua") or {}).get("trang_thai") in {
+                "tra_loi", "thieu_du_lieu", "khong_du_dieu_kien", "hoi_lai", "ngoai_pham_vi",
+            }:
+                with self._lock:
+                    if len(self._cache_ket_qua) >= 32:
+                        self._cache_ket_qua.pop(next(iter(self._cache_ket_qua)))
+                    self._cache_ket_qua[cache_key] = deepcopy(phan_hoi)
 
         hieu_cau = phan_hoi["hieu_cau"]
         ket_qua = phan_hoi["ket_qua"]

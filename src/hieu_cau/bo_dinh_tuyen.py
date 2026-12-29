@@ -12,10 +12,11 @@ from typing import Any, Callable
 
 from .doc_cau_hoi import MA_MAC_DINH, _chuan_hoa, doc_cau_hoi
 from .prompts import PHIEN_BAN_NLP_V2
-from .retriever import NGUONG_OOS_MAC_DINH, lay_retriever
+from .retriever import NAM_MAC_DINH, NGUONG_OOS_MAC_DINH, lay_retriever
 from .sinh_pandas import (
     OLLAMA_HOST_MAC_DINH,
     OLLAMA_MODEL_MAC_DINH,
+    _la_hybrid_chi_offline,
     kiem_tra_ollama_san_sang,
     sinh_direct_cot,
     sinh_pandas_llm_api,
@@ -193,6 +194,7 @@ def dinh_tuyen(
     che_do: str = "hybrid",
     ma_hop_le: list[str] | tuple[str, ...] = MA_MAC_DINH,
     *,
+    nam_hop_le: list[int] | tuple[int, ...] = NAM_MAC_DINH,
     use_embedding: bool | None = None,
     tau_oos: float = NGUONG_OOS_MAC_DINH,
     so_lieu_csv: str | None = None,
@@ -301,12 +303,22 @@ def dinh_tuyen(
         if rw_res.get("da_viet_lai") and history_eff
         else None
     )
+    co_nam_ctx = bool(
+        rw_res.get("da_viet_lai")
+        and history_eff
+        and (
+            history_eff[-1].get("nam")
+            or re.search(r"\b20\d{2}\b", str(history_eff[-1].get("content") or ""))
+        )
+    )
     ret_res = retriever.truy_xuat(
         cau_viet_lai,
         ma_dang_chon=ma_chon,
         top_k=4,
         ma_hop_le=ma_hop_le_tuple,
         chi_tieu_ngu_canh=chi_tieu_ctx,
+        nam_hop_le=tuple(int(y) for y in nam_hop_le) if nam_hop_le else (),
+        co_nam_ngu_canh=co_nam_ctx,
     )
     retriever_ms = float(ret_res.get("thoi_gian_ms") or 0.0)
     if ret_res["trang_thai"] in {"can_hoi_lai", "ngoai_pham_vi"}:
@@ -323,6 +335,7 @@ def dinh_tuyen(
         )
 
     schema_hint = list(ret_res.get("chi_tieu_lien_quan") or [])
+    cong_thuc_hint = list(ret_res.get("cong_thuc_goi_y") or [])
     ma_cho_llm = list(ret_res.get("ma_nhan_dien") or []) or ma_chon
     cac_nam_trong_cau = set(re.findall(r"\b20\d{2}\b", cau_viet_lai))
 
@@ -361,6 +374,7 @@ def dinh_tuyen(
             ma_dang_chon=ma_cho_llm,
             lich_su=history_eff,
             schema_hint=schema_hint,
+            cong_thuc_goi_y=cong_thuc_hint,
             llm_fn=llm_fn,
         )
         generator_ms = (time.perf_counter() - t_gen) * 1000.0
@@ -390,7 +404,8 @@ def dinh_tuyen(
             out, rewriter_ms=rewriter_ms, retriever_ms=retriever_ms, generator_ms=generator_ms, t0=t0
         )
 
-    # `hybrid`: ưu tiên M4 (`qlora_local`), tự động fallback sang M3 (`llm_api`) nếu Ollama tắt/thiếu model/lỗi.
+    # `hybrid`: ưu tiên M4 (`qlora_local`), tự động fallback sang M3 (`llm_api`) nếu được phép (không bật HYBRID_OFFLINE_ONLY).
+    chi_offline = _la_hybrid_chi_offline()
     t_gen = time.perf_counter()
     if ollama_fn is not None or check_ollama():
         try:
@@ -403,17 +418,27 @@ def dinh_tuyen(
                 llm_fn=ollama_fn,
             )
         except Exception:
-            if llm_fn is not None or os.getenv("GEMINI_API_KEY") or os.getenv("OPENAI_API_KEY"):
+            if (not chi_offline) and (
+                llm_fn is not None or os.getenv("GEMINI_API_KEY") or os.getenv("OPENAI_API_KEY")
+            ):
                 out = sinh_pandas_llm_api(
                     cau_hoi,
                     cau_viet_lai,
                     ma_dang_chon=ma_cho_llm,
                     lich_su=history_eff,
                     schema_hint=schema_hint,
+                    cong_thuc_goi_y=cong_thuc_hint,
                     llm_fn=llm_fn,
                 )
             else:
                 raise
+    elif chi_offline:
+        host = os.getenv("OLLAMA_HOST", OLLAMA_HOST_MAC_DINH)
+        model = os.getenv("VNFIN_OLLAMA_MODEL", OLLAMA_MODEL_MAC_DINH)
+        raise RuntimeError(
+            f"HYBRID_OFFLINE_ONLY=1 đang bật nhưng Ollama chưa sẵn sàng tại {host} (model '{model}'). "
+            "Không chuyển sang Cloud API."
+        )
     else:
         out = sinh_pandas_llm_api(
             cau_hoi,
@@ -421,6 +446,7 @@ def dinh_tuyen(
             ma_dang_chon=ma_cho_llm,
             lich_su=history_eff,
             schema_hint=schema_hint,
+            cong_thuc_goi_y=cong_thuc_hint,
             llm_fn=llm_fn,
         )
     generator_ms = (time.perf_counter() - t_gen) * 1000.0

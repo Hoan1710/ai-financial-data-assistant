@@ -705,5 +705,105 @@ class TestExternalTablePandas(unittest.TestCase):
         self.assertEqual(thuc_thi_sandbox(fixed["pandas_code"], df_ext), [{"gia_tri": 125}])
 
 
+class TestP0P1Upgrades(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.retriever = SchemaRetriever(use_embedding=False)
+
+    def test_missing_year_asks_back_and_multiyear_passes(self):
+        missing = self.retriever.truy_xuat("Nợ phải trả của Thế Giới Di Động là bao nhiêu?")
+        self.assertEqual(missing["trang_thai"], "can_hoi_lai")
+        self.assertEqual(missing["truong_can_lam_ro"], ["nam"])
+
+        multi = self.retriever.truy_xuat("Diễn biến ROE của MWG qua 3 năm?")
+        self.assertEqual(multi["trang_thai"], "san_sang")
+
+    def test_out_of_range_years_rejected(self):
+        for q in (
+            "Doanh thu thuần của MWG năm 2022 là bao nhiêu?",
+            "Lợi nhuận sau thuế của PNJ năm 2026?",
+        ):
+            with self.subTest(q=q):
+                res = self.retriever.truy_xuat(q)
+                self.assertEqual(res["trang_thai"], "ngoai_pham_vi")
+                self.assertIn("2023–2025", res["thong_diep"])
+
+    def test_chatml_history_normalization(self):
+        chatml_full = [
+            {"role": "user", "content": "Trong MWG, FRT, PNJ, DGW năm 2024, mã nào có ROE trên 12% nhưng tiền kinh doanh âm?"},
+            {"role": "assistant", "content": "Kết luận: DGW thỏa điều kiện."},
+        ]
+        rw = viet_lai_cau_hoi("Tổng tài sản của mã đó năm 2024 là bao nhiêu?", ["DGW"], chatml_full)
+        self.assertEqual(rw["trang_thai"], "san_sang")
+        self.assertIn("DGW", rw["cau_hoi_viet_lai"])
+
+        # User-only ChatML without assistant answer must NOT fabricate ma_ket_qua
+        chatml_user_only = [
+            {"role": "user", "content": "Trong MWG và PNJ năm 2024, mã nào có ROE cao hơn?"},
+        ]
+        rw2 = viet_lai_cau_hoi("Tổng tài sản của mã đó năm 2024 là bao nhiêu?", [], chatml_user_only)
+        self.assertEqual(rw2["trang_thai"], "can_hoi_lai")
+
+    def test_hybrid_offline_only_blocks_cloud_fallback(self):
+        import os
+        from unittest import mock
+
+        with mock.patch.dict(
+            os.environ,
+            {"HYBRID_OFFLINE_ONLY": "1", "OPENAI_API_KEY": "sk-dummy", "GEMINI_API_KEY": "gk-dummy"},
+            clear=False,
+        ):
+            with self.assertRaises(RuntimeError) as ctx:
+                dinh_tuyen(
+                    "Tính ROE của DGW năm 2025?",
+                    che_do="hybrid",
+                    use_embedding=False,
+                    ollama_ready_fn=lambda: False,
+                )
+            self.assertIn("HYBRID_OFFLINE_ONLY", str(ctx.exception))
+
+            with self.assertRaises(Exception):
+                sua_code_pandas(
+                    "ROE?",
+                    "def solve(df): return df",
+                    "SyntaxError: line 1",
+                    {},
+                    backend="hybrid",
+                    ollama_ready_fn=lambda: True,
+                    ollama_fn=lambda msgs: (_ for _ in ()).throw(ConnectionError("offline")),
+                )
+
+    def test_pivot_and_keyerror_hints_and_ollama_keep_alive(self):
+        from unittest import mock
+        from src.hieu_cau.sinh_pandas import _goi_y_sua_syntax, goi_ollama_chat
+
+        h_metric = _goi_y_sua_syntax(
+            "piv = sub.pivot(index='ma', columns='nam', values='doanh_thu_thuan')",
+            "KeyError: 'doanh_thu_thuan'",
+        )
+        self.assertIn("gia_tri_dong", h_metric)
+
+        h_year = _goi_y_sua_syntax("piv['2024']", "KeyError: '2024'")
+        self.assertIn("piv[2024]", h_year)
+
+        h_dup = _goi_y_sua_syntax("sub.pivot(index='ma', columns='nam', values='gia_tri_dong')", "ValueError: Index contains duplicate entries")
+        self.assertIn("chi_tieu", h_dup)
+
+        captured_user = {}
+        sinh_pandas_llm_api(
+            "Tính ROE của DGW năm 2025?",
+            cong_thuc_goi_y=["roe"],
+            llm_fn=lambda s, u: (captured_user.update({"u": u}) or FEW_SHOT_M3[1]["assistant"]),
+        )
+        self.assertIn("cuối kỳ", captured_user["u"])
+
+        fake_resp = mock.MagicMock()
+        fake_resp.json.return_value = {"message": {"content": "{}"}}
+        fake_resp.raise_for_status.return_value = None
+        with mock.patch("requests.Session.post", return_value=fake_resp) as mock_post:
+            goi_ollama_chat([{"role": "user", "content": "hi"}], host="http://127.0.0.1:11434")
+            self.assertIn("keep_alive", mock_post.call_args.kwargs["json"])
+
+
 if __name__ == "__main__":
     unittest.main()

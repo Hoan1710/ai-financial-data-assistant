@@ -1401,6 +1401,11 @@ def tao_bo_dinh_tuyen_ho_tro_tai_lieu(
                 ma_chon_router = [ph_ma if x == real_ma else x for x in ma_chon_router]
 
         try:
+            extra_kw: dict[str, Any] = {}
+            import inspect
+            sig_params = inspect.signature(base_router_fn).parameters
+            if "nam_hop_le" in sig_params and nam_hop_le:
+                extra_kw["nam_hop_le"] = tuple(int(y) for y in nam_hop_le)
             res = base_router_fn(
                 cau_hoi=q_router,
                 ma_dang_chon=ma_chon_router,
@@ -1409,6 +1414,7 @@ def tao_bo_dinh_tuyen_ho_tro_tai_lieu(
                 bat_dau_lai=bat_dau_lai,
                 che_do=che_do,
                 ma_hop_le=tuple(dict.fromkeys(list(ma_hop_le) + canonical_4)),
+                **extra_kw,
             )
         except RuntimeError as err:
             # Khi chế độ `hybrid` chạy trên máy chưa bật Ollama và chưa điền GEMINI_API_KEY/OPENAI_API_KEY

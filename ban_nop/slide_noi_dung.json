@@ -25,9 +25,9 @@
     "title": "Dữ liệu BCTC Kiểm toán v2 & Huấn luyện QLoRA 3B",
     "subtitle": "96 ô hợp lệ (100% TTS == Nợ + VCSH) & mô hình offline GGUF Q4_K_M",
     "body": [
-      "12 BCTC hợp nhất kiểm toán (EY, PwC, KPMG) 2023–2025 · 8 chỉ tiêu chuẩn TT200 (4 BCKQKD/BCLCTT + 4 CĐKT).",
-      "12/12 cặp mã–năm thỏa tuyệt đối tong_tai_san == no_phai_tra + von_chu_so_huu (lệch 0 đồng), lưu SHA-256 tại lich_su_cap_nhat.md.",
-      "Fine-tune QLoRA Qwen2.5-Coder-3B-Instruct (4-bit NF4, Response-Only Loss) → GGUF Q4_K_M (~2 GB) chạy 100% offline qua Ollama (vnfin-3b)."
+      "12 BCTC kiểm toán (EY, PwC, KPMG) 2023–2025 · VLM Constraint Re-prompt nâng độ đúng 97,92% → 100% (48/48 ô).",
+      "12/12 cặp mã–năm thỏa tong_tai_san == no_phai_tra + von_chu_so_huu; kiểm tay 6/6 trang PDF demo khớp tuyệt đối.",
+      "Fine-tune QLoRA Qwen2.5-Coder-3B (4-bit NF4, Response-Only Loss) → GGUF Q4_K_M (~1,9 GB) chạy offline qua Ollama (vnfin-3b)."
     ],
     "source": "data/v2/; data/lich_su_cap_nhat.md; src/training/; notebooks/finetune_qwen25_coder_3b_qlora.ipynb",
     "notes": "Đức trình bày (1:45–3:45): quy trình Document-AI, kiểm định bất biến kế toán và đóng gói QLoRA offline."
@@ -36,9 +36,9 @@
     "title": "Tầng Hiểu câu tiếng Việt v2 & Hybrid Router",
     "subtitle": "ConvFinQA Rewriter · FinQA Retriever & Abstention · 5 chế độ suy luận",
     "body": [
-      "Query Rewriter (lịch sử 4 lượt): giải tham chiếu 'mã đó', 'còn năm 2024?', 'thêm FRT'; chặn bịa ngữ cảnh khi thiếu lịch sử.",
-      "Retriever & Abstention: gợi ý Top-k chỉ tiêu; hỏi lại khi mơ hồ ('lãi'), từ chối ngoài phạm vi (EPS, P/E, EBITDA, báo cáo quý).",
-      "Hybrid Router: chạy nhánh Rule M0 (<5 ms) cho câu v1 chuẩn; chuyển câu tự do/v2/đa lượt sang QLoRA 3B offline (hoặc fallback LLM API)."
+      "Retriever & Abstention: hỏi lại khi thiếu mã/năm hoặc mơ hồ ('lãi'); từ chối P/E, EPS, quý, mã lạ và năm ngoài 2023–2025.",
+      "Query Rewriter (4 lượt): hỗ trợ cả lịch sử cấu trúc lẫn ChatML; chặn bịa ngữ cảnh khi thiếu lịch sử.",
+      "Hybrid Router (HYBRID_OFFLINE_ONLY=1): chạy Rule M0 (<1 ms) cho câu v1 chuẩn; câu v2/phức tạp chạy QLoRA 3B offline."
     ],
     "source": "src/hieu_cau/viet_lai_cau.py; retriever.py; sinh_pandas.py; bo_dinh_tuyen.py",
     "notes": "Đức Anh trình bày & demo live (3:45–5:30): so sánh M0 vs Hybrid/QLoRA trên ROE, đa lượt và câu không dấu."
@@ -50,32 +50,32 @@
       ["Chế độ", "EA (%)", "Halluc. (%)", "Abst. F1"],
       ["M0 — Rule Baseline", "49,0%", "0,0%", "0,4250"],
       ["M1 — Direct CoT (LLM)", "70,0%", "26,0%", "0,6897"],
-      ["M4 — QLoRA 3B Offline", "72,0%", "1,0%", "0,7619"],
-      ["Hybrid (M0+M4 Offline)", "77,0%", "1,0%", "0,7805"],
+      ["M4 — QLoRA 3B (sau P0+P1)", "72,0%", "0,0%", "0,7907"],
+      ["Hybrid Offline (sau P0+P1)", "82,0%", "0,0%", "0,8095"],
       ["M3 — LLM API + Sandbox", "82,0%", "0,0%", "0,7083"]
     ],
     "body": [
-      "Direct CoT bị 26,0% ảo giác số học; nhánh Neuro-Symbolic giảm còn 0–1%.",
-      "Hybrid (100% offline) đạt 77,0% EA (chỉ kém Cloud LLM 5 đpt) và Abstention F1 cao nhất (0,7805)."
+      "Direct CoT bị 26,0% ảo giác số học; sau P0+P1, toàn bộ nhánh offline đạt 0,0% Hallucination và 0 lỗi runtime.",
+      "Hybrid thuần offline (HYBRID_OFFLINE_ONLY=1) đạt 82,0% EA (ngang Cloud M3) và Abstention F1 cao nhất (0,8095)."
     ],
     "source": "danh_gia/ket_qua_ablation.csv; ban_nop/hinh/hinh1_ablation_pa_ea.png",
     "notes": "Hưởng trình bày (5:30–6:45): phân tích bảng Ablation 5 chế độ và ý nghĩa khoa học của Neuro-Symbolic."
   },
   {
-    "title": "Độ bền ngôn ngữ & Minh họa số liệu thật v2",
-    "subtitle": "Tiếng Việt chuẩn · Không dấu · Code-switching Anh–Việt",
+    "title": "Benchmark ngoài miền, 24 câu kín & Độ bền",
+    "subtitle": "DataBench Lite (250) · ConvFinQA (200) · 24/24 câu kín · UI Quick 32",
     "table": [
-      ["Chế độ", "TV chuẩn", "Không dấu", "Code-switch"],
-      ["M0 — Rule Baseline", "54,3%", "40,0%", "33,3%"],
-      ["M4 — QLoRA 3B Offline", "72,9%", "73,3%", "66,7%"],
-      ["Hybrid (Offline)", "80,0%", "73,3%", "66,7%"],
-      ["M3 — LLM API", "81,4%", "86,7%", "80,0%"]
+      ["Bộ đánh giá", "llm_api", "qlora_local", "Ghi chú"],
+      ["DataBench Lite (250 dev)", "81,6%", "53,6%", "Self-corr 12% (3B)"],
+      ["ConvFinQA (200 dev)", "68,5%", "29,0%", "No-history: 36,0%"],
+      ["VN-BCTC 24 câu kín", "—", "—", "24/24 ĐẠT (rule)"],
+      ["UI Quick 32 (sau P0+P1)", "—", "59,38%", "Hybrid: 75,0% EA"]
     ],
     "body": [
-      "Ví dụ thật v2: DGW 2025 có LNST 554,90 tỷ đồng, tiền HĐKD −42,39 tỷ đồng, ROE = 15,98% (trang PDF 10 & 12).",
-      "PNJ 2023→2024: doanh thu tăng từ 33.136,93 lên 37.822,84 tỷ đồng; biên lãi gộp giảm 0,64 đpt."
+      "ConvFinQA 200 lượt: giữ lịch sử hội thoại giúp llm_api tăng vọt 36,0% → 68,5% (+32,5 đpt).",
+      "Quy ước ROE/ROA cuối kỳ ghi chú minh bạch trên UI & phiếu HTML; ví dụ DGW 2025: LNST 554,90 tỷ, CFO −42,39 tỷ."
     ],
-    "source": "danh_gia/logs/; ban_nop/hinh/hinh3_robustness.png; data/v2/",
+    "source": "danh_gia/ket_qua_databench.csv; ket_qua_convfinqa.csv; ket_qua.csv; data/v2/",
     "notes": "Hưởng tiếp tục (6:45–7:30): phân tích robustness tiếng Việt và mở Web UI đa phiên xem kết quả thật."
   },
   {
@@ -83,8 +83,8 @@
     "subtitle": "Đồng bộ đơn vị (đồng/triệu/tỷ · 2 chữ số) & 0% NLG Hallucination",
     "body": [
       "Phiếu HTML tự chứa: đóng app và ngắt mạng vẫn mở xem được bảng, mã Pandas (escape XSS), nguồn PDF và JSON snapshot.",
-      "Grounded NLG Verifier (verify_commentary_numbers): đối chiếu mọi con số trong nhận xét với bảng kết quả, chặn hoàn toàn số bịa.",
-      "Hệ thống đạt 98/98 unit & integration test pass trên toàn bộ mô-đun v1 + v2."
+      "Grounded NLG Verifier (verify_commentary_numbers) & câu kết luận tất định (tao_cau_chot): 0% NLG Hallucination.",
+      "Toàn bộ 154 unit & integration test (153 pass, 1 skipped, 0 fail) trên src/, app/ và danh_gia/ đều đạt."
     ],
     "source": "src/phieu/loi_nhan_xet.py; xuat_phieu.py; test_phieu_v2.py; ban_nop/phieu_that/",
     "notes": "Hưng trình bày (7:30–8:30): mở phiếu HTML v2 khi tắt app, cho thấy mã Pandas đã escape và nguồn PDF."
@@ -94,7 +94,7 @@
     "subtitle": "Manual Error Taxonomy · Trung thực khoa học · Không khuyến nghị đầu tư",
     "body": [
       "69 lỗi thật (ban_nop/error_taxonomy.csv): Abstention 43,5%, Logic Pandas 33,3%, Thuật ngữ 10,1%, Đa lượt 8,7%, Đơn vị 4,3%.",
-      "Giới hạn: 4 doanh nghiệp bán lẻ (2023–2025, BCTC hợp nhất năm); chưa chạy đầy đủ DataBench/ConvFinQA & dùng thử 2 người.",
+      "Giới hạn: 4 DN bán lẻ (2023–2025, BCTC hợp nhất năm); còn điền dùng thử 2 người & kiểm máy thứ hai.",
       "Đạo đức AI: chỉ hỗ trợ tra cứu & kiểm chứng nguồn, tuyệt đối không tư vấn hay khuyến nghị đầu tư chứng khoán."
     ],
     "source": "ban_nop/error_taxonomy.csv; ban_nop/bao_cao.md (Chương 7–8)",

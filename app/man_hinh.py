@@ -25,6 +25,11 @@ from .phien_lam_viec import PDF_DIR, PhienLamViec
 from .phieu_adapter import sinh_phieu_html
 from .tai_lieu_tai_len import MAX_UPLOAD_BYTES, UPLOAD_DIR, phan_tich_multipart_upload
 
+try:
+    from src.hieu_cau.sinh_pandas import lam_nong_ollama
+except Exception:  # pragma: no cover
+    lam_nong_ollama = None  # type: ignore[assignment]
+
 
 def _nap_env() -> None:
     env_path = Path(__file__).resolve().parents[1] / ".env"
@@ -355,6 +360,11 @@ def tao_bo_xu_ly(phien_mac_dinh: PhienLamViec | None = None) -> type[BaseHTTPReq
 
 
 def khoi_chay_server(host: str = "127.0.0.1", port: int = 8000, mo_trinh_duyet: bool = True) -> None:
+    if (
+        callable(lam_nong_ollama)
+        and os.getenv("VNFIN_OLLAMA_WARMUP", "1").strip().lower() not in {"0", "false", "no", "off"}
+    ):
+        threading.Thread(target=lam_nong_ollama, name="ollama-warmup", daemon=True).start()
     server = ThreadingHTTPServer((host, port), tao_bo_xu_ly())
     actual_port = server.server_address[1]
     url = f"http://{host}:{actual_port}"

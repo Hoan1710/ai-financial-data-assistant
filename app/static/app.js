@@ -800,7 +800,7 @@
       statusHtml = `${verdictHtml}${subSummary}`;
     }
 
-    // Scope pills
+    // Scope pills — hiển thị rõ "Hệ thống hiểu: Mã · Năm · Chỉ tiêu · Phép · Đơn vị · Bản"
     const unit = unitInfo(ketQua, hieu);
     const scopeParts = [];
     const maList = yc.cac_ma || phamVi.ma || [];
@@ -808,16 +808,27 @@
     if (yc.nam_goc) scopeParts.push(`Kỳ: ${yc.nam_goc} → ${yc.nam}`);
     else if (yc.nam) scopeParts.push(`Năm: ${yc.nam}`);
     else if ((phamVi.nam || []).length) scopeParts.push(`Năm: ${phamVi.nam.join(", ")}`);
+    const rawMetrics = yc.chi_tieu || phamVi.chi_tieu || [];
+    const metricList = Array.isArray(rawMetrics) ? rawMetrics : (rawMetrics ? [rawMetrics] : []);
+    if (metricList.length) {
+      const metricLabels = [...new Set(metricList.map((m) => metricName(m)))];
+      scopeParts.push(`Chỉ tiêu: ${metricLabels.join(", ")}`);
+    }
     if (yc.phep_tinh) scopeParts.push(`Phép: ${opName(yc.phep_tinh)}`);
     scopeParts.push(`Đơn vị hiển thị: ${unit.label}`);
     scopeParts.push(`Bản: ${turn.ban_du_lieu}`);
     const scopeHtml = scopeParts.length
-      ? `<div class="card-scope-strip">${scopeParts.map((s) => `<span class="card-scope-pill">${esc(s)}</span>`).join("")}</div>`
+      ? `<div class="card-scope-strip"><span class="scope-strip-label">Hệ thống hiểu:</span>${scopeParts.map((s) => `<span class="card-scope-pill">${esc(s)}</span>`).join("")}</div>`
       : "";
 
     const noticesHtml = renderNoticesHtml(ketQua);
     const thieuBefore = yc.phep_tinh === "so_sanh" && (ketQua.cac_ma_da_kiem || []).length < 2;
     const tableHtml = renderTableHtml(turn, idx);
+    const bangRows = ketQua.bang || [];
+    const hasRoeRoa = bangRows.length > 0 && typeof bangRows[0] === "object" && Object.keys(bangRows[0]).some((k) => /(?:^|_)(?:roe|roa)(?:_|$)/i.test(k));
+    const formulaNoteHtml = hasRoeRoa
+      ? `<div class="formula-note">Quy ước: ROE và ROA tính theo Vốn chủ sở hữu / Tổng tài sản cuối kỳ năm tài chính.</div>`
+      : "";
 
     const emptyDataNote = !tableHtml && status === "tra_loi"
       ? `<div class="status-callout info">Đã kiểm tra đủ tất cả các mã đã chọn nhưng không có doanh nghiệp nào thỏa điều kiện đang xét.</div>`
@@ -874,6 +885,7 @@
             ${scopeHtml}
             ${thieuBefore ? noticesHtml : ""}
             ${tableHtml || emptyDataNote}
+            ${formulaNoteHtml}
             ${thieuBefore ? "" : noticesHtml}
 
             <div class="turn-actions">

@@ -255,6 +255,68 @@ def _ket_qua_rewriter(
     }
 
 
+def _chuan_hoa_lich_su_dau_vao(
+    lich_su: list[dict[str, Any]] | None,
+    ma_hop_le: list[str] | tuple[str, ...] = MA_MAC_DINH,
+) -> list[dict[str, Any]]:
+    """Chấp nhận cả lịch sử cấu trúc (`ma_da_xet`, `ma_ket_qua`, `nam`) lẫn lịch sử ChatML (`role`/`content`)."""
+    raw = [turn for turn in (lich_su or []) if isinstance(turn, dict)]
+    if not raw:
+        return []
+    # Nếu đã có ít nhất một lượt cấu trúc, giữ nguyên định dạng gốc.
+    has_structured = any(
+        any(k in t for k in ("cau_hoi_viet_lai", "ma_da_xet", "ma_ket_qua", "nam", "chi_tieu"))
+        for t in raw
+    )
+    if has_structured:
+        return raw[-4:]
+
+    # Chuyển đổi cặp ChatML user/assistant -> dict cấu trúc.
+    structured: list[dict[str, Any]] = []
+    pending_user: str | None = None
+    for msg in raw:
+        role = str(msg.get("role") or "").strip().lower()
+        content = str(msg.get("content") or "").strip()
+        if not content:
+            continue
+        if role == "user":
+            if pending_user is not None:
+                u_norm = _chuan_hoa(pending_user)
+                structured.append({
+                    "cau_hoi_viet_lai": pending_user,
+                    "ma_da_xet": _tim_ma_trong_cau(pending_user, ma_hop_le),
+                    "ma_ket_qua": [],
+                    "nam": _tim_nam(u_norm),
+                    "chi_tieu": [],
+                })
+            pending_user = content
+        elif role == "assistant":
+            u_text = pending_user or ""
+            pending_user = None
+            u_ma = _tim_ma_trong_cau(u_text, ma_hop_le) if u_text else []
+            a_ma = _tim_ma_trong_cau(content, ma_hop_le)
+            u_nam = _tim_nam(_chuan_hoa(u_text)) if u_text else []
+            a_nam = _tim_nam(_chuan_hoa(content))
+            structured.append({
+                "cau_hoi_viet_lai": u_text or content,
+                "ma_da_xet": u_ma or a_ma,
+                "ma_ket_qua": a_ma,
+                "nam": u_nam or a_nam,
+                "chi_tieu": [],
+                "tom_tat_bang": content[:180],
+            })
+    if pending_user is not None:
+        u_norm = _chuan_hoa(pending_user)
+        structured.append({
+            "cau_hoi_viet_lai": pending_user,
+            "ma_da_xet": _tim_ma_trong_cau(pending_user, ma_hop_le),
+            "ma_ket_qua": [],
+            "nam": _tim_nam(u_norm),
+            "chi_tieu": [],
+        })
+    return structured[-4:]
+
+
 def viet_lai_cau_hoi(
     cau_hoi: str,
     ma_dang_chon: list[str] | None = None,
@@ -277,9 +339,7 @@ def viet_lai_cau_hoi(
             ["cau_hoi"], t0,
         )
 
-    history_eff = [] if bat_dau_lai else [
-        turn for turn in (lich_su or []) if isinstance(turn, dict)
-    ][-4:]
+    history_eff = [] if bat_dau_lai else _chuan_hoa_lich_su_dau_vao(lich_su, ma_hop_le=ma_hop_le)
 
     flags = co_tham_chieu_hoi_thoai(cau_sach, ma_hop_le=ma_hop_le)
     text_norm = _chuan_hoa(cau_sach)
