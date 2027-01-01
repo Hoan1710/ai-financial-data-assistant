@@ -42,7 +42,32 @@ _ANH_XA_COT_CHI_TIEU = {
     "de_lan": ("no_phai_tra", "von_chu_so_huu"),
     "no_tren_tai_san_pct": ("no_phai_tra", "tong_tai_san"),
     "cfo_tren_lnst_lan": ("tien_thuan_hdkd", "loi_nhuan_sau_thue"),
-    "vong_quay_ton_kho_lan": ("doanh_thu_thuan", "hang_ton_kho"),
+    "vong_quay_ton_kho_lan": ("gia_von_hang_ban", "hang_ton_kho"),
+    "so_ngay_ton_kho": ("gia_von_hang_ban", "hang_ton_kho"),
+    "dio": ("gia_von_hang_ban", "hang_ton_kho"),
+    "thanh_toan_hien_hanh_lan": ("tai_san_ngan_han", "no_ngan_han"),
+    "current_ratio_lan": ("tai_san_ngan_han", "no_ngan_han"),
+    "thanh_toan_nhanh_lan": ("tai_san_ngan_han", "hang_ton_kho", "no_ngan_han"),
+    "quick_ratio_lan": ("tai_san_ngan_han", "hang_ton_kho", "no_ngan_han"),
+    "thanh_toan_tien_mat_lan": ("tien_va_tuong_duong_tien", "no_ngan_han"),
+    "cash_ratio_lan": ("tien_va_tuong_duong_tien", "no_ngan_han"),
+    "von_luu_dong_rong_dong": ("tai_san_ngan_han", "no_ngan_han"),
+    "nwc_dong": ("tai_san_ngan_han", "no_ngan_han"),
+    "tong_no_vay_dong": ("vay_ngan_han", "vay_dai_han"),
+    "no_vay_tren_vcsh_lan": ("vay_ngan_han", "vay_dai_han", "von_chu_so_huu"),
+    "no_vay_rong_dong": ("vay_ngan_han", "vay_dai_han", "tien_va_tuong_duong_tien", "dau_tu_tc_ngan_han"),
+    "net_debt_dong": ("vay_ngan_han", "vay_dai_han", "tien_va_tuong_duong_tien", "dau_tu_tc_ngan_han"),
+    "tien_va_dttc_ngan_han_dong": ("tien_va_tuong_duong_tien", "dau_tu_tc_ngan_han"),
+    "ebit_dong": ("loi_nhuan_truoc_thue", "chi_phi_lai_vay"),
+    "ebitda_dong": ("loi_nhuan_truoc_thue", "chi_phi_lai_vay", "khau_hao_tscd"),
+    "bien_ebitda_pct": ("loi_nhuan_truoc_thue", "chi_phi_lai_vay", "khau_hao_tscd", "doanh_thu_thuan"),
+    "kha_nang_tra_lai_lan": ("loi_nhuan_truoc_thue", "chi_phi_lai_vay"),
+    "icr_lan": ("loi_nhuan_truoc_thue", "chi_phi_lai_vay"),
+    "no_vay_tren_ebitda_lan": ("vay_ngan_han", "vay_dai_han", "loi_nhuan_truoc_thue", "chi_phi_lai_vay", "khau_hao_tscd"),
+    "dong_tien_tu_do_dong": ("tien_thuan_hdkd", "mua_sam_tscd"),
+    "fcf_dong": ("tien_thuan_hdkd", "mua_sam_tscd"),
+    "bien_fcf_pct": ("tien_thuan_hdkd", "mua_sam_tscd", "doanh_thu_thuan"),
+    "thue_suat_hieu_dung_pct": ("loi_nhuan_truoc_thue", "loi_nhuan_sau_thue"),
 }
 
 
@@ -234,6 +259,20 @@ def truy_vet_nguon(
     if not cac_chi_tieu:
         cac_chi_tieu = sorted(chi_tieu_hop_le & set(so_lieu["chi_tieu"].dropna().tolist()))
 
+    # Kiểm tra các cặp (ma, nam) tường minh trong bảng (tránh tích Đề-các giả cho câu chéo năm Q4)
+    co_nam_goc = any(isinstance(d, dict) and d.get("nam_goc") is not None for d in (bang or []))
+    cap_ma_nam_chinh_xac: list[tuple[str, int]] = []
+    if bang and not co_nam_goc:
+        for dong in bang:
+            if not isinstance(dong, dict):
+                continue
+            m_val = dong.get("ma") or dong.get("ma_ck")
+            y_val = dong.get("nam")
+            if isinstance(m_val, str) and m_val.strip() and isinstance(y_val, int) and not isinstance(y_val, bool):
+                pair = (m_val.strip().upper(), y_val)
+                if pair not in cap_ma_nam_chinh_xac:
+                    cap_ma_nam_chinh_xac.append(pair)
+
     loc = (
         so_lieu["ma"].isin(cac_ma)
         & so_lieu["nam"].isin(cac_nam)
@@ -242,6 +281,22 @@ def truy_vet_nguon(
     if "pham_vi" in so_lieu.columns:
         loc = loc & so_lieu["pham_vi"].eq("hop_nhat")
     duoc_chon = so_lieu.loc[loc].copy()
+
+    # Chỉ lọc theo cặp (ma, nam) chính xác khi phạm vi bảng kết quả phủ đủ số mã đã xét
+    # (tránh làm rơi mã/năm nền khi câu là filter hoặc so sánh 2 năm).
+    dung_cap_chinh_xac = (
+        bool(cap_ma_nam_chinh_xac)
+        and not co_nam_goc
+        and len({m for m, _ in cap_ma_nam_chinh_xac}) == len(cac_ma)
+    )
+    if dung_cap_chinh_xac:
+        mask_cap = duoc_chon.apply(
+            lambda r: (str(r["ma"]).strip().upper(), int(r["nam"])) in set(cap_ma_nam_chinh_xac),
+            axis=1,
+        )
+        duoc_chon_cap = duoc_chon.loc[mask_cap].copy()
+        if not duoc_chon_cap.empty:
+            duoc_chon = duoc_chon_cap
 
     so_lieu_da_dung = duoc_chon[sorted(COT_SO)].to_dict("records")
     cot_nguon_xuat = sorted(COT_NGUON) + [
@@ -256,17 +311,29 @@ def truy_vet_nguon(
     co_san = set(zip(duoc_chon["ma"], duoc_chon["nam"], duoc_chon["chi_tieu"]))
     cac_ma_da_kiem: list[str] = []
     thieu_du_lieu: list[dict[str, Any]] = []
-    for ma in cac_ma:
-        thieu = [
-            {"nam": ky, "chi_tieu": ct}
-            for ky in cac_nam
-            for ct in cac_chi_tieu
-            if (ma, ky, ct) not in co_san
-        ]
-        if thieu:
-            thieu_du_lieu.append({"ma": ma, "cac_o": thieu})
-        else:
-            cac_ma_da_kiem.append(ma)
+    if dung_cap_chinh_xac:
+        for ma, ky in cap_ma_nam_chinh_xac:
+            thieu = [
+                {"nam": ky, "chi_tieu": ct}
+                for ct in cac_chi_tieu
+                if (ma, ky, ct) not in co_san
+            ]
+            if thieu:
+                thieu_du_lieu.append({"ma": ma, "cac_o": thieu})
+            elif ma not in cac_ma_da_kiem:
+                cac_ma_da_kiem.append(ma)
+    else:
+        for ma in cac_ma:
+            thieu = [
+                {"nam": ky, "chi_tieu": ct}
+                for ky in cac_nam
+                for ct in cac_chi_tieu
+                if (ma, ky, ct) not in co_san
+            ]
+            if thieu:
+                thieu_du_lieu.append({"ma": ma, "cac_o": thieu})
+            else:
+                cac_ma_da_kiem.append(ma)
 
     return {
         "so_lieu_da_dung": so_lieu_da_dung,
@@ -344,6 +411,205 @@ def _boc_ket_qua_m0(cau_hoi: str, phan_hoi_v1: dict[str, Any]) -> dict[str, Any]
     }
 
 
+def _thuc_thi_ke_hoach_phan_tach(
+    cau_hoi_goc: str,
+    phan_hoi_nlp: dict[str, Any],
+    so_lieu: pd.DataFrame,
+    nguon: pd.DataFrame,
+    ban_du_lieu: str,
+    *,
+    ma_dang_chon: list[str] | None,
+    che_do: str,
+    ma_hop_le: list[str] | tuple[str, ...],
+    so_hang: int | None,
+    timeout_s: float,
+    use_subprocess: bool,
+    max_vong_sua: int,
+    bo_dinh_tuyen_fn: Callable[..., dict[str, Any]] | None,
+    sua_code_fn: Callable[..., Any] | None,
+    t0: float,
+) -> dict[str, Any]:
+    """Thực thi kế hoạch Decompose-and-Execute (`cap_cheo_nam`, `da_y`, `chuoi_phu_thuoc`)."""
+    ke_hoach = phan_hoi_nlp["ke_hoach_phan_tach"]
+    loai = str(ke_hoach.get("loai") or "da_y")
+    cac_nhiem_vu = list(ke_hoach.get("cac_nhiem_vu") or [])
+    ket_qua_tung_buoc: dict[int, dict[str, Any]] = {}
+
+    merged_so_lieu: list[dict[str, Any]] = []
+    seen_so_keys: set[tuple[Any, ...]] = set()
+    merged_nguon: list[dict[str, Any]] = []
+    seen_nguon_ids: set[str] = set()
+    merged_ma_kiem: list[str] = []
+    merged_thieu: list[dict[str, Any]] = []
+    merged_khong_du: list[dict[str, Any]] = []
+    merged_buoc_tinh: list[dict[str, Any]] = []
+    merged_codes: list[str] = []
+    merged_scope_ma: list[str] = []
+    merged_scope_nam: list[int] = []
+    merged_scope_ct: list[str] = []
+    cac_bang_phu: list[dict[str, Any]] = []
+    tong_vong_sua = 0
+    don_vi_hien_thi = phan_hoi_nlp.get("don_vi_hien_thi") or "ty_dong"
+    che_do_cuoi = str(phan_hoi_nlp.get("che_do") or che_do)
+
+    for idx_nv, nv in enumerate(cac_nhiem_vu):
+        nv_id = int(nv.get("id") or (idx_nv + 1))
+        nv_cau = str(nv.get("cau_hoi") or "")
+        nv_tieu_de = str(nv.get("tieu_de") or f"Bước {nv_id}")
+        phu_thuoc = nv.get("phu_thuoc")
+
+        lich_su_buoc: list[dict[str, Any]] | None = None
+        if phu_thuoc is not None and int(phu_thuoc) in ket_qua_tung_buoc:
+            kq_truoc = ket_qua_tung_buoc[int(phu_thuoc)]["ket_qua"]
+            bang_truoc = kq_truoc.get("bang") or []
+            ma_kq_truoc = list(dict.fromkeys(
+                str(r.get("ma") or r.get("ma_ck")).strip().upper()
+                for r in bang_truoc
+                if isinstance(r, dict) and (r.get("ma") or r.get("ma_ck"))
+            ))
+            if not ma_kq_truoc:
+                cac_bang_phu.append({
+                    "tieu_de": nv_tieu_de,
+                    "cau_hoi": nv_cau,
+                    "cau_hoi_viet_lai": nv_cau,
+                    "trang_thai": "tra_loi",
+                    "thong_bao": "Bước trước không trả về doanh nghiệp nào nên chưa thể chạy Bước tiếp theo.",
+                    "yeu_cau": None,
+                    "bang": [],
+                })
+                continue
+            hc_truoc = ket_qua_tung_buoc[int(phu_thuoc)]["hieu_cau"]
+            pv_truoc = hc_truoc.get("pham_vi_su_dung") or {}
+            lich_su_buoc = [{
+                "cau_hoi_viet_lai": str(kq_truoc.get("cau_hoi_viet_lai") or ""),
+                "ma_da_xet": list(pv_truoc.get("ma") or ma_kq_truoc),
+                "ma_ket_qua": ma_kq_truoc,
+                "nam": list(pv_truoc.get("nam") or []),
+                "chi_tieu": list(pv_truoc.get("chi_tieu") or []),
+                "tom_tat_bang": "",
+            }]
+
+        sub_res = xu_ly_cau_hoi_v2(
+            nv_cau,
+            so_lieu,
+            nguon,
+            ban_du_lieu,
+            ma_dang_chon=ma_dang_chon,
+            lich_su=lich_su_buoc,
+            yeu_cau_truoc=None,
+            bat_dau_lai=(lich_su_buoc is None),
+            che_do=che_do,
+            ma_hop_le=ma_hop_le,
+            so_hang=so_hang,
+            timeout_s=timeout_s,
+            use_subprocess=use_subprocess,
+            max_vong_sua=max_vong_sua,
+            bo_dinh_tuyen_fn=bo_dinh_tuyen_fn,
+            sua_code_fn=sua_code_fn,
+            _cho_phep_phan_tach=False,
+        )
+        ket_qua_tung_buoc[nv_id] = sub_res
+        sub_hc = sub_res["hieu_cau"]
+        sub_kq = sub_res["ket_qua"]
+
+        if idx_nv == 0 and (sub_kq.get("don_vi_hien_thi") or sub_hc.get("don_vi_hien_thi")):
+            don_vi_hien_thi = str(sub_kq.get("don_vi_hien_thi") or sub_hc.get("don_vi_hien_thi"))
+        if sub_kq.get("che_do_nlp"):
+            che_do_cuoi = str(sub_kq["che_do_nlp"])
+        tong_vong_sua += int(sub_kq.get("so_vong_sua") or 0)
+
+        for r in sub_kq.get("so_lieu_da_dung") or []:
+            key = (r.get("ma"), r.get("nam"), r.get("chi_tieu"), r.get("ma_nguon"))
+            if key not in seen_so_keys:
+                seen_so_keys.add(key)
+                merged_so_lieu.append(r)
+        for ng in sub_kq.get("nguon") or []:
+            mg = str(ng.get("ma_nguon") or "")
+            if mg and mg not in seen_nguon_ids:
+                seen_nguon_ids.add(mg)
+                merged_nguon.append(ng)
+        for m in sub_kq.get("cac_ma_da_kiem") or []:
+            _them_khong_trung(merged_ma_kiem, m)
+        merged_thieu.extend(sub_kq.get("thieu_du_lieu") or [])
+        merged_khong_du.extend(sub_kq.get("khong_du_dieu_kien") or [])
+        merged_buoc_tinh.extend(sub_kq.get("buoc_tinh") or [])
+        if sub_kq.get("pandas_code"):
+            merged_codes.append(f"# --- {nv_tieu_de}: {sub_kq.get('cau_hoi_viet_lai') or nv_cau} ---\n{sub_kq['pandas_code']}")
+
+        pv_sub = sub_hc.get("pham_vi_su_dung") or {}
+        for m in pv_sub.get("ma") or []:
+            _them_khong_trung(merged_scope_ma, m)
+        for y in pv_sub.get("nam") or []:
+            _them_khong_trung(merged_scope_nam, y)
+        for c in pv_sub.get("chi_tieu") or []:
+            _them_khong_trung(merged_scope_ct, c)
+
+        cac_bang_phu.append({
+            "tieu_de": nv_tieu_de,
+            "cau_hoi": nv_cau,
+            "cau_hoi_viet_lai": str(sub_kq.get("cau_hoi_viet_lai") or nv_cau),
+            "trang_thai": sub_kq.get("trang_thai"),
+            "thong_bao": sub_kq.get("thong_bao"),
+            "yeu_cau": sub_kq.get("yeu_cau"),
+            "bang": list(sub_kq.get("bang") or []),
+        })
+
+    if loai == "cap_cheo_nam":
+        primary_bang: list[dict[str, Any]] = []
+        for bp in cac_bang_phu:
+            primary_bang.extend(bp["bang"])
+        primary_msg = f"Đã tách và đối chiếu {len(cac_bang_phu)} cặp (mã, năm) độc lập; gộp nguồn không dư thừa."
+        phep_chinh = "cap_cheo_nam"
+    elif loai == "chuoi_phu_thuoc":
+        primary_bang = list(cac_bang_phu[-1]["bang"]) if cac_bang_phu else []
+        primary_msg = f"Đã chạy chuỗi phân tích 2 bước (Decompose-and-Execute): Bước 1 → Bước 2."
+        phep_chinh = "chuoi_phu_thuoc"
+    else:
+        primary_bang = next((list(bp["bang"]) for bp in cac_bang_phu if bp["bang"]), [])
+        primary_msg = f"Đã phân tách và thực thi {len(cac_bang_phu)} ý phân tích độc lập."
+        phep_chinh = "da_y"
+
+    yeu_cau_hop_nhat = {
+        "phep_tinh": phep_chinh,
+        "cac_ma": merged_scope_ma,
+        "don_vi_hien_thi": don_vi_hien_thi,
+        "pham_vi_su_dung": {
+            "ma": merged_scope_ma,
+            "nam": merged_scope_nam,
+            "chi_tieu": merged_scope_ct,
+        },
+    }
+    ket_qua = _tao_phan_hoi(yeu_cau_hop_nhat, ban_du_lieu)
+    trang_thai_ok = [bp["trang_thai"] for bp in cac_bang_phu if bp["trang_thai"] in {"tra_loi", "thieu_du_lieu"}]
+    ket_qua["trang_thai"] = "thieu_du_lieu" if merged_thieu else ("tra_loi" if trang_thai_ok else (cac_bang_phu[-1]["trang_thai"] if cac_bang_phu else "yeu_cau_loi"))
+    ket_qua["thong_bao"] = primary_msg
+    ket_qua["bang"] = primary_bang
+    if loai != "cap_cheo_nam":
+        ket_qua["cac_bang_phu"] = cac_bang_phu
+    ket_qua["so_lieu_da_dung"] = merged_so_lieu
+    ket_qua["nguon"] = merged_nguon
+    ket_qua["cac_ma_da_kiem"] = merged_ma_kiem
+    ket_qua["do_phu"] = {"du": len(merged_ma_kiem), "tong": max(len(merged_scope_ma), len(merged_ma_kiem))}
+    ket_qua["thieu_du_lieu"] = merged_thieu
+    ket_qua["khong_du_dieu_kien"] = merged_khong_du
+    ket_qua["buoc_tinh"] = merged_buoc_tinh
+    ket_qua["don_vi_hien_thi"] = don_vi_hien_thi
+    ket_qua["yeu_cau_bieu_do"] = bool(phan_hoi_nlp.get("yeu_cau_bieu_do"))
+
+    phan_hoi_nlp["pham_vi_su_dung"] = yeu_cau_hop_nhat["pham_vi_su_dung"]
+    phan_hoi_nlp["don_vi_hien_thi"] = don_vi_hien_thi
+
+    _gan_truong_v2(
+        ket_qua,
+        che_do_nlp=che_do_cuoi,
+        cau_hoi_viet_lai=str(phan_hoi_nlp.get("cau_hoi_viet_lai") or cau_hoi_goc),
+        pandas_code="\n\n".join(merged_codes) if merged_codes else None,
+        so_vong_sua=tong_vong_sua,
+        t0=t0,
+    )
+    return {"hieu_cau": phan_hoi_nlp, "ket_qua": ket_qua}
+
+
 def xu_ly_cau_hoi_v2(
     cau_hoi: str,
     so_lieu: pd.DataFrame,
@@ -362,8 +628,9 @@ def xu_ly_cau_hoi_v2(
     max_vong_sua: int = 2,
     bo_dinh_tuyen_fn: Callable[..., dict[str, Any]] | None = None,
     sua_code_fn: Callable[..., Any] | None = None,
+    _cho_phep_phan_tach: bool = True,
 ) -> dict[str, Any]:
-    """Luồng Neuro-Symbolic v2 đầy đủ: Router → Sandbox + Self-Correction (2 vòng) → Provenance."""
+    """Luồng Neuro-Symbolic v2 đầy đủ: Router → (Decompose-and-Execute) → Sandbox + Self-Correction → Provenance."""
     t0 = time.perf_counter()
 
     router_fn = bo_dinh_tuyen_fn or _tai_bo_dinh_tuyen_mac_dinh()
@@ -377,14 +644,46 @@ def xu_ly_cau_hoi_v2(
         )
         phan_hoi_nlp = _boc_ket_qua_m0(cau_hoi, phan_hoi_v1)
     else:
-        phan_hoi_nlp = router_fn(
-            cau_hoi=cau_hoi,
+        try:
+            phan_hoi_nlp = router_fn(
+                cau_hoi=cau_hoi,
+                ma_dang_chon=ma_dang_chon,
+                lich_su=lich_su,
+                yeu_cau_truoc=yeu_cau_truoc,
+                bat_dau_lai=bat_dau_lai,
+                che_do=che_do,
+                ma_hop_le=ma_hop_le,
+                _cho_phep_phan_tach=_cho_phep_phan_tach,
+            )
+        except TypeError:
+            phan_hoi_nlp = router_fn(
+                cau_hoi=cau_hoi,
+                ma_dang_chon=ma_dang_chon,
+                lich_su=lich_su,
+                yeu_cau_truoc=yeu_cau_truoc,
+                bat_dau_lai=bat_dau_lai,
+                che_do=che_do,
+                ma_hop_le=ma_hop_le,
+            )
+
+    # 0. Kế hoạch phân tách câu phức tạp / đa ý / chuỗi 2 bước (Upgrade A)
+    if _cho_phep_phan_tach and isinstance(phan_hoi_nlp.get("ke_hoach_phan_tach"), dict):
+        return _thuc_thi_ke_hoach_phan_tach(
+            cau_hoi,
+            phan_hoi_nlp,
+            so_lieu,
+            nguon,
+            ban_du_lieu,
             ma_dang_chon=ma_dang_chon,
-            lich_su=lich_su,
-            yeu_cau_truoc=yeu_cau_truoc,
-            bat_dau_lai=bat_dau_lai,
             che_do=che_do,
             ma_hop_le=ma_hop_le,
+            so_hang=so_hang,
+            timeout_s=timeout_s,
+            use_subprocess=use_subprocess,
+            max_vong_sua=max_vong_sua,
+            bo_dinh_tuyen_fn=bo_dinh_tuyen_fn,
+            sua_code_fn=sua_code_fn,
+            t0=t0,
         )
 
     che_do_thuc_te = str(phan_hoi_nlp.get("che_do") or che_do)

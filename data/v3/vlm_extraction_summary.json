@@ -1,0 +1,28 @@
+{
+  "total_reports": 36,
+  "derived_reports": [
+    "FPT_2024"
+  ],
+  "skipped_separate_reports": {
+    "FPT_2024": "BCTC Riêng (B01-DN, 47 trang), tổng hợp số hợp nhất 2024 từ cột so sánh năm trước của FPT_2025_BCTC_HN_KT.pdf"
+  },
+  "expected_cells": 684,
+  "populated_cells": 684,
+  "hop_le_cells": 684,
+  "missing_cells_count": 0,
+  "missing_cells": [],
+  "hard_fails_count": 0,
+  "restatement_flags_count": 0,
+  "soft_warnings_count": 14,
+  "rounding_notes_count": 0,
+  "v2_gold_checked": 96,
+  "v2_gold_exact_matches": 96,
+  "v2_gold_mismatches_count": 0,
+  "v2_gold_mismatches": [],
+  "usage_totals": {
+    "requests": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "total_tokens": 0
+  }
+}

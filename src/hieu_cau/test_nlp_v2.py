@@ -264,6 +264,75 @@ class TestRetrieverAndAbstention(unittest.TestCase):
             self.assertEqual(tuned["so_mau_val"], 2)
             self.assertEqual(tuned["f1_tot_nhat"], 1.0)
 
+    def test_19_indicators_retriever_oos_ambiguity_and_provenance(self):
+        from src.tinh_so.ket_noi import truy_vet_nguon
+
+        # Các tỷ số mới nạp đủ chỉ tiêu gốc & vòng quay tồn kho dùng gia_von_hang_ban
+        checks = [
+            ("Thanh toán hiện hành của MWG năm 2025?", ("tai_san_ngan_han", "no_ngan_han"), "thanh_toan_hien_hanh"),
+            ("Tính quick ratio và cash ratio của FRT 2025?", ("tai_san_ngan_han", "hang_ton_kho", "tien_va_tuong_duong_tien", "no_ngan_han"), "thanh_toan_nhanh"),
+            ("Vòng quay hàng tồn kho và DIO của PNJ năm 2025?", ("gia_von_hang_ban", "hang_ton_kho"), "vong_quay_ton_kho"),
+            ("Nợ vay ròng và Nợ vay/VCSH của DGW năm 2025?", ("vay_ngan_han", "vay_dai_han", "tien_va_tuong_duong_tien", "dau_tu_tc_ngan_han", "von_chu_so_huu"), "no_vay_rong"),
+            ("Khả năng trả lãi vay ICR của MWG năm 2025?", ("loi_nhuan_truoc_thue", "chi_phi_lai_vay"), "kha_nang_tra_lai"),
+            ("Tính EBITDA và Nợ vay/EBITDA của MWG năm 2025?", ("loi_nhuan_truoc_thue", "chi_phi_lai_vay", "khau_hao_tscd", "vay_ngan_han", "vay_dai_han"), "no_vay_tren_ebitda"),
+            ("Dòng tiền tự do FCF của PNJ năm 2025?", ("tien_thuan_hdkd", "mua_sam_tscd"), "dong_tien_tu_do"),
+        ]
+        for q, expected_metrics, expected_formula in checks:
+            with self.subTest(q=q):
+                res = self.retriever.truy_xuat(q)
+                self.assertEqual(res["trang_thai"], "san_sang", res)
+                self.assertIn(expected_formula, res["cong_thuc_goi_y"])
+                for m in expected_metrics:
+                    self.assertIn(m, res["chi_tieu_lien_quan"], f"Thiếu {m} cho '{q}'")
+
+        # EBIT và EBITDA không còn bị chặn OOS; EV/EBITDA vẫn bị chặn
+        self.assertEqual(self.retriever.truy_xuat("EBIT của MWG năm 2025?")["trang_thai"], "san_sang")
+        self.assertEqual(self.retriever.truy_xuat("EBITDA của FRT năm 2025?")["trang_thai"], "san_sang")
+        self.assertEqual(self.retriever.truy_xuat("EV/EBITDA của MWG năm 2025?")["trang_thai"], "ngoai_pham_vi")
+
+        # 'chi phí lãi vay', 'khả năng trả lãi', 'lợi nhuận trước thuế' không bị bắt nhầm mơ hồ 'lãi'
+        for q_ok in (
+            "Chi phí lãi vay của MWG năm 2025 là bao nhiêu?",
+            "Lợi nhuận trước thuế của PNJ năm 2025?",
+            "Khả năng trả lãi của DGW năm 2025?",
+        ):
+            self.assertEqual(self.retriever.truy_xuat(q_ok)["trang_thai"], "san_sang", q_ok)
+
+        # Kiểm chứng Provenance Auto-Tracker ánh xạ đúng các cột dẫn xuất mới
+        df_so = pd.DataFrame([
+            {"ma": "MWG", "nam": 2025, "pham_vi": "hop_nhat", "chi_tieu": ct, "gia_tri_dong": 100, "ma_nguon": f"MWG_2025_{ct}"}
+            for ct in (
+                "tai_san_ngan_han", "no_ngan_han", "vay_ngan_han", "vay_dai_han",
+                "tien_va_tuong_duong_tien", "dau_tu_tc_ngan_han", "loi_nhuan_truoc_thue",
+                "chi_phi_lai_vay", "khau_hao_tscd", "tien_thuan_hdkd", "mua_sam_tscd",
+            )
+        ])
+        df_ng = pd.DataFrame([
+            {"ma_nguon": f"MWG_2025_{ct}", "tai_lieu": "BCTC", "duong_dan": "https://example.com", "trang": 7, "dong": ct, "cot": "2025", "don_vi_goc": "dong"}
+            for ct in df_so["chi_tieu"].tolist()
+        ])
+        prov = truy_vet_nguon(
+            df_so,
+            df_ng,
+            pham_vi_su_dung={"ma": ["MWG"], "nam": [2025], "chi_tieu": []},
+            bang=[{
+                "ma": "MWG",
+                "nam": 2025,
+                "thanh_toan_hien_hanh_lan": 1.5,
+                "no_vay_rong_dong": 50,
+                "ebitda_dong": 120,
+                "dong_tien_tu_do_dong": 40,
+            }],
+            pandas_code=None,
+        )
+        traced_metrics = {r["chi_tieu"] for r in prov["so_lieu_da_dung"]}
+        for expected_ct in (
+            "tai_san_ngan_han", "no_ngan_han", "vay_ngan_han", "vay_dai_han",
+            "tien_va_tuong_duong_tien", "dau_tu_tc_ngan_han", "loi_nhuan_truoc_thue",
+            "chi_phi_lai_vay", "khau_hao_tscd", "tien_thuan_hdkd", "mua_sam_tscd",
+        ):
+            self.assertIn(expected_ct, traced_metrics)
+
 
 class TestSinhPandas(unittest.TestCase):
     def test_prompt_hash_and_user_prompt_match_training(self):
@@ -703,6 +772,273 @@ class TestExternalTablePandas(unittest.TestCase):
         self.assertEqual(captured[0][0], SYSTEM_PROMPT_FIX_EXTERNAL_TABLE)
         self.assertIn("revenue", captured[0][1])
         self.assertEqual(thuc_thi_sandbox(fixed["pandas_code"], df_ext), [{"gia_tri": 125}])
+
+
+class TestUpgradesAAndBAndQwen35Fixes(unittest.TestCase):
+    def test_trich_json_strips_qwen35_think_tags(self):
+        raw = '<think>\nLet me analyze the schema carefully...\n{"ignore": 1}\n</think>\n{"trang_thai": "san_sang", "ok": true}'
+        self.assertEqual(_trich_json(raw), {"trang_thai": "san_sang", "ok": True})
+        raw_orphan = "</think>\n```json\n{\"a\": 2}\n```"
+        self.assertEqual(_trich_json(raw_orphan), {"a": 2})
+
+    def test_goi_ollama_chat_passes_think_false_and_optional_format(self):
+        from unittest import mock
+        from src.hieu_cau.sinh_pandas import goi_ollama_chat
+
+        seen_payloads = []
+        fake_resp = mock.MagicMock()
+        fake_resp.status_code = 200
+        fake_resp.json.return_value = {"message": {"content": "Câu viết lại"}}
+
+        def fake_post(url, json=None, timeout=None):
+            seen_payloads.append(json)
+            return fake_resp
+
+        with mock.patch("requests.Session.post", side_effect=fake_post):
+            txt = goi_ollama_chat(
+                [{"role": "user", "content": "hi"}],
+                host="http://127.0.0.1:11434",
+                response_format=None,
+                think=False,
+            )
+            self.assertEqual(txt, "Câu viết lại")
+            self.assertIs(seen_payloads[0]["think"], False)
+            self.assertNotIn("format", seen_payloads[0])
+
+            goi_ollama_chat(
+                [{"role": "user", "content": "hi"}],
+                host="http://127.0.0.1:11434",
+            )
+            self.assertIs(seen_payloads[1]["think"], False)
+            self.assertEqual(seen_payloads[1]["format"], "json")
+
+    def test_frt_vs_fpt_longest_phrase_masking(self):
+        from src.hieu_cau.doc_cau_hoi import tim_ma_cong_ty_dai_nhat
+
+        all_12 = ("BMP", "DGW", "FPT", "FRT", "GMD", "MSN", "MWG", "PET", "PNJ", "REE", "VHM", "VNM")
+        self.assertEqual(tim_ma_cong_ty_dai_nhat("von chu so huu cua fpt retail nam 2025", all_12), ["FRT"])
+        self.assertEqual(tim_ma_cong_ty_dai_nhat("so sanh fpt retail va tap doan fpt nam 2025", all_12), ["FRT", "FPT"])
+        self.assertEqual(tim_ma_cong_ty_dai_nhat("doanh thu vinamilk va co dien lanh 2025", all_12), ["VNM", "REE"])
+
+    def test_upgrade_b_metric_ellipsis_and_4turn_dst_lookback(self):
+        from src.hieu_cau import xay_dung_dialogue_state
+
+        hist = [
+            {
+                "cau_hoi_viet_lai": "Doanh thu thuần của MWG năm 2025 là bao nhiêu?",
+                "ma_da_xet": ["MWG"],
+                "ma_ket_qua": ["MWG"],
+                "nam": [2025],
+                "chi_tieu": ["doanh_thu_thuan"],
+                "don_vi_hien_thi": "ty_dong",
+            },
+            {
+                "cau_hoi_viet_lai": "Doanh thu thuần của PNJ năm 2025 là bao nhiêu?",
+                "ma_da_xet": ["PNJ"],
+                "ma_ket_qua": ["PNJ"],
+                "nam": [2025],
+                "chi_tieu": ["doanh_thu_thuan"],
+                "don_vi_hien_thi": "ty_dong",
+            },
+        ]
+        dst = xay_dung_dialogue_state(hist)
+        self.assertEqual(dst["recent_tickers_history"], ["MWG", "PNJ"])
+        self.assertEqual(dst["active_tickers"], ["PNJ"])
+
+        # Tỉnh lược chỉ nêu chỉ tiêu mới
+        ell = viet_lai_cau_hoi("Còn biên lãi gộp thì sao?", [], hist)
+        self.assertEqual(ell["trang_thai"], "san_sang")
+        self.assertTrue(ell["da_viet_lai"])
+        self.assertIn("PNJ", ell["cau_hoi_viet_lai"])
+        self.assertIn("2025", ell["cau_hoi_viet_lai"])
+        self.assertIn("biên lãi gộp", ell["cau_hoi_viet_lai"].lower())
+
+        # Empty history metric ellipsis must abstain (no hallucination)
+        ell_empty = viet_lai_cau_hoi("Còn biên lãi gộp thì sao?", [], [])
+        self.assertEqual(ell_empty["trang_thai"], "can_hoi_lai")
+
+        # So sánh 2 mã vừa hỏi across turns
+        cmp_res = viet_lai_cau_hoi("So sánh hai mã vừa hỏi", [], hist)
+        self.assertEqual(cmp_res["trang_thai"], "san_sang")
+        self.assertIn("MWG", cmp_res["cau_hoi_viet_lai"])
+        self.assertIn("PNJ", cmp_res["cau_hoi_viet_lai"])
+        self.assertIn("2025", cmp_res["cau_hoi_viet_lai"])
+
+        # Quay lại lượt 1
+        back = viet_lai_cau_hoi("Quay lại lượt 1", [], hist)
+        self.assertEqual(back["trang_thai"], "san_sang")
+        self.assertEqual(back["cau_hoi_viet_lai"], hist[0]["cau_hoi_viet_lai"])
+
+    def test_upgrade_a_q1_q2_q3_q4_and_chart_intent(self):
+        from src.hieu_cau import phan_tich_cau_phuc_tap, tach_yeu_cau_bieu_do
+
+        # Explicit chart request stripping
+        q_clean, has_chart = tach_yeu_cau_bieu_do("Vẽ biểu đồ so sánh doanh thu thuần của MWG và PNJ năm 2025")
+        self.assertTrue(has_chart)
+        self.assertIn("MWG", q_clean)
+        self.assertIn("PNJ", q_clean)
+
+        # Q1: Single-turn compound same-metric/same-year (FPT Retail -> FRT, pnj -> PNJ)
+        so_v2, ng_v2 = nap_du_lieu(ROOT / "data" / "v2")
+        q1 = "Vốn chủ sở hữu của FPT Retail năm 2025 đạt bao nhiêu tỷ, còn pnj thì sao?"
+        p1 = phan_tich_cau_phuc_tap(q1)
+        self.assertEqual(p1["loai"], "gop_cung_y")
+        self.assertIn("FRT", p1["cau_chuan_hoa"])
+        self.assertIn("PNJ", p1["cau_chuan_hoa"])
+
+        def router_q1(**kw):
+            def fake_ollama_q1(msgs):
+                self.assertIn("FRT", msgs[-1]["content"])
+                self.assertIn("PNJ", msgs[-1]["content"])
+                return json.dumps({
+                    "phien_ban_mau": "nlp-v2.0",
+                    "che_do": "qlora_local",
+                    "cau_hoi_goc": kw["cau_hoi"],
+                    "cau_hoi_viet_lai": p1["cau_chuan_hoa"],
+                    "trang_thai": "san_sang",
+                    "truong_can_lam_ro": [],
+                    "thong_diep": None,
+                    "don_vi_hien_thi": "ty_dong",
+                    "pham_vi_su_dung": {"ma": ["FRT", "PNJ"], "nam": [2025], "chi_tieu": ["von_chu_so_huu"]},
+                    "pandas_code": (
+                        "def solve(df):\n"
+                        "    sub = df[(df['ma'].isin(['FRT','PNJ'])) & (df['nam']==2025) & (df['chi_tieu']=='von_chu_so_huu')]\n"
+                        "    return sub[['ma','nam','gia_tri_dong']].rename(columns={'gia_tri_dong':'von_chu_so_huu_dong'})"
+                    ),
+                    "yeu_cau": None,
+                }, ensure_ascii=False)
+            return dinh_tuyen(**kw, use_embedding=False, ollama_ready_fn=lambda: True, ollama_fn=fake_ollama_q1)
+
+        r1 = xu_ly_cau_hoi_v2(q1, so_v2, ng_v2, "v2", che_do="hybrid", bo_dinh_tuyen_fn=router_q1)
+        kq1 = r1["ket_qua"]
+        self.assertEqual(kq1["trang_thai"], "tra_loi")
+        mas1 = {row["ma"] for row in kq1["bang"]}
+        self.assertEqual(mas1, {"FRT", "PNJ"})
+
+        # Q4: Cross-year pair (MWG 2025 vs DGW 2024) — NO Cartesian source leakage!
+        q4 = "Hàng tồn kho của MWG năm 2025 là bao nhiêu, còn DGW năm 2024 thì sao?"
+        p4 = phan_tich_cau_phuc_tap(q4)
+        self.assertEqual(p4["loai"], "cap_cheo_nam")
+        self.assertEqual(len(p4["cac_nhiem_vu"]), 2)
+
+        def router_q4(**kw):
+            cau = kw["cau_hoi"]
+            def fake_ollama_q4(msgs):
+                if "MWG" in cau and "2025" in cau:
+                    ma_t, y_t = "MWG", 2025
+                else:
+                    ma_t, y_t = "DGW", 2024
+                return json.dumps({
+                    "phien_ban_mau": "nlp-v2.0",
+                    "che_do": "qlora_local",
+                    "cau_hoi_goc": cau,
+                    "cau_hoi_viet_lai": cau,
+                    "trang_thai": "san_sang",
+                    "truong_can_lam_ro": [],
+                    "thong_diep": None,
+                    "don_vi_hien_thi": "ty_dong",
+                    "pham_vi_su_dung": {"ma": [ma_t], "nam": [y_t], "chi_tieu": ["hang_ton_kho"]},
+                    "pandas_code": (
+                        f"def solve(df):\n"
+                        f"    sub = df[(df['ma']=='{ma_t}') & (df['nam']=={y_t}) & (df['chi_tieu']=='hang_ton_kho')]\n"
+                        f"    return sub[['ma','nam','gia_tri_dong']].rename(columns={{'gia_tri_dong':'hang_ton_kho_dong'}})"
+                    ),
+                    "yeu_cau": None,
+                }, ensure_ascii=False)
+            return dinh_tuyen(**kw, use_embedding=False, ollama_ready_fn=lambda: True, ollama_fn=fake_ollama_q4)
+
+        r4 = xu_ly_cau_hoi_v2(q4, so_v2, ng_v2, "v2", che_do="hybrid", bo_dinh_tuyen_fn=router_q4)
+        kq4 = r4["ket_qua"]
+        self.assertEqual(kq4["trang_thai"], "tra_loi")
+        pairs4 = {(row["ma"], row["nam"]) for row in kq4["bang"]}
+        self.assertEqual(pairs4, {("MWG", 2025), ("DGW", 2024)})
+        src_pairs4 = {(s["ma"], s["nam"]) for s in kq4["so_lieu_da_dung"]}
+        self.assertEqual(src_pairs4, {("MWG", 2025), ("DGW", 2024)})
+
+        # Q2: Multi-intent independent clauses (cả 2 ý đều chạy offline qua M0/hybrid)
+        q2 = "So sánh doanh thu thuần của MWG và PNJ năm 2025; và kiểm tra mã nào có LNST dương nhưng tiền kinh doanh âm năm 2025"
+        p2 = phan_tich_cau_phuc_tap(q2)
+        self.assertEqual(p2["loai"], "da_y")
+        self.assertEqual(len(p2["cac_nhiem_vu"]), 2)
+        r2 = xu_ly_cau_hoi_v2(
+            q2, so_v2, ng_v2, "v2",
+            che_do="hybrid",
+            bo_dinh_tuyen_fn=lambda **kw: dinh_tuyen(**kw, use_embedding=False, ollama_ready_fn=lambda: False),
+        )
+        kq2 = r2["ket_qua"]
+        self.assertEqual(kq2["trang_thai"], "tra_loi")
+        self.assertEqual(len(kq2.get("cac_bang_phu") or []), 2)
+
+        # Q3: 2-step dependent chain (Step 1 winner injected into Step 2)
+        q3 = "Trong MWG, FRT và PNJ năm 2025, mã nào có doanh thu thuần cao nhất, rồi cho biết hàng tồn kho của mã đó?"
+        p3 = phan_tich_cau_phuc_tap(q3)
+        self.assertEqual(p3["loai"], "chuoi_phu_thuoc")
+        self.assertEqual(p3["cac_nhiem_vu"][1]["phu_thuoc"], 1)
+
+        def mock_router_q3(**kw):
+            cau = kw["cau_hoi"]
+            if "cao nhất" in cau.lower():
+                return {
+                    "phien_ban_mau": "nlp-v2.0",
+                    "che_do": "qlora_local",
+                    "cau_hoi_goc": cau,
+                    "cau_hoi_viet_lai": cau,
+                    "trang_thai": "san_sang",
+                    "truong_can_lam_ro": [],
+                    "thong_diep": None,
+                    "don_vi_hien_thi": "ty_dong",
+                    "pham_vi_su_dung": {"ma": ["MWG", "FRT", "PNJ"], "nam": [2025], "chi_tieu": ["doanh_thu_thuan"]},
+                    "pandas_code": (
+                        "def solve(df):\n"
+                        "    sub = df[(df['ma'].isin(['MWG','FRT','PNJ'])) & (df['nam']==2025) & (df['chi_tieu']=='doanh_thu_thuan')]\n"
+                        "    return sub.sort_values('gia_tri_dong', ascending=False).head(1)[['ma','nam','gia_tri_dong']].rename(columns={'gia_tri_dong':'doanh_thu_thuan_dong'})"
+                    ),
+                    "yeu_cau": None,
+                }
+            rw = viet_lai_cau_hoi(cau, kw.get("ma_dang_chon"), kw.get("lich_su"))
+            self.assertIn("MWG", rw["cau_hoi_viet_lai"])
+            return {
+                "phien_ban_mau": "nlp-v2.0",
+                "che_do": "qlora_local",
+                "cau_hoi_goc": cau,
+                "cau_hoi_viet_lai": rw["cau_hoi_viet_lai"],
+                "trang_thai": "san_sang",
+                "truong_can_lam_ro": [],
+                "thong_diep": None,
+                "don_vi_hien_thi": "ty_dong",
+                "pham_vi_su_dung": {"ma": ["MWG"], "nam": [2025], "chi_tieu": ["hang_ton_kho"]},
+                "pandas_code": (
+                    "def solve(df):\n"
+                    "    sub = df[(df['ma']=='MWG') & (df['nam']==2025) & (df['chi_tieu']=='hang_ton_kho')]\n"
+                    "    return sub[['ma','nam','gia_tri_dong']].rename(columns={'gia_tri_dong':'hang_ton_kho_dong'})"
+                ),
+                "yeu_cau": None,
+            }
+
+        def top_router(**kw):
+            if kw.get("_cho_phep_phan_tach", True):
+                return {
+                    "phien_ban_mau": "nlp-v2.0",
+                    "che_do": "hybrid",
+                    "cau_hoi_goc": kw["cau_hoi"],
+                    "cau_hoi_viet_lai": p3["cau_chuan_hoa"],
+                    "trang_thai": "san_sang",
+                    "truong_can_lam_ro": [],
+                    "thong_diep": None,
+                    "don_vi_hien_thi": "ty_dong",
+                    "pham_vi_su_dung": {"ma": [], "nam": [], "chi_tieu": []},
+                    "pandas_code": None,
+                    "yeu_cau": None,
+                    "ke_hoach_phan_tach": p3,
+                }
+            return mock_router_q3(**kw)
+
+        r3 = xu_ly_cau_hoi_v2(q3, so_v2, ng_v2, "v2", che_do="hybrid", bo_dinh_tuyen_fn=top_router)
+        kq3 = r3["ket_qua"]
+        self.assertEqual(kq3["trang_thai"], "tra_loi")
+        self.assertEqual(len(kq3.get("cac_bang_phu") or []), 2)
+        self.assertEqual(kq3["bang"][0]["ma"], "MWG")
+        self.assertIn("hang_ton_kho_dong", kq3["bang"][0])
 
 
 if __name__ == "__main__":

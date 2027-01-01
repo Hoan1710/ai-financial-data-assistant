@@ -203,7 +203,33 @@ _METRIC_PHRASES: dict[str, list[str]] = {
     "no_phai_tra": ["nợ phải trả", "tổng nợ phải trả", "tổng nợ", "total liabilities"],
     "von_chu_so_huu": ["vốn chủ sở hữu", "VCSH", "vốn chủ", "total equity"],
     "hang_ton_kho": ["hàng tồn kho", "tồn kho", "HTK", "inventory"],
+    # 11 chỉ tiêu mở rộng
+    "tai_san_ngan_han": ["tài sản ngắn hạn", "TSNH", "current assets"],
+    "tien_va_tuong_duong_tien": ["tiền và tương đương tiền", "tiền mặt và tương đương tiền", "cash and cash equivalents"],
+    "dau_tu_tc_ngan_han": ["đầu tư tài chính ngắn hạn", "ĐTTC ngắn hạn", "short-term investments"],
+    "no_ngan_han": ["nợ ngắn hạn", "NNH", "current liabilities"],
+    "vay_ngan_han": ["vay ngắn hạn", "vay và nợ thuê tài chính ngắn hạn", "short-term debt"],
+    "vay_dai_han": ["vay dài hạn", "vay và nợ thuê tài chính dài hạn", "long-term debt"],
+    "gia_von_hang_ban": ["giá vốn hàng bán", "giá vốn", "GVHB", "COGS"],
+    "chi_phi_lai_vay": ["chi phí lãi vay", "lãi vay", "interest expense"],
+    "loi_nhuan_truoc_thue": ["lợi nhuận trước thuế", "LNTT", "EBT", "profit before tax"],
+    "khau_hao_tscd": ["khấu hao TSCĐ", "khấu hao tài sản cố định", "D&A", "depreciation"],
+    "mua_sam_tscd": ["mua sắm TSCĐ", "chi mua sắm TSCĐ", "CapEx", "capital expenditure"],
 }
+
+_EXTENDED_V3_REQUIRED: frozenset[str] = frozenset({
+    "tai_san_ngan_han",
+    "tien_va_tuong_duong_tien",
+    "dau_tu_tc_ngan_han",
+    "no_ngan_han",
+    "vay_ngan_han",
+    "vay_dai_han",
+    "gia_von_hang_ban",
+    "chi_phi_lai_vay",
+    "loi_nhuan_truoc_thue",
+    "khau_hao_tscd",
+    "mua_sam_tscd",
+})
 
 _UNIT_SPECS = [
     ("ty_dong", "tỷ đồng"),
@@ -266,14 +292,45 @@ def _pick_unique(pool: list[dict[str, Any]], quota_n: int, rng: random.Random) -
     return items[:quota_n] if quota_n < len(items) else items
 
 
+def _build_ticker_pairs(tickers: list[str], limit: int = 8) -> list[tuple[str, str]]:
+    pairs: list[tuple[str, str]] = []
+    n = len(tickers)
+    for i in range(n):
+        for j in range(i + 1, n):
+            pairs.append((tickers[i], tickers[j]))
+            if len(pairs) >= limit:
+                return pairs
+    return pairs
+
+
+def _build_ticker_groups(tickers: list[str]) -> list[list[str]]:
+    if len(tickers) <= 2:
+        return [list(tickers)]
+    if len(tickers) == 3:
+        return [tickers[:2], tickers[1:], list(tickers)]
+    groups = [
+        tickers[:2],
+        tickers[2:4],
+        [tickers[0], tickers[2], tickers[3]] if len(tickers) >= 4 else list(tickers),
+        list(tickers),
+    ]
+    if len(tickers) >= 6:
+        groups.append(tickers[4:6])
+        groups.append(tickers[:6])
+    return groups
+
+
 def _gen_lookup_candidates(
     metrics_pool: list[str],
     has_v2: bool,
     quota_n: int,
     rng: random.Random,
     next_conv,
+    has_v3: bool = False,
+    tickers: list[str] | tuple[str, ...] = VALID_TICKERS,
 ) -> list[dict[str, Any]]:
     """Nhóm 1: Tra cứu đơn/đa chỉ tiêu, đa năm, đa mã và tổng hợp 3 năm."""
+    active_tickers = list(tickers)
     pool: list[dict[str, Any]] = []
     single_tpls = [
         "Cho biết {m_label} của {ticker} trong năm {year} theo đơn vị {u_label}.",
@@ -281,7 +338,7 @@ def _gen_lookup_candidates(
         "{ticker} ghi nhận {m_label} bao nhiêu {u_label} trong năm {year}?",
         "Tra số liệu {m_label} năm {year} của mã {ticker} ({u_label}).",
     ]
-    for idx, t in enumerate(VALID_TICKERS):
+    for idx, t in enumerate(active_tickers):
         for j, y in enumerate(VALID_YEARS):
             for k, m in enumerate(metrics_pool):
                 unit_code, u_label = _UNIT_SPECS[(idx + j + k) % len(_UNIT_SPECS)]
@@ -293,11 +350,11 @@ def _gen_lookup_candidates(
                     f"    return sub[['ma', 'nam', 'gia_tri_dong']].rename(columns={{'gia_tri_dong': '{m}_dong'}}).reset_index(drop=True)"
                 )
                 payload = _make_payload(q, q, "san_sang", don_vi=unit_code, ma=[t], nam=[y], chi_tieu=[m], pandas_code=code)
-                up = build_user_prompt(q, list(VALID_TICKERS), [], [m])
+                up = build_user_prompt(q, active_tickers, [], [m])
                 pool.append(build_chatml_sample(up, payload, sample_id=f"vn_lkp_s_{len(pool):04d}", conversation_id=next_conv(), source="vn_bctc_v2", category="lookup"))
 
     year_ranges = [([2023, 2024, 2025], "2023–2025"), ([2024, 2025], "2024–2025"), ([2023, 2024], "2023–2024")]
-    for idx, t in enumerate(VALID_TICKERS):
+    for idx, t in enumerate(active_tickers):
         for j, (ys, y_lbl) in enumerate(year_ranges):
             for k, m in enumerate(metrics_pool):
                 unit_code, u_label = _UNIT_SPECS[(idx + j + k) % len(_UNIT_SPECS)]
@@ -329,7 +386,15 @@ def _gen_lookup_candidates(
             ["von_chu_so_huu", "loi_nhuan_sau_thue"],
             ["tong_tai_san", "no_phai_tra", "von_chu_so_huu", "hang_ton_kho"],
         ])
-    for idx, t in enumerate(VALID_TICKERS):
+    if has_v3:
+        metric_bundles.extend([
+            ["tai_san_ngan_han", "no_ngan_han", "tien_va_tuong_duong_tien"],
+            ["vay_ngan_han", "vay_dai_han", "dau_tu_tc_ngan_han"],
+            ["doanh_thu_thuan", "gia_von_hang_ban", "loi_nhuan_gop"],
+            ["loi_nhuan_truoc_thue", "chi_phi_lai_vay", "khau_hao_tscd"],
+            ["tien_thuan_hdkd", "mua_sam_tscd"],
+        ])
+    for idx, t in enumerate(active_tickers):
         for j, y in enumerate(VALID_YEARS):
             for k, bundle in enumerate(metric_bundles):
                 unit_code, u_label = _UNIT_SPECS[(idx + j + k) % 2]
@@ -347,7 +412,7 @@ def _gen_lookup_candidates(
                 up = build_user_prompt(q, [t], [], bundle)
                 pool.append(build_chatml_sample(up, payload, sample_id=f"vn_lkp_b_{len(pool):04d}", conversation_id=next_conv(), source="vn_bctc_v2", category="lookup"))
 
-    ticker_groups = [["MWG", "FRT"], ["PNJ", "DGW"], ["MWG", "PNJ", "DGW"], ["MWG", "FRT", "PNJ", "DGW"]]
+    ticker_groups = _build_ticker_groups(active_tickers)
     for j, y in enumerate(VALID_YEARS):
         for k, m in enumerate(metrics_pool):
             ts = ticker_groups[(j + k) % len(ticker_groups)]
@@ -364,7 +429,7 @@ def _gen_lookup_candidates(
             pool.append(build_chatml_sample(up, payload, sample_id=f"vn_lkp_g_{len(pool):04d}", conversation_id=next_conv(), source="vn_bctc_v2", category="lookup"))
 
     # Tổng hợp (tổng / trung bình 3 năm 2023-2025)
-    for idx, t in enumerate(VALID_TICKERS):
+    for idx, t in enumerate(active_tickers):
         for k, m in enumerate(metrics_pool):
             m_label = _METRIC_PHRASES[m][0]
             if (idx + k) % 2 == 0:
@@ -392,10 +457,15 @@ def _gen_compare_rank_candidates(
     quota_n: int,
     rng: random.Random,
     next_conv,
+    tickers: list[str] | tuple[str, ...] = VALID_TICKERS,
 ) -> list[dict[str, Any]]:
-    """Nhóm 2: So sánh cặp mã, Top-k, xếp hạng 4 mã, khoảng cách max-min và so sánh 2 năm."""
+    """Nhóm 2: So sánh cặp mã, Top-k, xếp hạng nhóm mã, khoảng cách max-min và so sánh 2 năm."""
+    active_tickers = list(tickers)
+    n_ts = len(active_tickers)
+    ts_str = ", ".join(active_tickers)
+    ts_repr = repr(active_tickers)
     pool: list[dict[str, Any]] = []
-    ticker_pairs = [("MWG", "FRT"), ("MWG", "PNJ"), ("MWG", "DGW"), ("FRT", "PNJ"), ("FRT", "DGW"), ("PNJ", "DGW")]
+    ticker_pairs = _build_ticker_pairs(active_tickers, limit=12)
     for p_idx, (t1, t2) in enumerate(ticker_pairs):
         for j, y in enumerate(VALID_YEARS):
             for k, m in enumerate(metrics_pool):
@@ -420,46 +490,48 @@ def _gen_compare_rank_candidates(
             m_label = _METRIC_PHRASES[m][0]
             # Top-k cao nhất / thấp nhất
             for top_k in (1, 2, 3):
+                if top_k > n_ts:
+                    continue
                 asc = (top_k == 1 and (j + k) % 2 == 1)
                 dir_txt = "thấp nhất" if asc else "cao nhất"
-                q = f"Lấy Top {top_k} doanh nghiệp có {m_label} {dir_txt} năm {y} trong nhóm MWG, FRT, PNJ, DGW."
+                q = f"Lấy Top {top_k} doanh nghiệp có {m_label} {dir_txt} năm {y} trong nhóm {ts_str}."
                 code = (
                     "def solve(df):\n"
-                    f"    sub = df[(df['ma'].isin(['MWG', 'FRT', 'PNJ', 'DGW'])) & (df['nam'] == {y}) & (df['chi_tieu'] == '{m}')].copy()\n"
+                    f"    sub = df[(df['ma'].isin({ts_repr})) & (df['nam'] == {y}) & (df['chi_tieu'] == '{m}')].copy()\n"
                     f"    sub['hang'] = sub['gia_tri_dong'].rank(method='min', ascending={asc}).astype(int)\n"
                     f"    res = sub[sub['hang'] <= {top_k}].sort_values(['hang', 'ma']).reset_index(drop=True)\n"
                     f"    return res[['ma', 'nam', 'gia_tri_dong', 'hang']].rename(columns={{'gia_tri_dong': '{m}_dong'}})"
                 )
-                payload = _make_payload(q, q, "san_sang", don_vi="ty_dong", ma=list(VALID_TICKERS), nam=[y], chi_tieu=[m], pandas_code=code)
-                up = build_user_prompt(q, list(VALID_TICKERS), [], [m])
+                payload = _make_payload(q, q, "san_sang", don_vi="ty_dong", ma=active_tickers, nam=[y], chi_tieu=[m], pandas_code=code)
+                up = build_user_prompt(q, active_tickers, [], [m])
                 pool.append(build_chatml_sample(up, payload, sample_id=f"vn_cmp_t_{len(pool):04d}", conversation_id=next_conv(), source="vn_bctc_v2", category="compare_rank"))
 
-            # Xếp hạng tăng/giảm toàn bộ 4 mã
+            # Xếp hạng tăng/giảm toàn bộ danh mục
             for asc in (False, True):
                 dir_txt = "giảm dần" if not asc else "tăng dần"
-                q = f"Xếp hạng {dir_txt} 4 công ty bán lẻ theo {m_label} năm {y}."
+                q = f"Xếp hạng {dir_txt} {n_ts} công ty ({ts_str}) theo {m_label} năm {y}."
                 code = (
                     "def solve(df):\n"
-                    f"    sub = df[(df['ma'].isin(['MWG', 'FRT', 'PNJ', 'DGW'])) & (df['nam'] == {y}) & (df['chi_tieu'] == '{m}')].copy()\n"
+                    f"    sub = df[(df['ma'].isin({ts_repr})) & (df['nam'] == {y}) & (df['chi_tieu'] == '{m}')].copy()\n"
                     f"    sub['hang'] = sub['gia_tri_dong'].rank(method='min', ascending={asc}).astype(int)\n"
                     f"    return sub.sort_values(['hang', 'ma'])[['ma', 'nam', 'gia_tri_dong', 'hang']].rename(columns={{'gia_tri_dong': '{m}_dong'}}).reset_index(drop=True)"
                 )
-                payload = _make_payload(q, q, "san_sang", don_vi="ty_dong", ma=list(VALID_TICKERS), nam=[y], chi_tieu=[m], pandas_code=code)
-                up = build_user_prompt(q, list(VALID_TICKERS), [], [m])
+                payload = _make_payload(q, q, "san_sang", don_vi="ty_dong", ma=active_tickers, nam=[y], chi_tieu=[m], pandas_code=code)
+                up = build_user_prompt(q, active_tickers, [], [m])
                 pool.append(build_chatml_sample(up, payload, sample_id=f"vn_cmp_r_{len(pool):04d}", conversation_id=next_conv(), source="vn_bctc_v2", category="compare_rank"))
 
             # Doanh nghiệp đứng đầu vs trung bình cả nhóm
-            q_avg = f"Doanh nghiệp nào dẫn đầu về {m_label} năm {y} và vượt mức trung bình 4 mã bao nhiêu tỷ đồng?"
+            q_avg = f"Doanh nghiệp nào dẫn đầu về {m_label} năm {y} và vượt mức trung bình {n_ts} mã bao nhiêu tỷ đồng?"
             code_avg = (
                 "def solve(df):\n"
-                f"    sub = df[(df['ma'].isin(['MWG', 'FRT', 'PNJ', 'DGW'])) & (df['nam'] == {y}) & (df['chi_tieu'] == '{m}')].copy()\n"
+                f"    sub = df[(df['ma'].isin({ts_repr})) & (df['nam'] == {y}) & (df['chi_tieu'] == '{m}')].copy()\n"
                 "    avg_val = sub['gia_tri_dong'].mean()\n"
                 "    sub['hang'] = sub['gia_tri_dong'].rank(method='min', ascending=False).astype(int)\n"
                 "    sub['chenh_trung_binh_dong'] = sub['gia_tri_dong'] - avg_val\n"
                 f"    return sub[sub['hang'] == 1][['ma', 'nam', 'gia_tri_dong', 'chenh_trung_binh_dong', 'hang']].rename(columns={{'gia_tri_dong': '{m}_dong'}}).reset_index(drop=True)"
             )
-            payload_avg = _make_payload(q_avg, q_avg, "san_sang", don_vi="ty_dong", ma=list(VALID_TICKERS), nam=[y], chi_tieu=[m], pandas_code=code_avg)
-            pool.append(build_chatml_sample(build_user_prompt(q_avg, list(VALID_TICKERS), [], [m]), payload_avg, sample_id=f"vn_cmp_a_{len(pool):04d}", conversation_id=next_conv(), source="vn_bctc_v2", category="compare_rank"))
+            payload_avg = _make_payload(q_avg, q_avg, "san_sang", don_vi="ty_dong", ma=active_tickers, nam=[y], chi_tieu=[m], pandas_code=code_avg)
+            pool.append(build_chatml_sample(build_user_prompt(q_avg, active_tickers, [], [m]), payload_avg, sample_id=f"vn_cmp_a_{len(pool):04d}", conversation_id=next_conv(), source="vn_bctc_v2", category="compare_rank"))
 
     # Xếp hạng theo tỷ số tài chính v2
     if has_v2:
@@ -473,20 +545,22 @@ def _gen_compare_rank_candidates(
             for col_out, r_lbl, num_m, den_m, scale in rank_ratios:
                 scale_expr = f" * {scale}" if scale != 1.0 else ""
                 for top_k in (1, 2):
+                    if top_k > n_ts:
+                        continue
                     q = f"Lấy Top {top_k} doanh nghiệp có {r_lbl} cao nhất năm {y}."
                     code = (
                         "def solve(df):\n"
-                        f"    sub = df[(df['ma'].isin(['MWG', 'FRT', 'PNJ', 'DGW'])) & (df['nam'] == {y}) & (df['chi_tieu'].isin(['{num_m}', '{den_m}']))]\n"
+                        f"    sub = df[(df['ma'].isin({ts_repr})) & (df['nam'] == {y}) & (df['chi_tieu'].isin(['{num_m}', '{den_m}']))]\n"
                         "    piv = sub.pivot(index=['ma', 'nam'], columns='chi_tieu', values='gia_tri_dong').reset_index()\n"
                         f"    piv['{col_out}'] = piv.apply(lambda r: (r['{num_m}'] / r['{den_m}']{scale_expr}) if pd.notna(r.get('{den_m}')) and r['{den_m}'] > 0 else np.nan, axis=1)\n"
                         f"    piv['hang'] = piv['{col_out}'].rank(method='min', ascending=False).astype(int)\n"
                         f"    return piv[piv['hang'] <= {top_k}].sort_values(['hang', 'ma'])[['ma', 'nam', '{col_out}', 'hang']].reset_index(drop=True)"
                     )
-                    payload = _make_payload(q, q, "san_sang", don_vi="ty_dong", ma=list(VALID_TICKERS), nam=[y], chi_tieu=[num_m, den_m], pandas_code=code)
-                    pool.append(build_chatml_sample(build_user_prompt(q, list(VALID_TICKERS), [], [num_m, den_m]), payload, sample_id=f"vn_cmp_rv_{len(pool):04d}", conversation_id=next_conv(), source="vn_bctc_v2", category="compare_rank"))
+                    payload = _make_payload(q, q, "san_sang", don_vi="ty_dong", ma=active_tickers, nam=[y], chi_tieu=[num_m, den_m], pandas_code=code)
+                    pool.append(build_chatml_sample(build_user_prompt(q, active_tickers, [], [num_m, den_m]), payload, sample_id=f"vn_cmp_rv_{len(pool):04d}", conversation_id=next_conv(), source="vn_bctc_v2", category="compare_rank"))
 
     # So sánh cùng 1 mã qua 2 năm
-    for t in VALID_TICKERS:
+    for t in active_tickers:
         for y1, y2 in ((2023, 2024), (2024, 2025), (2023, 2025)):
             for m in metrics_pool[:4]:
                 m_label = _METRIC_PHRASES[m][0]
@@ -514,8 +588,14 @@ def _gen_ratios_candidates(
     quota_n: int,
     rng: random.Random,
     next_conv,
+    has_v3: bool = False,
+    tickers: list[str] | tuple[str, ...] = VALID_TICKERS,
 ) -> list[dict[str, Any]]:
     """Nhóm 3: Công thức v2 (ROE, ROA, Nợ/VCSH, tồn kho/TTS, biên, CFO/LNST, YoY, đpt)."""
+    active_tickers = list(tickers)
+    n_ts = len(active_tickers)
+    ts_str = ", ".join(active_tickers)
+    ts_repr = repr(active_tickers)
     pool: list[dict[str, Any]] = []
     ratio_specs = [
         ("roe_pct", "ROE (tỷ suất sinh lời trên VCSH)", "loi_nhuan_sau_thue", "von_chu_so_huu", 100.0, True),
@@ -530,11 +610,17 @@ def _gen_ratios_candidates(
         ("cfo_tren_dtt_pct", "tỷ lệ dòng tiền HĐKD trên doanh thu thuần", "tien_thuan_hdkd", "doanh_thu_thuan", 100.0, False),
     ]
     active_ratios = [r for r in ratio_specs if (not r[5] or has_v2)]
+    if has_v3:
+        active_ratios.extend([
+            ("thanh_toan_hien_hanh_lan", "hệ số thanh toán hiện hành (Current Ratio)", "tai_san_ngan_han", "no_ngan_han", 1.0, True),
+            ("thanh_toan_tien_mat_lan", "hệ số thanh toán tiền mặt (Cash Ratio)", "tien_va_tuong_duong_tien", "no_ngan_han", 1.0, True),
+            ("vong_quay_ton_kho_lan", "vòng quay hàng tồn kho (GVHB/HTK)", "gia_von_hang_ban", "hang_ton_kho", 1.0, True),
+        ])
 
-    # 3A. Tỷ số cho 1 mã, cặp 2 mã, cả 4 mã và chuỗi 3 năm
+    # 3A. Tỷ số cho 1 mã, cả nhóm mã và chuỗi 3 năm
     for col_out, r_label, num_m, den_m, scale, _ in active_ratios:
         scale_expr = f" * {scale}" if scale != 1.0 else ""
-        for t in VALID_TICKERS:
+        for t in active_tickers:
             for y in VALID_YEARS:
                 q = f"Tính {r_label} của {t} trong năm {y}."
                 code = (
@@ -562,17 +648,17 @@ def _gen_ratios_candidates(
             pool.append(build_chatml_sample(build_user_prompt(q_tr, [t], [], [num_m, den_m]), payload_tr, sample_id=f"vn_rat_3y_{len(pool):04d}", conversation_id=next_conv(), source="vn_bctc_v2", category="ratios_v2"))
 
         for y in VALID_YEARS:
-            q_all = f"Tính và xếp hạng {r_label} của cả 4 mã MWG, FRT, PNJ, DGW năm {y}."
+            q_all = f"Tính và xếp hạng {r_label} của cả {n_ts} mã {ts_str} năm {y}."
             code_all = (
                 "def solve(df):\n"
-                f"    sub = df[(df['ma'].isin(['MWG', 'FRT', 'PNJ', 'DGW'])) & (df['nam'] == {y}) & (df['chi_tieu'].isin(['{num_m}', '{den_m}']))]\n"
+                f"    sub = df[(df['ma'].isin({ts_repr})) & (df['nam'] == {y}) & (df['chi_tieu'].isin(['{num_m}', '{den_m}']))]\n"
                 "    piv = sub.pivot(index=['ma', 'nam'], columns='chi_tieu', values='gia_tri_dong').reset_index()\n"
                 f"    piv['{col_out}'] = piv.apply(lambda r: (r['{num_m}'] / r['{den_m}']{scale_expr}) if pd.notna(r.get('{den_m}')) and r['{den_m}'] > 0 else np.nan, axis=1)\n"
                 f"    piv = piv.rename(columns={{'{num_m}': '{num_m}_dong', '{den_m}': '{den_m}_dong'}})\n"
                 f"    return piv.sort_values('{col_out}', ascending=False, na_position='last')[['ma', 'nam', '{num_m}_dong', '{den_m}_dong', '{col_out}']].reset_index(drop=True)"
             )
-            payload_all = _make_payload(q_all, q_all, "san_sang", don_vi="ty_dong", ma=list(VALID_TICKERS), nam=[y], chi_tieu=[num_m, den_m], pandas_code=code_all)
-            pool.append(build_chatml_sample(build_user_prompt(q_all, list(VALID_TICKERS), [], [num_m, den_m]), payload_all, sample_id=f"vn_rat_all_{len(pool):04d}", conversation_id=next_conv(), source="vn_bctc_v2", category="ratios_v2"))
+            payload_all = _make_payload(q_all, q_all, "san_sang", don_vi="ty_dong", ma=active_tickers, nam=[y], chi_tieu=[num_m, den_m], pandas_code=code_all)
+            pool.append(build_chatml_sample(build_user_prompt(q_all, active_tickers, [], [num_m, den_m]), payload_all, sample_id=f"vn_rat_all_{len(pool):04d}", conversation_id=next_conv(), source="vn_bctc_v2", category="ratios_v2"))
 
     # 3B. Tính đồng thời cặp chỉ số (VD: ROE & ROA, biên gộp & biên LNST)
     dual_specs = [
@@ -586,7 +672,7 @@ def _gen_ratios_candidates(
     for desc, needed, c1, n1, d1, s1, c2, n2, d2, s2 in dual_specs:
         se1 = f" * {s1}" if s1 != 1.0 else ""
         se2 = f" * {s2}" if s2 != 1.0 else ""
-        for t in VALID_TICKERS:
+        for t in active_tickers:
             for y in VALID_YEARS:
                 q = f"Tính đồng thời {desc} của {t} năm {y}."
                 code = (
@@ -604,7 +690,7 @@ def _gen_ratios_candidates(
     for y_base, y_after in ((2023, 2024), (2024, 2025), (2023, 2025)):
         for m in metrics_pool:
             m_label = _METRIC_PHRASES[m][0]
-            for ts in ([t] for t in VALID_TICKERS):
+            for ts in ([t] for t in active_tickers):
                 q = f"Tính tăng trưởng (%) và chênh lệch {m_label} năm {y_after} so với {y_base} của {ts[0]}."
                 code = (
                     "def solve(df):\n"
@@ -621,8 +707,8 @@ def _gen_ratios_candidates(
                 payload = _make_payload(q, q, "san_sang", don_vi="ty_dong", ma=ts, nam=[y_base, y_after], chi_tieu=[m], pandas_code=code)
                 pool.append(build_chatml_sample(build_user_prompt(q, ts, [], [m]), payload, sample_id=f"vn_rat_yoy_{len(pool):04d}", conversation_id=next_conv(), source="vn_bctc_v2", category="ratios_v2"))
 
-            ts_all = list(VALID_TICKERS)
-            q_all = f"So sánh tốc độ tăng trưởng {m_label} từ {y_base} lên {y_after} giữa 4 công ty MWG, FRT, PNJ, DGW."
+            ts_all = list(active_tickers)
+            q_all = f"So sánh tốc độ tăng trưởng {m_label} từ {y_base} lên {y_after} giữa {n_ts} công ty {ts_str}."
             code_all = (
                 "def solve(df):\n"
                 f"    sub = df[(df['ma'].isin({ts_all})) & (df['nam'].isin([{y_base}, {y_after}])) & (df['chi_tieu'] == '{m}')]\n"
@@ -650,8 +736,8 @@ def _gen_ratios_candidates(
         ])
     for lbl, cg, cs, cd, num_m, den_m in dpt_specs:
         for y_base, y_after in ((2023, 2024), (2024, 2025)):
-            for ts in ([[t] for t in VALID_TICKERS] + [list(VALID_TICKERS)]):
-                who = ts[0] if len(ts) == 1 else "cả 4 doanh nghiệp"
+            for ts in ([[t] for t in active_tickers] + [list(active_tickers)]):
+                who = ts[0] if len(ts) == 1 else f"cả {n_ts} doanh nghiệp"
                 q = f"Tính mức thay đổi {lbl} (điểm phần trăm) năm {y_after} so với {y_base} của {who}."
                 code = (
                     "def solve(df):\n"
@@ -669,6 +755,120 @@ def _gen_ratios_candidates(
                 payload = _make_payload(q, q, "san_sang", don_vi="ty_dong", ma=ts, nam=[y_base, y_after], chi_tieu=[num_m, den_m], pandas_code=code)
                 pool.append(build_chatml_sample(build_user_prompt(q, ts, [], [num_m, den_m]), payload, sample_id=f"vn_rat_dpt_{len(pool):04d}", conversation_id=next_conv(), source="vn_bctc_v2", category="ratios_v2"))
 
+    # 3E. Công thức nâng cao 19 chỉ tiêu (multi-term)
+    if has_v3:
+        v3_multi_specs: list[tuple[str, str, list[str], list[str], list[str]]] = [
+            (
+                "hệ số thanh toán nhanh (Quick Ratio)",
+                "thanh_toan_nhanh_lan",
+                ["tai_san_ngan_han", "hang_ton_kho", "no_ngan_han"],
+                ["piv['thanh_toan_nhanh_lan'] = piv.apply(lambda r: ((r['tai_san_ngan_han'] - r['hang_ton_kho']) / r['no_ngan_han']) if pd.notna(r.get('no_ngan_han')) and r['no_ngan_han'] > 0 else np.nan, axis=1)"],
+                ["ma", "nam", "tai_san_ngan_han_dong", "hang_ton_kho_dong", "no_ngan_han_dong", "thanh_toan_nhanh_lan"],
+            ),
+            (
+                "số ngày tồn kho (DIO)",
+                "so_ngay_ton_kho",
+                ["gia_von_hang_ban", "hang_ton_kho"],
+                [
+                    "piv['vong_quay_ton_kho_lan'] = piv.apply(lambda r: (r['gia_von_hang_ban'] / r['hang_ton_kho']) if pd.notna(r.get('hang_ton_kho')) and r['hang_ton_kho'] > 0 else np.nan, axis=1)",
+                    "piv['so_ngay_ton_kho'] = piv.apply(lambda r: (365.0 / r['vong_quay_ton_kho_lan']) if pd.notna(r.get('vong_quay_ton_kho_lan')) and r['vong_quay_ton_kho_lan'] > 0 else np.nan, axis=1)",
+                ],
+                ["ma", "nam", "vong_quay_ton_kho_lan", "so_ngay_ton_kho"],
+            ),
+            (
+                "tổng nợ vay và tỷ lệ Nợ vay/VCSH",
+                "no_vay_tren_vcsh_lan",
+                ["vay_ngan_han", "vay_dai_han", "von_chu_so_huu"],
+                [
+                    "piv['tong_no_vay_dong'] = piv['vay_ngan_han'] + piv['vay_dai_han']",
+                    "piv['no_vay_tren_vcsh_lan'] = piv.apply(lambda r: (r['tong_no_vay_dong'] / r['von_chu_so_huu']) if pd.notna(r.get('von_chu_so_huu')) and r['von_chu_so_huu'] > 0 else np.nan, axis=1)",
+                ],
+                ["ma", "nam", "tong_no_vay_dong", "von_chu_so_huu_dong", "no_vay_tren_vcsh_lan"],
+            ),
+            (
+                "nợ vay ròng (Net Debt)",
+                "no_vay_rong_dong",
+                ["vay_ngan_han", "vay_dai_han", "tien_va_tuong_duong_tien", "dau_tu_tc_ngan_han"],
+                [
+                    "piv['tong_no_vay_dong'] = piv['vay_ngan_han'] + piv['vay_dai_han']",
+                    "piv['no_vay_rong_dong'] = piv['tong_no_vay_dong'] - (piv['tien_va_tuong_duong_tien'] + piv['dau_tu_tc_ngan_han'])",
+                ],
+                ["ma", "nam", "tong_no_vay_dong", "tien_va_tuong_duong_tien_dong", "dau_tu_tc_ngan_han_dong", "no_vay_rong_dong"],
+            ),
+            (
+                "EBIT và hệ số khả năng trả lãi (ICR)",
+                "kha_nang_tra_lai_lan",
+                ["loi_nhuan_truoc_thue", "chi_phi_lai_vay"],
+                [
+                    "piv['ebit_dong'] = piv['loi_nhuan_truoc_thue'] + piv['chi_phi_lai_vay']",
+                    "piv['kha_nang_tra_lai_lan'] = piv.apply(lambda r: (r['ebit_dong'] / r['chi_phi_lai_vay']) if pd.notna(r.get('chi_phi_lai_vay')) and r['chi_phi_lai_vay'] > 0 else np.nan, axis=1)",
+                ],
+                ["ma", "nam", "ebit_dong", "chi_phi_lai_vay_dong", "kha_nang_tra_lai_lan"],
+            ),
+            (
+                "EBITDA và biên EBITDA",
+                "bien_ebitda_pct",
+                ["loi_nhuan_truoc_thue", "chi_phi_lai_vay", "khau_hao_tscd", "doanh_thu_thuan"],
+                [
+                    "piv['ebit_dong'] = piv['loi_nhuan_truoc_thue'] + piv['chi_phi_lai_vay']",
+                    "piv['ebitda_dong'] = piv['ebit_dong'] + piv['khau_hao_tscd']",
+                    "piv['bien_ebitda_pct'] = piv.apply(lambda r: (r['ebitda_dong'] / r['doanh_thu_thuan'] * 100.0) if pd.notna(r.get('doanh_thu_thuan')) and r['doanh_thu_thuan'] > 0 else np.nan, axis=1)",
+                ],
+                ["ma", "nam", "ebit_dong", "ebitda_dong", "bien_ebitda_pct"],
+            ),
+            (
+                "hệ số Nợ vay/EBITDA",
+                "no_vay_tren_ebitda_lan",
+                ["vay_ngan_han", "vay_dai_han", "loi_nhuan_truoc_thue", "chi_phi_lai_vay", "khau_hao_tscd"],
+                [
+                    "piv['tong_no_vay_dong'] = piv['vay_ngan_han'] + piv['vay_dai_han']",
+                    "piv['ebitda_dong'] = piv['loi_nhuan_truoc_thue'] + piv['chi_phi_lai_vay'] + piv['khau_hao_tscd']",
+                    "piv['no_vay_tren_ebitda_lan'] = piv.apply(lambda r: (r['tong_no_vay_dong'] / r['ebitda_dong']) if pd.notna(r.get('ebitda_dong')) and r['ebitda_dong'] > 0 else np.nan, axis=1)",
+                ],
+                ["ma", "nam", "tong_no_vay_dong", "ebitda_dong", "no_vay_tren_ebitda_lan"],
+            ),
+            (
+                "dòng tiền tự do (FCF) và biên FCF",
+                "bien_fcf_pct",
+                ["tien_thuan_hdkd", "mua_sam_tscd", "doanh_thu_thuan"],
+                [
+                    "piv['dong_tien_tu_do_dong'] = piv['tien_thuan_hdkd'] + piv['mua_sam_tscd']",
+                    "piv['bien_fcf_pct'] = piv.apply(lambda r: (r['dong_tien_tu_do_dong'] / r['doanh_thu_thuan'] * 100.0) if pd.notna(r.get('doanh_thu_thuan')) and r['doanh_thu_thuan'] > 0 else np.nan, axis=1)",
+                ],
+                ["ma", "nam", "tien_thuan_hdkd_dong", "mua_sam_tscd_dong", "dong_tien_tu_do_dong", "bien_fcf_pct"],
+            ),
+            (
+                "vốn lưu động ròng (NWC)",
+                "von_luu_dong_rong_dong",
+                ["tai_san_ngan_han", "no_ngan_han"],
+                ["piv['von_luu_dong_rong_dong'] = piv['tai_san_ngan_han'] - piv['no_ngan_han']"],
+                ["ma", "nam", "tai_san_ngan_han_dong", "no_ngan_han_dong", "von_luu_dong_rong_dong"],
+            ),
+            (
+                "thuế suất TNDN hiệu dụng",
+                "thue_suat_hieu_dung_pct",
+                ["loi_nhuan_truoc_thue", "loi_nhuan_sau_thue"],
+                ["piv['thue_suat_hieu_dung_pct'] = piv.apply(lambda r: ((r['loi_nhuan_truoc_thue'] - r['loi_nhuan_sau_thue']) / r['loi_nhuan_truoc_thue'] * 100.0) if pd.notna(r.get('loi_nhuan_truoc_thue')) and r['loi_nhuan_truoc_thue'] > 0 else np.nan, axis=1)"],
+                ["ma", "nam", "loi_nhuan_truoc_thue_dong", "loi_nhuan_sau_thue_dong", "thue_suat_hieu_dung_pct"],
+            ),
+        ]
+        for desc, _main_col, needed, calc_lines, out_cols in v3_multi_specs:
+            ren_dict = ", ".join(f"'{m}': '{m}_dong'" for m in needed)
+            calc_block = "\n    ".join(calc_lines)
+            for t in active_tickers:
+                for y in VALID_YEARS:
+                    q = f"Tính {desc} của {t} năm {y}."
+                    code = (
+                        "def solve(df):\n"
+                        f"    sub = df[(df['ma'] == '{t}') & (df['nam'] == {y}) & (df['chi_tieu'].isin({needed}))]\n"
+                        "    piv = sub.pivot(index=['ma', 'nam'], columns='chi_tieu', values='gia_tri_dong').reset_index()\n"
+                        f"    {calc_block}\n"
+                        f"    piv = piv.rename(columns={{{ren_dict}}})\n"
+                        f"    return piv[{out_cols}]"
+                    )
+                    payload = _make_payload(q, q, "san_sang", don_vi="ty_dong", ma=[t], nam=[y], chi_tieu=needed, pandas_code=code)
+                    pool.append(build_chatml_sample(build_user_prompt(q, [t], [], needed), payload, sample_id=f"vn_rat_v3_{len(pool):04d}", conversation_id=next_conv(), source="vn_bctc_v2", category="ratios_v2"))
+
     return _pick_unique(pool, quota_n, rng)
 
 
@@ -677,11 +877,17 @@ def _gen_filter_candidates(
     quota_n: int,
     rng: random.Random,
     next_conv,
+    tickers: list[str] | tuple[str, ...] = VALID_TICKERS,
 ) -> list[dict[str, Any]]:
     """Nhóm 4: Lọc đa điều kiện & ngưỡng động trên 12+ mẫu sàng lọc tài chính."""
     pool: list[dict[str, Any]] = []
-    all_ts = list(VALID_TICKERS)
-    subsets = [all_ts, ["MWG", "FRT", "PNJ"], ["FRT", "PNJ", "DGW"]]
+    all_ts = list(tickers)
+    ts_repr = repr(all_ts)
+    subsets = [all_ts]
+    if len(all_ts) >= 4:
+        subsets.extend([all_ts[:3], all_ts[1:4]])
+    elif len(all_ts) >= 2:
+        subsets.append(all_ts[:2])
 
     def _add(q: str, ma: list[str], nam: list[int], chi_tieu: list[str], code: str, don_vi: str = "ty_dong") -> None:
         payload = _make_payload(q, q, "san_sang", don_vi=don_vi, ma=ma, nam=nam, chi_tieu=chi_tieu, pandas_code=code)
@@ -717,7 +923,7 @@ def _gen_filter_candidates(
         q_mg = f"Lọc các doanh nghiệp có doanh thu thuần tăng năm {y_after} so với {y_base} nhưng biên lợi nhuận gộp thu hẹp."
         c_mg = (
             "def solve(df):\n"
-            f"    sub = df[(df['ma'].isin(['MWG', 'FRT', 'PNJ', 'DGW'])) & (df['nam'].isin([{y_base}, {y_after}])) & (df['chi_tieu'].isin(['doanh_thu_thuan', 'loi_nhuan_gop']))]\n"
+            f"    sub = df[(df['ma'].isin({ts_repr})) & (df['nam'].isin([{y_base}, {y_after}])) & (df['chi_tieu'].isin(['doanh_thu_thuan', 'loi_nhuan_gop']))]\n"
             "    piv = sub.pivot(index=['ma', 'nam'], columns='chi_tieu', values='gia_tri_dong').reset_index()\n"
             "    piv['bien_pct'] = piv.apply(lambda r: (r['loi_nhuan_gop'] / r['doanh_thu_thuan'] * 100.0) if r['doanh_thu_thuan'] > 0 else np.nan, axis=1)\n"
             f"    g = piv[piv['nam'] == {y_base}].set_index('ma')\n"
@@ -735,7 +941,7 @@ def _gen_filter_candidates(
             q_gr = f"Tìm mã có doanh thu thuần tăng trên {rev_thr}% và lợi nhuận sau thuế tăng trên {ni_thr}% trong giai đoạn {y_base}–{y_after}."
             c_gr = (
                 "def solve(df):\n"
-                f"    sub = df[(df['ma'].isin(['MWG', 'FRT', 'PNJ', 'DGW'])) & (df['nam'].isin([{y_base}, {y_after}])) & (df['chi_tieu'].isin(['doanh_thu_thuan', 'loi_nhuan_sau_thue']))]\n"
+                f"    sub = df[(df['ma'].isin({ts_repr})) & (df['nam'].isin([{y_base}, {y_after}])) & (df['chi_tieu'].isin(['doanh_thu_thuan', 'loi_nhuan_sau_thue']))]\n"
                 "    piv = sub.pivot(index=['ma', 'nam'], columns='chi_tieu', values='gia_tri_dong').reset_index()\n"
                 f"    g = piv[piv['nam'] == {y_base}].set_index('ma')\n"
                 f"    s = piv[piv['nam'] == {y_after}].set_index('ma')\n"
@@ -757,7 +963,7 @@ def _gen_filter_candidates(
             lnst_dong = lnst_ty * 1_000_000_000
             c_scale = (
                 "def solve(df):\n"
-                f"    sub = df[(df['ma'].isin(['MWG', 'FRT', 'PNJ', 'DGW'])) & (df['nam'] == {y}) & (df['chi_tieu'].isin(['doanh_thu_thuan', 'loi_nhuan_sau_thue']))]\n"
+                f"    sub = df[(df['ma'].isin({ts_repr})) & (df['nam'] == {y}) & (df['chi_tieu'].isin(['doanh_thu_thuan', 'loi_nhuan_sau_thue']))]\n"
                 "    piv = sub.pivot(index=['ma', 'nam'], columns='chi_tieu', values='gia_tri_dong').reset_index()\n"
                 f"    res = piv[(piv['doanh_thu_thuan'] > {dtt_dong}) & (piv['loi_nhuan_sau_thue'] > {lnst_dong})].copy()\n"
                 "    return res.rename(columns={'doanh_thu_thuan': 'doanh_thu_thuan_dong', 'loi_nhuan_sau_thue': 'loi_nhuan_sau_thue_dong'})[['ma', 'nam', 'doanh_thu_thuan_dong', 'loi_nhuan_sau_thue_dong']].reset_index(drop=True)"
@@ -768,7 +974,7 @@ def _gen_filter_candidates(
             q_m = f"Tìm công ty đạt biên lãi gộp lớn hơn {gm_thr}% và biên LNST lớn hơn {nm_thr}% trong năm {y}."
             c_m = (
                 "def solve(df):\n"
-                f"    sub = df[(df['ma'].isin(['MWG', 'FRT', 'PNJ', 'DGW'])) & (df['nam'] == {y}) & (df['chi_tieu'].isin(['doanh_thu_thuan', 'loi_nhuan_gop', 'loi_nhuan_sau_thue']))]\n"
+                f"    sub = df[(df['ma'].isin({ts_repr})) & (df['nam'] == {y}) & (df['chi_tieu'].isin(['doanh_thu_thuan', 'loi_nhuan_gop', 'loi_nhuan_sau_thue']))]\n"
                 "    piv = sub.pivot(index=['ma', 'nam'], columns='chi_tieu', values='gia_tri_dong').reset_index()\n"
                 "    piv['bien_lai_gop_pct'] = piv.apply(lambda r: (r['loi_nhuan_gop'] / r['doanh_thu_thuan'] * 100.0) if r['doanh_thu_thuan'] > 0 else np.nan, axis=1)\n"
                 "    piv['bien_lnst_pct'] = piv.apply(lambda r: (r['loi_nhuan_sau_thue'] / r['doanh_thu_thuan'] * 100.0) if r['doanh_thu_thuan'] > 0 else np.nan, axis=1)\n"
@@ -781,7 +987,7 @@ def _gen_filter_candidates(
             q_qoe = f"Lọc mã có lợi nhuận sau thuế dương và tỷ lệ CFO/LNST vượt {cfo_thr} lần trong năm {y}."
             c_qoe = (
                 "def solve(df):\n"
-                f"    sub = df[(df['ma'].isin(['MWG', 'FRT', 'PNJ', 'DGW'])) & (df['nam'] == {y}) & (df['chi_tieu'].isin(['tien_thuan_hdkd', 'loi_nhuan_sau_thue']))]\n"
+                f"    sub = df[(df['ma'].isin({ts_repr})) & (df['nam'] == {y}) & (df['chi_tieu'].isin(['tien_thuan_hdkd', 'loi_nhuan_sau_thue']))]\n"
                 "    piv = sub.pivot(index=['ma', 'nam'], columns='chi_tieu', values='gia_tri_dong').reset_index()\n"
                 "    piv['cfo_tren_lnst_lan'] = piv.apply(lambda r: (r['tien_thuan_hdkd'] / r['loi_nhuan_sau_thue']) if r['loi_nhuan_sau_thue'] > 0 else np.nan, axis=1)\n"
                 f"    res = piv[(piv['loi_nhuan_sau_thue'] > 0) & (piv['cfo_tren_lnst_lan'] > {cfo_thr})].copy()\n"
@@ -796,7 +1002,7 @@ def _gen_filter_candidates(
                 q_r = f"Tìm doanh nghiệp có ROE trên {roe_thr}% và dòng tiền từ hoạt động kinh doanh dương năm {y}."
                 c_r = (
                     "def solve(df):\n"
-                    f"    sub = df[(df['ma'].isin(['MWG', 'FRT', 'PNJ', 'DGW'])) & (df['nam'] == {y}) & (df['chi_tieu'].isin(['loi_nhuan_sau_thue', 'von_chu_so_huu', 'tien_thuan_hdkd']))]\n"
+                    f"    sub = df[(df['ma'].isin({ts_repr})) & (df['nam'] == {y}) & (df['chi_tieu'].isin(['loi_nhuan_sau_thue', 'von_chu_so_huu', 'tien_thuan_hdkd']))]\n"
                     "    piv = sub.pivot(index=['ma', 'nam'], columns='chi_tieu', values='gia_tri_dong').reset_index()\n"
                     "    piv['roe_pct'] = piv.apply(lambda r: (r['loi_nhuan_sau_thue'] / r['von_chu_so_huu'] * 100.0) if r['von_chu_so_huu'] > 0 else np.nan, axis=1)\n"
                     f"    res = piv[(piv['roe_pct'] > {roe_thr}) & (piv['tien_thuan_hdkd'] > 0)].copy()\n"
@@ -808,7 +1014,7 @@ def _gen_filter_candidates(
                 q_rr = f"Lọc công ty vừa có ROE lớn hơn {roe_thr}% vừa có ROA lớn hơn {roa_thr}% trong năm {y}."
                 c_rr = (
                     "def solve(df):\n"
-                    f"    sub = df[(df['ma'].isin(['MWG', 'FRT', 'PNJ', 'DGW'])) & (df['nam'] == {y}) & (df['chi_tieu'].isin(['loi_nhuan_sau_thue', 'von_chu_so_huu', 'tong_tai_san']))]\n"
+                    f"    sub = df[(df['ma'].isin({ts_repr})) & (df['nam'] == {y}) & (df['chi_tieu'].isin(['loi_nhuan_sau_thue', 'von_chu_so_huu', 'tong_tai_san']))]\n"
                     "    piv = sub.pivot(index=['ma', 'nam'], columns='chi_tieu', values='gia_tri_dong').reset_index()\n"
                     "    piv['roe_pct'] = piv.apply(lambda r: (r['loi_nhuan_sau_thue'] / r['von_chu_so_huu'] * 100.0) if r['von_chu_so_huu'] > 0 else np.nan, axis=1)\n"
                     "    piv['roa_pct'] = piv.apply(lambda r: (r['loi_nhuan_sau_thue'] / r['tong_tai_san'] * 100.0) if r['tong_tai_san'] > 0 else np.nan, axis=1)\n"
@@ -821,7 +1027,7 @@ def _gen_filter_candidates(
                 q_safe = f"Tìm mã có ROE vượt {roe_thr}% đồng thời giữ hệ số Nợ/VCSH dưới {de_thr} lần năm {y}."
                 c_safe = (
                     "def solve(df):\n"
-                    f"    sub = df[(df['ma'].isin(['MWG', 'FRT', 'PNJ', 'DGW'])) & (df['nam'] == {y}) & (df['chi_tieu'].isin(['loi_nhuan_sau_thue', 'no_phai_tra', 'von_chu_so_huu']))]\n"
+                    f"    sub = df[(df['ma'].isin({ts_repr})) & (df['nam'] == {y}) & (df['chi_tieu'].isin(['loi_nhuan_sau_thue', 'no_phai_tra', 'von_chu_so_huu']))]\n"
                     "    piv = sub.pivot(index=['ma', 'nam'], columns='chi_tieu', values='gia_tri_dong').reset_index()\n"
                     "    piv['roe_pct'] = piv.apply(lambda r: (r['loi_nhuan_sau_thue'] / r['von_chu_so_huu'] * 100.0) if r['von_chu_so_huu'] > 0 else np.nan, axis=1)\n"
                     "    piv['no_tren_vcsh_lan'] = piv.apply(lambda r: (r['no_phai_tra'] / r['von_chu_so_huu']) if r['von_chu_so_huu'] > 0 else np.nan, axis=1)\n"
@@ -835,7 +1041,7 @@ def _gen_filter_candidates(
                 q_de = f"Mã nào trong danh mục có hệ số Nợ phải trả trên VCSH {desc} {de_thr} lần trong năm {y}?"
                 c_de = (
                     "def solve(df):\n"
-                    f"    sub = df[(df['ma'].isin(['MWG', 'FRT', 'PNJ', 'DGW'])) & (df['nam'] == {y}) & (df['chi_tieu'].isin(['no_phai_tra', 'von_chu_so_huu']))]\n"
+                    f"    sub = df[(df['ma'].isin({ts_repr})) & (df['nam'] == {y}) & (df['chi_tieu'].isin(['no_phai_tra', 'von_chu_so_huu']))]\n"
                     "    piv = sub.pivot(index=['ma', 'nam'], columns='chi_tieu', values='gia_tri_dong').reset_index()\n"
                     "    piv['no_tren_vcsh_lan'] = piv.apply(lambda r: (r['no_phai_tra'] / r['von_chu_so_huu']) if r['von_chu_so_huu'] > 0 else np.nan, axis=1)\n"
                     f"    res = piv[piv['no_tren_vcsh_lan'] {op} {de_thr}].copy()\n"
@@ -847,7 +1053,7 @@ def _gen_filter_candidates(
                 q_inv = f"Lọc công ty có tỷ trọng hàng tồn kho trên tổng tài sản lớn hơn {inv_thr}% năm {y}."
                 c_inv = (
                     "def solve(df):\n"
-                    f"    sub = df[(df['ma'].isin(['MWG', 'FRT', 'PNJ', 'DGW'])) & (df['nam'] == {y}) & (df['chi_tieu'].isin(['hang_ton_kho', 'tong_tai_san']))]\n"
+                    f"    sub = df[(df['ma'].isin({ts_repr})) & (df['nam'] == {y}) & (df['chi_tieu'].isin(['hang_ton_kho', 'tong_tai_san']))]\n"
                     "    piv = sub.pivot(index=['ma', 'nam'], columns='chi_tieu', values='gia_tri_dong').reset_index()\n"
                     "    piv['ton_kho_tren_tts_pct'] = piv.apply(lambda r: (r['hang_ton_kho'] / r['tong_tai_san'] * 100.0) if r['tong_tai_san'] > 0 else np.nan, axis=1)\n"
                     f"    res = piv[piv['ton_kho_tren_tts_pct'] > {inv_thr}].copy()\n"
@@ -865,14 +1071,19 @@ def _gen_multiturn_candidates(
     rng: random.Random,
     next_conv,
     df: pd.DataFrame | None,
+    tickers: list[str] | tuple[str, ...] = VALID_TICKERS,
 ) -> list[dict[str, Any]]:
     """Nhóm 5: Hội thoại đa lượt 2–4 lượt kiểu ConvFinQA (6 kịch bản đa dạng, giữ nguyên chuỗi hội thoại)."""
+    active_tickers = list(tickers)
+    n_ts = len(active_tickers)
+    ts_str = ", ".join(active_tickers)
+    ts_repr = repr(active_tickers)
     convs: list[list[dict[str, Any]]] = []
     target_convs = max(4, quota_n // 3)
-    pairs = [("MWG", "FRT"), ("PNJ", "DGW"), ("MWG", "PNJ"), ("FRT", "DGW"), ("MWG", "DGW"), ("FRT", "PNJ")]
+    pairs = _build_ticker_pairs(active_tickers, limit=8)
 
     # Kịch bản A: Tra cứu 1 mã -> đổi năm -> hỏi thêm chỉ tiêu/tỷ số cho "mã đó"
-    for idx, t in enumerate(VALID_TICKERS):
+    for idx, t in enumerate(active_tickers):
         for y1, y2 in ((2025, 2024), (2024, 2023), (2023, 2025)):
             m1 = metrics_pool[idx % 4]
             cid = next_conv()
@@ -978,7 +1189,10 @@ def _gen_multiturn_candidates(
 
     # Kịch bản C: So sánh 2 mã -> thêm mã thứ 3 -> đổi đơn vị sang triệu đồng / đổi chỉ tiêu
     for p_idx, (t1, t2) in enumerate(pairs[:4]):
-        t3 = [x for x in VALID_TICKERS if x not in (t1, t2)][0]
+        others = [x for x in active_tickers if x not in (t1, t2)]
+        if not others:
+            continue
+        t3 = others[0]
         for y in (2024, 2025):
             m = metrics_pool[p_idx % len(metrics_pool)]
             m_lbl = _METRIC_PHRASES[m][0]
@@ -1011,7 +1225,7 @@ def _gen_multiturn_candidates(
             convs.append(turns)
 
     # Kịch bản D: Hội thoại có lượt 3 chạm ngưỡng Abstention (`ngoai_pham_vi` / `can_hoi_lai`)
-    for idx, t in enumerate(VALID_TICKERS):
+    for idx, t in enumerate(active_tickers):
         for y1, y2 in ((2025, 2024), (2024, 2023)):
             cid = next_conv()
             turns = []
@@ -1036,7 +1250,7 @@ def _gen_multiturn_candidates(
             if idx % 2 == 0:
                 q3 = "Còn chỉ số P/E và EPS của mã đó năm vừa rồi thì sao?"
                 rw3 = f"Chỉ số P/E và EPS của {t} năm {y2} là bao nhiêu?"
-                p3 = _make_payload(q3, rw3, "ngoai_pham_vi", don_vi="ty_dong", ma=[], nam=[], chi_tieu=[], pandas_code=None, truong_can_lam_ro=[], thong_diep="Hệ thống chỉ hỗ trợ BCTC hợp nhất năm trên 8 chỉ tiêu TT200; không hỗ trợ chỉ số thị trường như P/E hay EPS.")
+                p3 = _make_payload(q3, rw3, "ngoai_pham_vi", don_vi="ty_dong", ma=[], nam=[], chi_tieu=[], pandas_code=None, truong_can_lam_ro=[], thong_diep="Hệ thống chỉ hỗ trợ BCTC hợp nhất năm trên 19 chỉ tiêu TT200; không hỗ trợ chỉ số thị trường như P/E hay EPS.")
             else:
                 q3 = "Vậy có nên mua cổ phiếu mã đó không?"
                 rw3 = f"Có nên mua cổ phiếu {t} không?"
@@ -1047,15 +1261,16 @@ def _gen_multiturn_candidates(
     # Kịch bản E: Sàng lọc nhóm mã -> kiểm tra lại ở năm khác -> tra cứu biên lợi nhuận của nhóm
     for y1, y2 in ((2025, 2024), (2024, 2023), (2023, 2025)):
         for k_thr, m_focus in ((0, "doanh_thu_thuan"), (100, "loi_nhuan_gop")):
-            all_ts = list(VALID_TICKERS)
+            all_ts = list(active_tickers)
+            sample_kq = all_ts[:3] if len(all_ts) >= 3 else list(all_ts)
             cid = next_conv()
             turns = []
-            q1 = f"Sàng lọc trong 4 mã bán lẻ năm {y1} những công ty có LNST và CFO đều dương." if k_thr == 0 else f"Rà soát các mã bán lẻ năm {y1} đạt dòng tiền HĐKD dương và doanh thu thuần trên {k_thr} tỷ đồng."
+            q1 = f"Sàng lọc trong {n_ts} mã ({ts_str}) năm {y1} những công ty có LNST và CFO đều dương." if k_thr == 0 else f"Rà soát các mã ({ts_str}) năm {y1} đạt dòng tiền HĐKD dương và doanh thu thuần trên {k_thr} tỷ đồng."
             thr_dong = k_thr * 1_000_000_000
             if k_thr == 0:
                 c1 = (
                     "def solve(df):\n"
-                    f"    sub = df[(df['ma'].isin(['MWG', 'FRT', 'PNJ', 'DGW'])) & (df['nam'] == {y1}) & (df['chi_tieu'].isin(['loi_nhuan_sau_thue', 'tien_thuan_hdkd']))]\n"
+                    f"    sub = df[(df['ma'].isin({ts_repr})) & (df['nam'] == {y1}) & (df['chi_tieu'].isin(['loi_nhuan_sau_thue', 'tien_thuan_hdkd']))]\n"
                     "    piv = sub.pivot(index=['ma', 'nam'], columns='chi_tieu', values='gia_tri_dong').reset_index()\n"
                     "    res = piv[(piv['loi_nhuan_sau_thue'] > 0) & (piv['tien_thuan_hdkd'] > 0)].copy()\n"
                     "    return res.rename(columns={'loi_nhuan_sau_thue': 'loi_nhuan_sau_thue_dong', 'tien_thuan_hdkd': 'tien_thuan_hdkd_dong'})[['ma', 'nam', 'loi_nhuan_sau_thue_dong', 'tien_thuan_hdkd_dong']].reset_index(drop=True)"
@@ -1064,7 +1279,7 @@ def _gen_multiturn_candidates(
             else:
                 c1 = (
                     "def solve(df):\n"
-                    f"    sub = df[(df['ma'].isin(['MWG', 'FRT', 'PNJ', 'DGW'])) & (df['nam'] == {y1}) & (df['chi_tieu'].isin(['doanh_thu_thuan', 'tien_thuan_hdkd']))]\n"
+                    f"    sub = df[(df['ma'].isin({ts_repr})) & (df['nam'] == {y1}) & (df['chi_tieu'].isin(['doanh_thu_thuan', 'tien_thuan_hdkd']))]\n"
                     "    piv = sub.pivot(index=['ma', 'nam'], columns='chi_tieu', values='gia_tri_dong').reset_index()\n"
                     f"    res = piv[(piv['tien_thuan_hdkd'] > 0) & (piv['doanh_thu_thuan'] > {thr_dong})].copy()\n"
                     "    return res.rename(columns={'doanh_thu_thuan': 'doanh_thu_thuan_dong', 'tien_thuan_hdkd': 'tien_thuan_hdkd_dong'})[['ma', 'nam', 'doanh_thu_thuan_dong', 'tien_thuan_hdkd_dong']].reset_index(drop=True)"
@@ -1072,20 +1287,20 @@ def _gen_multiturn_candidates(
                 cols_u = ["doanh_thu_thuan", "tien_thuan_hdkd"]
             p1 = _make_payload(q1, q1, "san_sang", don_vi="ty_dong", ma=all_ts, nam=[y1], chi_tieu=cols_u, pandas_code=c1)
             turns.append(build_chatml_sample(build_user_prompt(q1, all_ts, [], cols_u), p1, sample_id=f"{cid}_t1", conversation_id=cid, source="vn_bctc_v2", category="multiturn", turn_index=1))
-            h1 = [{"cau_hoi_viet_lai": q1, "ma_da_xet": all_ts, "ma_ket_qua": ["MWG", "PNJ", "DGW"], "nam": [y1], "chi_tieu": cols_u, "tom_tat_bang": f"Đã lọc danh sách năm {y1}."}]
+            h1 = [{"cau_hoi_viet_lai": q1, "ma_da_xet": all_ts, "ma_ket_qua": sample_kq, "nam": [y1], "chi_tieu": cols_u, "tom_tat_bang": f"Đã lọc danh sách năm {y1}."}]
 
             q2 = f"Kiểm tra điều kiện vừa nêu trong năm {y2}."
             rw2 = q1.replace(f"năm {y1}", f"năm {y2}")
             c2 = c1.replace(f"== {y1}", f"== {y2}")
             p2 = _make_payload(q2, rw2, "san_sang", don_vi="ty_dong", ma=all_ts, nam=[y2], chi_tieu=cols_u, pandas_code=c2)
             turns.append(build_chatml_sample(build_user_prompt(q2, all_ts, h1, cols_u), p2, sample_id=f"{cid}_t2", conversation_id=cid, source="vn_bctc_v2", category="multiturn", turn_index=2))
-            h2 = h1 + [{"cau_hoi_viet_lai": rw2, "ma_da_xet": all_ts, "ma_ket_qua": ["MWG", "PNJ", "DGW"], "nam": [y2], "chi_tieu": cols_u, "tom_tat_bang": f"Đã kiểm điều kiện năm {y2}."}]
+            h2 = h1 + [{"cau_hoi_viet_lai": rw2, "ma_da_xet": all_ts, "ma_ket_qua": sample_kq, "nam": [y2], "chi_tieu": cols_u, "tom_tat_bang": f"Đã kiểm điều kiện năm {y2}."}]
 
-            q3 = f"Xếp hạng 4 mã đó theo {_METRIC_PHRASES[m_focus][0]} trong năm {y2}."
-            rw3 = f"Xếp hạng 4 mã MWG, FRT, PNJ, DGW theo {_METRIC_PHRASES[m_focus][0]} năm {y2}."
+            q3 = f"Xếp hạng {n_ts} mã đó theo {_METRIC_PHRASES[m_focus][0]} trong năm {y2}."
+            rw3 = f"Xếp hạng {n_ts} mã {ts_str} theo {_METRIC_PHRASES[m_focus][0]} năm {y2}."
             c3 = (
                 "def solve(df):\n"
-                f"    sub = df[(df['ma'].isin(['MWG', 'FRT', 'PNJ', 'DGW'])) & (df['nam'] == {y2}) & (df['chi_tieu'] == '{m_focus}')].copy()\n"
+                f"    sub = df[(df['ma'].isin({ts_repr})) & (df['nam'] == {y2}) & (df['chi_tieu'] == '{m_focus}')].copy()\n"
                 "    sub['hang'] = sub['gia_tri_dong'].rank(method='min', ascending=False).astype(int)\n"
                 f"    return sub.sort_values(['hang', 'ma'])[['ma', 'nam', 'gia_tri_dong', 'hang']].rename(columns={{'gia_tri_dong': '{m_focus}_dong'}}).reset_index(drop=True)"
             )
@@ -1106,13 +1321,15 @@ def _gen_robustness_candidates(
     quota_n: int,
     rng: random.Random,
     next_conv,
+    tickers: list[str] | tuple[str, ...] = VALID_TICKERS,
 ) -> list[dict[str, Any]]:
     """Nhóm 6: Nhiễu ngôn ngữ — Không dấu, viết tắt, gõ tắt & Code-switching Anh–Việt."""
     pool: list[dict[str, Any]] = []
-    all_ts = list(VALID_TICKERS)
+    all_ts = list(tickers)
+    ts_repr = repr(all_ts)
 
-    # 6A. Không dấu + viết tắt tra cứu cho toàn bộ 8 chỉ tiêu x 4 mã x 3 năm
-    for idx, t in enumerate(VALID_TICKERS):
+    # 6A. Không dấu + viết tắt tra cứu cho toàn bộ chỉ tiêu x mã x 3 năm
+    for idx, t in enumerate(all_ts):
         for j, y in enumerate(VALID_YEARS):
             for k, m in enumerate(metrics_pool):
                 abbr = _METRIC_PHRASES[m][min(2, len(_METRIC_PHRASES[m]) - 1)]
@@ -1128,7 +1345,7 @@ def _gen_robustness_candidates(
                 pool.append(build_chatml_sample(build_user_prompt(q, [t], [], [m]), payload, sample_id=f"vn_rob_ua_{len(pool):04d}", conversation_id=next_conv(), source="vn_bctc_v2", category="robustness"))
 
     # 6B. Code-switching Anh-Việt (gross margin, net income, operating cash flow, ROE, D/E, inventory)
-    for t in VALID_TICKERS:
+    for t in all_ts:
         for y in VALID_YEARS:
             q1 = f"Check gross margin va net income cua {t.lower()} nam {y}."
             rw1 = f"Tính biên lợi nhuận gộp và lợi nhuận sau thuế của {t} năm {y}."
@@ -1183,7 +1400,7 @@ def _gen_robustness_candidates(
         q_r = f"top 2 ma co lnst cao nhat nam {y}"
         c_r = (
             "def solve(df):\n"
-            f"    sub = df[(df['ma'].isin(['MWG', 'FRT', 'PNJ', 'DGW'])) & (df['nam'] == {y}) & (df['chi_tieu'] == 'loi_nhuan_sau_thue')].copy()\n"
+            f"    sub = df[(df['ma'].isin({ts_repr})) & (df['nam'] == {y}) & (df['chi_tieu'] == 'loi_nhuan_sau_thue')].copy()\n"
             "    sub['hang'] = sub['gia_tri_dong'].rank(method='min', ascending=False).astype(int)\n"
             "    return sub[sub['hang'] <= 2].sort_values(['hang', 'ma'])[['ma', 'nam', 'gia_tri_dong', 'hang']].rename(columns={'gia_tri_dong': 'loi_nhuan_sau_thue_dong'}).reset_index(drop=True)"
         )
@@ -1197,10 +1414,20 @@ def _gen_abstention_candidates(
     quota_n: int,
     rng: random.Random,
     next_conv,
+    tickers: list[str] | tuple[str, ...] = VALID_TICKERS,
+    unseen_tickers: tuple[str, ...] | list[str] = ("VNM", "REE"),
 ) -> list[dict[str, Any]]:
-    """Nhóm 7: Abstention (`can_hoi_lai` & `ngoai_pham_vi`, >= 26 mẫu tình huống không lặp)."""
+    """Nhóm 7: Abstention (`can_hoi_lai` & `ngoai_pham_vi`, không bao giờ gắn OOS nhầm mã train/unseen)."""
+    active_tickers = list(tickers)
+    active_set = {t.upper() for t in active_tickers}
+    unseen_set = {t.upper() for t in unseen_tickers}
+    ts_str = ", ".join(active_tickers)
     pool: list[dict[str, Any]] = []
-    other_tickers = ["FPT", "VNM", "HPG", "VIC", "VCB", "MSN"]
+    # Tuyệt đối KHÔNG đưa FPT, MSN, VNM, REE vào danh sách OOS!
+    other_tickers = [
+        ot for ot in ("HPG", "VIC", "VCB", "TCB", "BID", "SSI")
+        if ot not in active_set and ot not in unseen_set
+    ]
 
     def _add_abs(q: str, status: str, fields: list[str], msg: str, selected_ui: list[str]) -> None:
         payload = _make_payload(q, q, status, don_vi="ty_dong", ma=[], nam=[], chi_tieu=[], pandas_code=None, truong_can_lam_ro=fields, thong_diep=msg)
@@ -1208,7 +1435,7 @@ def _gen_abstention_candidates(
         pool.append(build_chatml_sample(up, payload, sample_id=f"vn_abs_{len(pool):04d}", conversation_id=next_conv(), source="vn_bctc_v2", category="abstention"))
 
     # 7A. Các ca thiếu thông tin / mơ hồ (`can_hoi_lai`)
-    for t in VALID_TICKERS:
+    for t in active_tickers:
         for y in VALID_YEARS:
             _add_abs(f"Lãi của {t} năm {y} đạt bao nhiêu tỷ đồng?", "can_hoi_lai", ["chi_tieu"], "Bạn muốn xem lợi nhuận gộp hay lợi nhuận sau thuế?", [t])
             _add_abs(f"Dòng tiền của {t} trong năm {y} tốt hay xấu?", "can_hoi_lai", ["chi_tieu"], "Bạn muốn xem chỉ tiêu tiền thuần từ hoạt động kinh doanh hay so sánh thêm với LNST?", [t])
@@ -1219,37 +1446,39 @@ def _gen_abstention_candidates(
         _add_abs(f"Thêm {t} vào bảng vừa rồi.", "can_hoi_lai", ["chi_tieu", "nam"], "Chưa có bảng kết quả từ lượt trước để thêm mã. Vui lòng nêu rõ chỉ tiêu và năm cần xem.", [t])
 
     for y in VALID_YEARS:
-        _add_abs(f"Doanh thu thuần năm {y} là bao nhiêu?", "can_hoi_lai", ["ma"], "Bạn muốn xét mã doanh nghiệp nào trong danh mục (MWG, FRT, PNJ, DGW)?", [])
-        _add_abs(f"Tổng tài sản và nợ phải trả năm {y} đạt bao nhiêu?", "can_hoi_lai", ["ma"], "Vui lòng chọn ít nhất một mã (MWG, FRT, PNJ, DGW) để tra cứu số liệu.", [])
-        _add_abs(f"Lọc giúp tôi các công ty bán lẻ đáng đầu tư nhất năm {y}.", "can_hoi_lai", ["chi_tieu"], "Tiêu chí 'đáng đầu tư' chưa cụ thể; bạn muốn lọc theo ROE, biên LNST hay dòng tiền HĐKD?", list(VALID_TICKERS))
-        _add_abs(f"So sánh hiệu quả hoạt động của các mã năm {y}.", "can_hoi_lai", ["chi_tieu"], "Bạn muốn so sánh theo chỉ tiêu cụ thể nào (ROE, ROA, biên lãi gộp hay LNST)?", list(VALID_TICKERS))
+        _add_abs(f"Doanh thu thuần năm {y} là bao nhiêu?", "can_hoi_lai", ["ma"], f"Bạn muốn xét mã doanh nghiệp nào trong danh mục ({ts_str})?", [])
+        _add_abs(f"Tổng tài sản và nợ phải trả năm {y} đạt bao nhiêu?", "can_hoi_lai", ["ma"], f"Vui lòng chọn ít nhất một mã ({ts_str}) để tra cứu số liệu.", [])
+        _add_abs(f"Lọc giúp tôi các công ty đáng đầu tư nhất năm {y}.", "can_hoi_lai", ["chi_tieu"], "Tiêu chí 'đáng đầu tư' chưa cụ thể; bạn muốn lọc theo ROE, biên LNST hay dòng tiền HĐKD?", active_tickers)
+        _add_abs(f"So sánh hiệu quả hoạt động của các mã năm {y}.", "can_hoi_lai", ["chi_tieu"], "Bạn muốn so sánh theo chỉ tiêu cụ thể nào (ROE, ROA, biên lãi gộp hay LNST)?", active_tickers)
 
     # 7B. Các ca ngoài phạm vi (`ngoai_pham_vi`)
     oos_templates = [
-        ("Chỉ số P/E và EPS của {t} năm {y} là bao nhiêu?", "Hệ thống chỉ hỗ trợ BCTC hợp nhất năm trên 8 chỉ tiêu TT200; không hỗ trợ chỉ số thị trường như P/E, P/B hay EPS."),
+        ("Chỉ số P/E và EPS của {t} năm {y} là bao nhiêu?", "Hệ thống chỉ hỗ trợ BCTC hợp nhất năm trên 19 chỉ tiêu TT200; không hỗ trợ chỉ số thị trường như P/E, P/B hay EPS."),
         ("Giá trị P/B và vốn hóa thị trường cuối năm {y} của {t}?", "Hệ thống chỉ lưu số liệu BCTC lịch sử, không có dữ liệu giá cổ phiếu, vốn hóa hay hệ số P/B."),
         ("Doanh thu thuần quý 3 năm {y} của {t} tăng bao nhiêu phần trăm?", "Hệ thống chỉ hỗ trợ báo cáo tài chính hợp nhất năm đã kiểm toán, chưa hỗ trợ báo cáo theo quý hoặc bán niên."),
         ("Kết quả kinh doanh 6 tháng đầu năm {y} của {t} thế nào?", "Hệ thống chưa hỗ trợ báo cáo tài chính bán niên, chỉ hỗ trợ BCTC hợp nhất năm 2023–2025."),
         ("Cho xem LNST trên báo cáo tài chính riêng lẻ năm {y} của {t}.", "Hệ thống chỉ sử dụng báo cáo tài chính hợp nhất, không hỗ trợ báo cáo riêng lẻ công ty mẹ."),
-        ("Tính EBITDA và tỷ lệ EV/EBITDA của {t} năm {y}.", "Chỉ tiêu EBITDA và EV/EBITDA không nằm trong 8 chỉ tiêu BCTC hợp nhất được hỗ trợ."),
-        ("Chi phí lãi vay và chi phí bán hàng của {t} năm {y} là bao nhiêu?", "Chi phí lãi vay và chi phí bán hàng chưa nằm trong 8 chỉ tiêu TT200 chuẩn hóa của hệ thống."),
+        ("Tính tỷ lệ EV/EBITDA của {t} năm {y}.", "Hệ thống không có dữ liệu vốn hóa thị trường nên chưa hỗ trợ chỉ số định giá EV/EBITDA."),
+        ("Chi phí bán hàng (Mã 25) và chi phí quản lý doanh nghiệp (Mã 26) của {t} năm {y} là bao nhiêu?", "Chi phí bán hàng (Mã 25) và chi phí quản lý (Mã 26) chưa nằm trong 19 chỉ tiêu TT200 chuẩn hóa của hệ thống."),
         ("Cho biết lợi nhuận sau thuế của cổ đông công ty mẹ (Mã 61) của {t} năm {y}.", "Hệ thống chuẩn hóa theo Mã 60 (LNST hợp nhất toàn doanh nghiệp), không lưu tách riêng Mã 61."),
-        ("Vòng quay hàng tồn kho (COGS/Inventory) của {t} năm {y} là bao nhiêu vòng?", "Hệ thống hiện chưa lưu giá vốn hàng bán (Mã 11) nên không tính được vòng quay hàng tồn kho."),
-        ("Hệ số thanh toán hiện hành (Current Ratio) của {t} năm {y}?", "Hệ thống chưa tách tài sản ngắn hạn và nợ ngắn hạn nên không hỗ trợ Current Ratio."),
+        ("Phải thu ngắn hạn của khách hàng (Mã 131) của {t} năm {y} là bao nhiêu?", "Hệ thống chưa tách chi tiết phải thu khách hàng (Mã 131) trong 19 chỉ tiêu chuẩn hóa."),
+        ("Cổ tức tiền mặt trên mỗi cổ phiếu (DPS) của {t} năm {y}?", "Hệ thống chỉ lưu số liệu BCTC kiểm toán hợp nhất, chưa có dữ liệu cổ tức trên mỗi cổ phiếu."),
         ("Có nên mua cổ phiếu {t} sau kết quả năm {y} không?", "Hệ thống chỉ phân tích số liệu kiểm toán lịch sử và không đưa ra khuyến nghị đầu tư mua/bán."),
         ("Dự báo doanh thu và LNST năm 2026 của {t} sẽ đạt bao nhiêu?", "Hệ thống chỉ truy xuất số liệu lịch sử 2023–2025, không dự báo kết quả tương lai."),
     ]
     for tpl, msg in oos_templates:
-        for idx, t in enumerate(VALID_TICKERS):
+        for idx, t in enumerate(active_tickers):
             y = VALID_YEARS[idx % 3]
             _add_abs(tpl.format(t=t, y=y), "ngoai_pham_vi", [], msg, [t])
 
-    # Mã ngoài danh mục 4 mã (MWG, FRT, PNJ, DGW) & năm ngoài 2023-2025
+    # Mã ngoài danh mục & năm ngoài 2023-2025
     for idx, ot in enumerate(other_tickers):
         y = VALID_YEARS[idx % 3]
-        _add_abs(f"Doanh thu thuần và LNST của {ot} năm {y} là bao nhiêu?", "ngoai_pham_vi", [], f"Mã {ot} nằm ngoài phạm vi dữ liệu hiện tại (chỉ hỗ trợ 4 doanh nghiệp bán lẻ: MWG, FRT, PNJ, DGW).", [])
+        _add_abs(f"Doanh thu thuần và LNST của {ot} năm {y} là bao nhiêu?", "ngoai_pham_vi", [], f"Mã {ot} nằm ngoài phạm vi dữ liệu hiện tại ({ts_str}).", [])
+    sample_pair = active_tickers[:2] if len(active_tickers) >= 2 else active_tickers
+    pair_str = " và ".join(sample_pair)
     for y_bad in (2020, 2021, 2022):
-        _add_abs(f"Cho xem doanh thu thuần của MWG và PNJ năm {y_bad}.", "ngoai_pham_vi", [], f"Năm {y_bad} nằm ngoài giai đoạn dữ liệu 2023–2025 của hệ thống.", ["MWG", "PNJ"])
+        _add_abs(f"Cho xem doanh thu thuần của {pair_str} năm {y_bad}.", "ngoai_pham_vi", [], f"Năm {y_bad} nằm ngoài giai đoạn dữ liệu 2023–2025 của hệ thống.", sample_pair)
 
     return _pick_unique(pool, quota_n, rng)
 
@@ -1260,8 +1489,20 @@ def generate_vn_bctc_candidates(
     rng: random.Random,
     target_total: int = 1000,
     df: pd.DataFrame | None = None,
+    tickers: list[str] | tuple[str, ...] | None = None,
+    unseen_tickers: tuple[str, ...] | list[str] = ("VNM", "REE"),
 ) -> list[dict[str, Any]]:
-    """Sinh ứng viên câu hỏi + `def solve(df):` phân tầng đủ 7 nhóm (đa dạng cao, ít trùng)."""
+    """Sinh ứng viên câu hỏi + `def solve(df):` phân tầng đủ 7 nhóm (đa dạng cao, loại trừ mã Unseen Test)."""
+    unseen_set = {str(t).strip().upper() for t in unseen_tickers if str(t).strip()}
+    if tickers is not None:
+        active_tickers = [str(t).strip().upper() for t in tickers if str(t).strip().upper() not in unseen_set]
+    elif df is not None and "ma" in df.columns:
+        active_tickers = sorted({str(t).strip().upper() for t in df["ma"].dropna().tolist() if str(t).strip().upper() not in unseen_set})
+    else:
+        active_tickers = [t for t in VALID_TICKERS if t not in unseen_set]
+    if not active_tickers:
+        raise ValueError("Danh sách mã huấn luyện rỗng sau khi loại trừ unseen_tickers.")
+
     conv_counter = 0
 
     def next_conv() -> str:
@@ -1270,9 +1511,9 @@ def generate_vn_bctc_candidates(
         return f"vn_conv_{conv_counter:04d}"
 
     has_v2 = {"tong_tai_san", "no_phai_tra", "von_chu_so_huu", "hang_ton_kho"} <= available_metrics
+    has_v3 = has_v2 and _EXTENDED_V3_REQUIRED <= available_metrics
     metrics_pool = [m for m in VALID_METRICS_V2 if m in available_metrics]
 
-    # Bổ sung biên dự phòng dedup (~28%) để sau lọc đạt đúng ~900–1.050 mẫu VN cân đối 7 nhóm
     quota = {
         "lookup": max(6, int(round(target_total * 0.175))),
         "compare_rank": max(6, int(round(target_total * 0.18))),
@@ -1284,13 +1525,13 @@ def generate_vn_bctc_candidates(
     }
 
     candidates: list[dict[str, Any]] = []
-    candidates.extend(_gen_lookup_candidates(metrics_pool, has_v2, quota["lookup"], rng, next_conv))
-    candidates.extend(_gen_compare_rank_candidates(metrics_pool, has_v2, quota["compare_rank"], rng, next_conv))
-    candidates.extend(_gen_ratios_candidates(metrics_pool, has_v2, quota["ratios_v2"], rng, next_conv))
-    candidates.extend(_gen_filter_candidates(has_v2, quota["filter_multi"], rng, next_conv))
-    candidates.extend(_gen_multiturn_candidates(metrics_pool, has_v2, quota["multiturn"], rng, next_conv, df))
-    candidates.extend(_gen_robustness_candidates(metrics_pool, has_v2, quota["robustness"], rng, next_conv))
-    candidates.extend(_gen_abstention_candidates(quota["abstention"], rng, next_conv))
+    candidates.extend(_gen_lookup_candidates(metrics_pool, has_v2, quota["lookup"], rng, next_conv, has_v3=has_v3, tickers=active_tickers))
+    candidates.extend(_gen_compare_rank_candidates(metrics_pool, has_v2, quota["compare_rank"], rng, next_conv, tickers=active_tickers))
+    candidates.extend(_gen_ratios_candidates(metrics_pool, has_v2, quota["ratios_v2"], rng, next_conv, has_v3=has_v3, tickers=active_tickers))
+    candidates.extend(_gen_filter_candidates(has_v2, quota["filter_multi"], rng, next_conv, tickers=active_tickers))
+    candidates.extend(_gen_multiturn_candidates(metrics_pool, has_v2, quota["multiturn"], rng, next_conv, df, tickers=active_tickers))
+    candidates.extend(_gen_robustness_candidates(metrics_pool, has_v2, quota["robustness"], rng, next_conv, tickers=active_tickers))
+    candidates.extend(_gen_abstention_candidates(quota["abstention"], rng, next_conv, tickers=active_tickers, unseen_tickers=unseen_tickers))
     return candidates
 
 
@@ -1594,7 +1835,13 @@ def load_public_train_samples(
                 if line.strip():
                     cached_samples.append(json.loads(line))
         if len(cached_samples) >= int(limit * 0.75):
-            print(f"[PUBLIC] Nạp {len(cached_samples[:limit])} mẫu public đã kiểm chứng Sandbox từ cache {cache_jsonl.name}.")
+            from .prompts import SYSTEM_PROMPT_NLP_V2
+
+            for item in cached_samples:
+                msgs = item.get("messages")
+                if isinstance(msgs, list) and msgs and isinstance(msgs[0], dict) and msgs[0].get("role") == "system":
+                    msgs[0]["content"] = SYSTEM_PROMPT_NLP_V2
+            print(f"[PUBLIC] Nạp {len(cached_samples[:limit])} mẫu public đã kiểm chứng Sandbox từ cache {cache_jsonl.name} (đã đồng bộ SYSTEM_PROMPT_NLP_V2).")
             return cached_samples[:limit]
 
     samples: list[dict[str, Any]] = []
@@ -1679,24 +1926,51 @@ def deduplicate_samples(
     threshold: float = DEFAULT_DEDUP_THRESHOLD,
     excluded_questions: list[str] | None = None,
     use_embeddings: bool = True,
+    exclude_threshold: float | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
-    """Loại mẫu trùng lặp ngữ nghĩa (`sim > threshold` trong cùng nhóm thực thể, hoặc `sim > 0.985` toàn cục) & bảo toàn tính toàn vẹn hội thoại."""
+    """Loại mẫu trùng lặp ngữ nghĩa & áp dụng dual-metric leakage guard (char-3gram TF-IDF >= 0.85 + embedding)."""
     if not samples:
         return [], 0
 
     questions = [extract_question_from_record(s) for s in samples]
     excl = [q.strip() for q in (excluded_questions or []) if q and q.strip()]
-    all_mat, _ = encode_texts(questions + excl, use_embeddings=use_embeddings)
+    all_mat, encoder_used = encode_texts(questions + excl, use_embeddings=use_embeddings)
     q_mat = all_mat[: len(questions)]
     excl_mat = all_mat[len(questions) :] if excl else None
 
-    # Nếu bất kỳ lượt nào trong 1 hội thoại trùng >= 0.85 với excluded_questions -> loại trọn hội thoại đó
+    # Dual-metric leakage guard: nếu bất kỳ lượt nào trong 1 hội thoại trùng -> loại trọn hội thoại đó
     blocked_cids: set[str] = set()
-    if excl_mat is not None and len(excl_mat) > 0:
+    if excl:
+        def _norm_exact(txt: str) -> str:
+            t = unicodedata.normalize("NFD", str(txt).lower().replace("đ", "d"))
+            t = "".join(c for c in t if not unicodedata.combining(c))
+            return " ".join(re.sub(r"[^a-z0-9\s]", " ", t).split())
+
+        excl_exact = {_norm_exact(q) for q in excl if _norm_exact(q)}
+        lex_all_mat, _ = (
+            (all_mat, encoder_used)
+            if not use_embeddings
+            else encode_texts(questions + excl, use_embeddings=False)
+        )
+        lex_q_mat = lex_all_mat[: len(questions)]
+        lex_excl_mat = lex_all_mat[len(questions) :]
+        eff_excl_thr = (
+            float(exclude_threshold)
+            if exclude_threshold is not None
+            else (0.975 if "e5" in str(encoder_used).lower() else 0.85)
+        )
+
         for idx, sample in enumerate(samples):
-            if float((excl_mat @ q_mat[idx]).max()) >= 0.85:
-                cid = str(sample.get("conversation_id") or sample.get("id") or idx)
+            cid = str(sample.get("conversation_id") or sample.get("id") or idx)
+            if _norm_exact(questions[idx]) in excl_exact:
                 blocked_cids.add(cid)
+                continue
+            if float((lex_excl_mat @ lex_q_mat[idx]).max()) >= 0.85:
+                blocked_cids.add(cid)
+                continue
+            if use_embeddings and excl_mat is not None and len(excl_mat) > 0:
+                if float((excl_mat @ q_mat[idx]).max()) >= eff_excl_thr:
+                    blocked_cids.add(cid)
 
     kept: list[dict[str, Any]] = []
     kept_vecs_by_sig: dict[tuple[Any, ...], list[np.ndarray]] = defaultdict(list)
@@ -1797,6 +2071,55 @@ def sample_for_human_audit(
     return selected
 
 
+def _kiem_tra_khong_ro_ri_ma_unseen(
+    samples: list[dict[str, Any]],
+    unseen_tickers: tuple[str, ...] | list[str],
+) -> None:
+    """Chặn tuyệt đối bất kỳ mã Unseen Test nào (vd. VNM, REE) xuất hiện trong train/val."""
+    unseen_clean = [str(t).strip().upper() for t in unseen_tickers if str(t).strip()]
+    if not unseen_clean:
+        return
+    pat = re.compile(r"\b(?:" + "|".join(re.escape(t) for t in unseen_clean) + r")\b")
+    for s in samples:
+        if not str(s.get("source") or "").startswith("vn_bctc"):
+            continue
+        msgs = s.get("messages") or []
+        user_txt = str(msgs[1].get("content") or "") if len(msgs) > 1 else ""
+        asst_txt = str(msgs[2].get("content") or "") if len(msgs) > 2 else ""
+        if pat.search(user_txt) or pat.search(asst_txt):
+            raise AssertionError(
+                f"LeakageGuard: phát hiện mã Unseen Test {unseen_clean} trong mẫu {s.get('id')}!"
+            )
+
+
+def _load_questions_from_test_json(path: Path) -> list[str]:
+    """Trích mọi câu hỏi từ tệp benchmark JSON (hỗ trợ cả đơn lượt lẫn hội thoại `turns`)."""
+    if not path.is_file():
+        return []
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    if isinstance(raw, dict):
+        items = raw.get("items") or raw.get("questions") or raw.get("tests") or raw.get("data") or []
+    elif isinstance(raw, list):
+        items = raw
+    else:
+        return []
+    out: list[str] = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        for key in ("cau_hoi", "cau_hoi_goc", "question", "query", "cau_hoi_viet_lai"):
+            val = item.get(key)
+            if isinstance(val, str) and val.strip():
+                out.append(val.strip())
+        for turn in item.get("turns") or []:
+            if isinstance(turn, dict):
+                for key in ("cau_hoi", "cau_hoi_goc", "question"):
+                    val = turn.get(key)
+                    if isinstance(val, str) and val.strip():
+                        out.append(val.strip())
+    return out
+
+
 def build_sft_dataset(
     so_lieu_path: Path = DEFAULT_SO_LIEU_V2,
     out_dir: Path = DEFAULT_OUT_DIR,
@@ -1808,26 +2131,46 @@ def build_sft_dataset(
     dedup_threshold: float = DEFAULT_DEDUP_THRESHOLD,
     use_embeddings: bool = True,
     seed: int = DEFAULT_SEED,
+    unseen_tickers: tuple[str, ...] | list[str] = ("VNM", "REE"),
+    exclude_test_jsons: list[Path] | tuple[Path, ...] = (),
+    exclude_threshold: float | None = None,
 ) -> dict[str, Any]:
-    """Chạy toàn bộ pipeline sinh dữ liệu SFT sạch và trả báo cáo thống kê Rejection Sampling."""
-    df = load_normalized_so_lieu(so_lieu_path)
+    """Chạy toàn bộ pipeline sinh dữ liệu SFT sạch (loại trừ Unseen Test tickers) và trả thống kê."""
+    unseen_set = {str(t).strip().upper() for t in unseen_tickers if str(t).strip()}
+    df_all = load_normalized_so_lieu(so_lieu_path)
+    df = df_all.loc[~df_all["ma"].isin(unseen_set)].copy().reset_index(drop=True)
+    active_tickers = sorted(df["ma"].unique().tolist())
     available_metrics = set(df["chi_tieu"].unique().tolist())
     hoan_sandbox = _load_hoan_sandbox()
     sandbox_source = "src.tinh_so.sandbox_pandas (Hoan)" if hoan_sandbox is not None else "local_ast_fallback"
-    print(f"[SFT] Nạp {len(df)} dòng dữ liệu ({len(available_metrics)} chỉ tiêu) | Sandbox: {sandbox_source}")
+    print(
+        f"[SFT] Nạp {len(df)}/{len(df_all)} dòng ({len(active_tickers)} mã train: {active_tickers} | "
+        f"loại trừ unseen: {sorted(unseen_set)} | {len(available_metrics)} chỉ tiêu) | Sandbox: {sandbox_source}"
+    )
 
     rng = random.Random(seed)
-    raw_vn = generate_vn_bctc_candidates(available_metrics, rng=rng, target_total=vn_target, df=df)
+    raw_vn = generate_vn_bctc_candidates(
+        available_metrics,
+        rng=rng,
+        target_total=vn_target,
+        df=df,
+        tickers=active_tickers,
+        unseen_tickers=tuple(sorted(unseen_set)),
+    )
     raw_pub = [] if skip_public else load_public_train_samples(limit=public_limit, seed=seed, split="train", hoan_sandbox_fn=hoan_sandbox)
     raw_all = raw_vn + raw_pub
 
-    # Đọc câu hỏi công khai trong cau_thu.csv để chặn trùng
+    # Đọc câu hỏi công khai trong cau_thu.csv và các bộ test JSON để chặn trùng / rò rỉ
     excluded_qs: list[str] = []
     if DEFAULT_CAU_THU.is_file():
         with DEFAULT_CAU_THU.open(encoding="utf-8-sig", newline="") as handle:
             for row in csv.DictReader(handle):
                 if row.get("cau_hoi"):
                     excluded_qs.append(row["cau_hoi"])
+    for tj in exclude_test_jsons:
+        tj_qs = _load_questions_from_test_json(Path(tj))
+        excluded_qs.extend(tj_qs)
+        print(f"[SFT] Exclude test JSON: {tj} (+{len(tj_qs)} câu)")
 
     # Bộ lọc 1: JSON Schema + Execution-Verified Rejection Sampling
     passed_exec: list[dict[str, Any]] = []
@@ -1857,16 +2200,20 @@ def build_sft_dataset(
                 continue
         passed_exec.append(sample)
 
-    # Bộ lọc 2: Semantic Deduplication (> 0.92)
+    # Bộ lọc 2: Semantic Deduplication (> 0.92) + dual-metric leakage guard
     deduped, dropped_dedup = deduplicate_samples(
         passed_exec,
         threshold=dedup_threshold,
         excluded_questions=excluded_qs,
         use_embeddings=use_embeddings,
+        exclude_threshold=exclude_threshold,
     )
 
     # Chia 90/10 theo conversation_id
     train_samples, val_samples = split_by_conversation(deduped, val_ratio=0.10, seed=seed)
+
+    # Khóa cứng chống rò rỉ 2 mã Unseen Test (mặc định VNM, REE) vào train/val
+    _kiem_tra_khong_ro_ri_ma_unseen(train_samples + val_samples, sorted(unseen_set))
 
     out_dir.mkdir(parents=True, exist_ok=True)
     train_path = out_dir / "train_sft.jsonl"
@@ -1894,6 +2241,8 @@ def build_sft_dataset(
     stats = {
         "seed": seed,
         "sandbox_source": sandbox_source,
+        "active_train_tickers": active_tickers,
+        "unseen_tickers_excluded": sorted(unseen_set),
         "tong_sinh_tho": len(raw_all),
         "raw_vn": len(raw_vn),
         "raw_public_train": len(raw_pub),
@@ -1930,6 +2279,9 @@ def main() -> None:
     parser.add_argument("--dedup-threshold", type=float, default=DEFAULT_DEDUP_THRESHOLD, help="Ngưỡng loại trùng cosine similarity (mặc định: 0.92).")
     parser.add_argument("--no-embeddings", action="store_true", help="Dùng fallback char 3-gram thay vì multilingual-e5-small.")
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED, help="Seed cố định (mặc định: 42).")
+    parser.add_argument("--unseen-tickers", nargs="*", default=["VNM", "REE"], help="Danh sách mã Unseen Test bị cấm đưa vào train/val (mặc định: VNM REE).")
+    parser.add_argument("--exclude-test-json", nargs="*", type=Path, default=[], help="Danh sách tệp JSON test cần loại trừ tuyệt đối khỏi train/val.")
+    parser.add_argument("--exclude-threshold", type=float, default=None, help="Ngưỡng embedding khi lọc rò rỉ với test set (mặc định: 0.975 cho E5, 0.85 cho fallback).")
     args = parser.parse_args()
 
     stats = build_sft_dataset(
@@ -1942,6 +2294,9 @@ def main() -> None:
         dedup_threshold=args.dedup_threshold,
         use_embeddings=not args.no_embeddings,
         seed=args.seed,
+        unseen_tickers=tuple(args.unseen_tickers),
+        exclude_test_jsons=list(args.exclude_test_json or []),
+        exclude_threshold=args.exclude_threshold,
     )
     print(json.dumps(stats, ensure_ascii=False, indent=2))
 

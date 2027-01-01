@@ -194,7 +194,7 @@ class TestBanVaM0Ngay1(unittest.TestCase):
 
     def test_prompts_v2_contract_frozen(self):
         self.assertEqual(PHIEN_BAN_NLP_V2, 'nlp-v2.0')
-        self.assertEqual(len(CHI_TIEU_V2), 8)
+        self.assertEqual(len(CHI_TIEU_V2), 19)
         self.assertIn('def solve(df):', SYSTEM_PROMPT_QLORA)
         for suffix in ('*_dong', '*_pct', '*_diem_pct', '*_lan'):
             self.assertIn(suffix, SYSTEM_PROMPT_QLORA)

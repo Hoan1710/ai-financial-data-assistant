@@ -58,15 +58,53 @@
     von_chu_so_huu_dong: "Vốn chủ sở hữu",
     hang_ton_kho: "Hàng tồn kho",
     hang_ton_kho_dong: "Hàng tồn kho",
+    tai_san_ngan_han: "Tài sản ngắn hạn",
+    tai_san_ngan_han_dong: "Tài sản ngắn hạn",
+    tien_va_tuong_duong_tien: "Tiền & tương đương tiền",
+    tien_va_tuong_duong_tien_dong: "Tiền & tương đương tiền",
+    dau_tu_tc_ngan_han: "Đầu tư TC ngắn hạn",
+    dau_tu_tc_ngan_han_dong: "Đầu tư TC ngắn hạn",
+    no_ngan_han: "Nợ ngắn hạn",
+    no_ngan_han_dong: "Nợ ngắn hạn",
+    vay_ngan_han: "Vay ngắn hạn",
+    vay_ngan_han_dong: "Vay ngắn hạn",
+    vay_dai_han: "Vay dài hạn",
+    vay_dai_han_dong: "Vay dài hạn",
+    gia_von_hang_ban: "Giá vốn hàng bán",
+    gia_von_hang_ban_dong: "Giá vốn hàng bán",
+    chi_phi_lai_vay: "Chi phí lãi vay",
+    chi_phi_lai_vay_dong: "Chi phí lãi vay",
+    loi_nhuan_truoc_thue: "Lợi nhuận trước thuế",
+    loi_nhuan_truoc_thue_dong: "Lợi nhuận trước thuế",
+    khau_hao_tscd: "Khấu hao TSCĐ",
+    khau_hao_tscd_dong: "Khấu hao TSCĐ",
+    mua_sam_tscd: "Mua sắm TSCĐ (CapEx)",
+    mua_sam_tscd_dong: "Mua sắm TSCĐ (CapEx)",
     roe_pct: "ROE",
     roa_pct: "ROA",
     bien_lai_gop_pct: "Biên lãi gộp",
     bien_gop_pct: "Biên lãi gộp",
     bien_rong_pct: "Biên LNST",
     bien_loi_nhuan_rong_pct: "Biên LNST",
+    bien_ebitda_pct: "Biên EBITDA",
+    bien_fcf_pct: "Biên FCF",
+    thue_suat_hieu_dung_pct: "Thuế suất hiệu dụng",
     no_tren_vcsh_lan: "Nợ / VCSH",
+    no_vay_tren_vcsh_lan: "Nợ vay / VCSH",
     de_lan: "D/E",
     no_tren_tai_san_pct: "Nợ / Tổng TS",
+    thanh_toan_hien_hanh_lan: "Thanh toán hiện hành",
+    thanh_toan_nhanh_lan: "Thanh toán nhanh",
+    thanh_toan_tien_mat_lan: "Thanh toán tiền mặt",
+    von_luu_dong_rong_dong: "Vốn lưu động ròng",
+    tong_no_vay_dong: "Tổng nợ vay",
+    no_vay_rong_dong: "Nợ vay ròng",
+    ebit_dong: "EBIT",
+    ebitda_dong: "EBITDA",
+    kha_nang_tra_lai_lan: "Khả năng trả lãi (ICR)",
+    no_vay_tren_ebitda_lan: "Nợ vay / EBITDA",
+    dong_tien_tu_do_dong: "Dòng tiền tự do (FCF)",
+    so_ngay_ton_kho: "Số ngày tồn kho (DIO)",
     cfo_tren_lnst_lan: "CFO / LNST",
     vong_quay_ton_kho_lan: "Vòng quay HTK",
     ton_kho_tren_tts_pct: "HTK / Tổng TS",
@@ -625,6 +663,74 @@
     return `<div class="table-wrap"><table class="data-table"><thead>${headers}</thead><tbody>${rowsHtml}</tbody></table></div>`;
   }
 
+  function renderGenericRowsTable(rows, unit, turnIdx, ketQua) {
+    if (!rows || !rows.length) return "";
+    const cols = Object.keys(rows[0]);
+    const hasRowCode = cols.includes("ma") || cols.includes("ma_ck");
+    const hasSources = (ketQua?.nguon || []).length > 0;
+    const headers = `<tr>${cols.map((c) => {
+      const isNum = isMoneyColumn(c) || c.endsWith("_pct") || c.endsWith("_diem_pct") || c.endsWith("_lan") || c === "gia_tri";
+      return `<th class="${isNum ? "num" : ""}">${esc(colLabel(c, unit.short))}</th>`;
+    }).join("")}${hasSources ? '<th style="text-align:right;">Nguồn</th>' : ""}</tr>`;
+    const rowsHtml = rows.map((d) => {
+      const rowMa = d.ma || d.ma_ck || "";
+      const activeRow = rowMa && state.inspectorTurnIndex === turnIdx && state.inspectorCode === rowMa ? "active-row" : "";
+      const cells = cols.map((c) => {
+        const val = d[c];
+        const ck = normalizeColKey(c);
+        if (ck === "ma" || ck === "ma_ck") return `<td><strong>${esc(val)}</strong></td>`;
+        if (ck === "chi_tieu") return `<td>${esc(metricName(val))}</td>`;
+        if (isMoneyColumn(ck)) {
+          const neg = Number(val) < 0 ? "neg" : "";
+          return `<td class="num ${neg}">${esc(fmtMoney(val, unit.factor))}</td>`;
+        }
+        if (ck.endsWith("_diem_pct")) {
+          const neg = Number(val) < 0 ? "neg" : Number(val) > 0 ? "pos" : "";
+          return `<td class="num ${neg}">${esc(fmtPct(val, true, " đpt"))}</td>`;
+        }
+        if (ck.endsWith("_pct") || ck.includes("pct")) {
+          const neg = Number(val) < 0 ? "neg" : "";
+          return `<td class="num ${neg}">${esc(fmtPct(val))}</td>`;
+        }
+        if (ck.endsWith("_lan")) {
+          return `<td class="num">${esc(fmtPct(val, false, " lần"))}</td>`;
+        }
+        if (typeof val === "number" && ck !== "nam" && ck !== "nam_goc" && ck !== "hang") {
+          return `<td class="num">${esc(val.toLocaleString("vi-VN", { maximumFractionDigits: 2 }))}</td>`;
+        }
+        return `<td>${esc(val)}</td>`;
+      }).join("");
+      const srcCell = hasSources
+        ? `<td style="text-align:right;"><button type="button" class="row-src-btn" data-open-src-turn="${turnIdx}" data-open-src-code="${esc(hasRowCode ? rowMa : "__ALL__")}">Nguồn PDF</button></td>`
+        : "";
+      return `<tr class="${activeRow}" data-row-turn="${turnIdx}" data-row-code="${esc(rowMa)}">${cells}${srcCell}</tr>`;
+    }).join("");
+    return `<div class="table-wrap"><table class="data-table"><thead>${headers}</thead><tbody>${rowsHtml}</tbody></table></div>`;
+  }
+
+  function renderSubTablesHtml(turn, turnIdx) {
+    const ketQua = turn.ket_qua;
+    const subTables = ketQua?.cac_bang_phu || [];
+    if (!subTables.length) return "";
+    const unit = unitInfo(ketQua, turn.hieu_cau);
+    return subTables.map((bp) => {
+      const title = bp.tieu_de || "Bảng phụ";
+      const q = bp.cau_hoi_viet_lai || bp.cau_hoi || "";
+      const body = (bp.bang && bp.bang.length)
+        ? renderGenericRowsTable(bp.bang, unit, turnIdx, ketQua)
+        : `<div class="status-callout info">${esc(bp.thong_bao || "Không có doanh nghiệp nào thỏa điều kiện.")}</div>`;
+      return `
+        <div class="sub-table-block">
+          <div class="sub-table-head">
+            <strong>${esc(title)}</strong>
+            ${q ? `<span class="sub-table-q">${esc(q)}</span>` : ""}
+          </div>
+          ${body}
+        </div>
+      `;
+    }).join("");
+  }
+
   function buildFollowUpChips(turn, thread) {
     const ketQua = turn.ket_qua;
     if (!ketQua || !["tra_loi", "thieu_du_lieu"].includes(ketQua.trang_thai)) return [];
@@ -754,7 +860,19 @@
 
     const noticesHtml = renderNoticesHtml(ketQua);
     const thieuBefore = yc.phep_tinh === "so_sanh" && (ketQua.cac_ma_da_kiem || []).length < 2;
-    const tableHtml = renderTableHtml(turn, idx);
+    const subTablesHtml = renderSubTablesHtml(turn, idx);
+    const tableHtml = subTablesHtml || renderTableHtml(turn, idx);
+
+    const bieuDo = turn.bieu_do && turn.bieu_do.svg ? turn.bieu_do : null;
+    const chartHtml = bieuDo ? `
+      <div class="chart-panel" id="chartPanel_${idx}" style="display:${bieuDo.tu_dong_mo === false ? "none" : "block"};">
+        <div class="chart-panel-head">
+          <span>Biểu đồ tự động · ${esc(bieuDo.tieu_de || bieuDo.loai)}</span>
+          <button type="button" class="copy-code-btn" data-download-svg="${idx}">Tải SVG</button>
+        </div>
+        <div class="chart-svg-wrap">${bieuDo.svg}</div>
+      </div>
+    ` : "";
 
     const emptyDataNote = !tableHtml && status === "tra_loi"
       ? `<div class="status-callout info">Đã kiểm tra đủ tất cả các mã đã chọn nhưng không có doanh nghiệp nào thỏa điều kiện đang xét.</div>`
@@ -811,10 +929,21 @@
             ${scopeHtml}
             ${thieuBefore ? noticesHtml : ""}
             ${tableHtml || emptyDataNote}
+            ${chartHtml}
             ${thieuBefore ? "" : noticesHtml}
 
             <div class="turn-actions">
               <div class="turn-action-group">
+                ${bieuDo ? `
+                  <button type="button" class="turn-btn" data-toggle-chart="${idx}">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="18" y1="20" x2="18" y2="10" />
+                      <line x1="12" y1="20" x2="12" y2="4" />
+                      <line x1="6" y1="20" x2="6" y2="14" />
+                    </svg>
+                    <span>Biểu đồ</span>
+                  </button>
+                ` : ""}
                 ${nguonCount ? `
                   <button type="button" class="turn-btn" data-open-src-turn="${idx}" data-open-src-code="__ALL__">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1359,6 +1488,36 @@
     const srcBtn = e.target.closest("[data-open-src-turn]");
     if (srcBtn) {
       openInspectorForTurn(Number(srcBtn.dataset.openSrcTurn), srcBtn.dataset.openSrcCode || "__ALL__", true);
+      return;
+    }
+
+    const chartBtn = e.target.closest("[data-toggle-chart]");
+    if (chartBtn) {
+      const idx = chartBtn.dataset.toggleChart;
+      const panel = document.getElementById(`chartPanel_${idx}`);
+      if (panel) {
+        panel.style.display = panel.style.display === "none" ? "block" : "none";
+      }
+      return;
+    }
+
+    const dlSvgBtn = e.target.closest("[data-download-svg]");
+    if (dlSvgBtn) {
+      const idx = Number(dlSvgBtn.dataset.downloadSvg);
+      const thread = getActiveThread();
+      const turn = thread?.messages?.[idx]?.turn;
+      const svg = turn?.bieu_do?.svg;
+      if (svg) {
+        const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `bieu-do-luot-${turn.luot_id || idx + 1}.svg`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
       return;
     }
 

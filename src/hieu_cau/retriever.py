@@ -17,13 +17,21 @@ from typing import Any
 
 import numpy as np
 
-from .doc_cau_hoi import CONG_TY_TEN_GOI_KHAC, MA_MAC_DINH, VIET_TAT_HOP_LE, _chuan_hoa
+from .doc_cau_hoi import (
+    CONG_TY_TEN_GOI_KHAC,
+    MA_MAC_DINH,
+    VIET_TAT_HOP_LE,
+    _chuan_hoa,
+    tim_ma_cong_ty_dai_nhat,
+)
 
 _EXTRA_ALLOWED_UPPER = frozenset({
     "CTCP", "TNHH", "USD", "EUR", "TOP", "MAX", "MIN", "SUM", "AVG",
     "YOY", "CEO", "CTO", "PDF", "CSV", "HTML", "JSON", "API", "LLM",
     "NLP", "SQL", "UPCOM", "VND", "DTT", "LNG", "LNST", "VCSH", "TTS",
     "HTK", "ROE", "ROA", "CFO", "HDKD", "TNDN", "TGDD", "KPMG", "PWC",
+    "TSNH", "NNH", "GVHB", "LNTT", "EBIT", "EBITDA", "ICR", "FCF",
+    "CAPEX", "NWC", "DIO", "DTTC", "KHTSCD", "COGS", "EBT", "PBT",
 })
 
 
@@ -99,6 +107,102 @@ CHI_TIEU_V2_MO_TA: dict[str, dict[str, Any]] = {
         ),
         "mo_ta": "Hàng tồn kho thuần trên Bảng cân đối kế toán hợp nhất (CĐKT Mã 140, HTK, tồn kho, inventory).",
     },
+    "tai_san_ngan_han": {
+        "ten_hien_thi": "Tài sản ngắn hạn",
+        "tu_khoa": (
+            "tai san ngan han", "tsnh", "tai san luu dong",
+            "current assets", "short-term assets", "short term assets", "ma 100",
+        ),
+        "mo_ta": "Tài sản ngắn hạn trên Bảng cân đối kế toán hợp nhất (CĐKT Mã 100, TSNH, current assets).",
+    },
+    "tien_va_tuong_duong_tien": {
+        "ten_hien_thi": "Tiền và các khoản tương đương tiền",
+        "tu_khoa": (
+            "tien va cac khoan tuong duong tien", "tien va tuong duong tien",
+            "tien mat va tuong duong tien", "tuong duong tien", "tien mat",
+            "cash and cash equivalents", "cash equivalents", "cash", "ma 110",
+        ),
+        "mo_ta": "Tiền và các khoản tương đương tiền trên Bảng cân đối kế toán hợp nhất (CĐKT Mã 110, cash and cash equivalents).",
+    },
+    "dau_tu_tc_ngan_han": {
+        "ten_hien_thi": "Đầu tư tài chính ngắn hạn",
+        "tu_khoa": (
+            "dau tu tai chinh ngan han", "dttc ngan han", "dau tu ngan han",
+            "tien gui co ky han", "tien gui ngan han", "short-term financial investments",
+            "short-term investments", "short term investments", "ma 120",
+        ),
+        "mo_ta": "Đầu tư tài chính ngắn hạn (gồm tiền gửi ngân hàng có kỳ hạn 3–12 tháng) trên CĐKT hợp nhất (Mã 120).",
+    },
+    "no_ngan_han": {
+        "ten_hien_thi": "Nợ ngắn hạn",
+        "tu_khoa": (
+            "no ngan han", "nnh", "no phai tra ngan han",
+            "current liabilities", "short-term liabilities", "short term liabilities", "ma 310",
+        ),
+        "mo_ta": "Nợ ngắn hạn trên Bảng cân đối kế toán hợp nhất (CĐKT Mã 310, NNH, current liabilities).",
+    },
+    "vay_ngan_han": {
+        "ten_hien_thi": "Vay và nợ thuê tài chính ngắn hạn",
+        "tu_khoa": (
+            "vay va no thue tai chinh ngan han", "vay ngan han", "no vay ngan han",
+            "vay no ngan han", "short-term debt", "short-term borrowings",
+            "short term debt", "ma 320",
+        ),
+        "mo_ta": "Vay và nợ thuê tài chính ngắn hạn trên Bảng cân đối kế toán hợp nhất (CĐKT Mã 320, short-term debt).",
+    },
+    "vay_dai_han": {
+        "ten_hien_thi": "Vay và nợ thuê tài chính dài hạn",
+        "tu_khoa": (
+            "vay va no thue tai chinh dai han", "vay dai han", "no vay dai han",
+            "vay no dai han", "long-term debt", "long-term borrowings",
+            "long term debt", "ma 338",
+        ),
+        "mo_ta": "Vay và nợ thuê tài chính dài hạn trên Bảng cân đối kế toán hợp nhất (CĐKT Mã 338, long-term debt).",
+    },
+    "gia_von_hang_ban": {
+        "ten_hien_thi": "Giá vốn hàng bán",
+        "tu_khoa": (
+            "gia von hang ban va dich vu cung cap", "gia von hang ban",
+            "gia von", "gvhb", "cogs", "cost of goods sold", "cost of sales", "ma 11",
+        ),
+        "mo_ta": "Giá vốn hàng bán trên BCKQKD hợp nhất (Mã 11, GVHB, COGS, cost of goods sold, chuẩn hóa >= 0).",
+    },
+    "chi_phi_lai_vay": {
+        "ten_hien_thi": "Chi phí lãi vay",
+        "tu_khoa": (
+            "chi phi lai vay", "lai vay", "tien lai vay",
+            "interest expense", "interest expenses", "ma 23",
+        ),
+        "mo_ta": "Chi phí lãi vay trên BCKQKD hợp nhất (Mã 23, chi tiết trong Mã 22, chuẩn hóa >= 0).",
+    },
+    "loi_nhuan_truoc_thue": {
+        "ten_hien_thi": "Lợi nhuận trước thuế",
+        "tu_khoa": (
+            "tong loi nhuan ke toan truoc thue", "loi nhuan ke toan truoc thue",
+            "loi nhuan truoc thue", "lai truoc thue", "lntt", "ebt", "pbt",
+            "profit before tax", "ma 50",
+        ),
+        "mo_ta": "Tổng lợi nhuận kế toán trước thuế trên BCKQKD hợp nhất (Mã 50, LNTT, EBT, PBT).",
+    },
+    "khau_hao_tscd": {
+        "ten_hien_thi": "Khấu hao TSCĐ và BĐSĐT",
+        "tu_khoa": (
+            "khau hao tscd va bdsdt", "khau hao tscd", "khau hao tai san co dinh",
+            "khau hao", "khtscd", "d&a", "depreciation and amortization",
+            "depreciation", "amortization", "amortisation", "ma 02 lctt",
+        ),
+        "mo_ta": "Khấu hao TSCĐ và BĐSĐT trên BCLCTT hợp nhất (Mã 02, D&A, chuẩn hóa >= 0).",
+    },
+    "mua_sam_tscd": {
+        "ten_hien_thi": "Tiền chi mua sắm và xây dựng TSCĐ",
+        "tu_khoa": (
+            "tien chi mua sam va xay dung tscd", "mua sam xay dung tscd",
+            "mua sam tscd", "chi mua sam tscd", "chi dau tu tscd",
+            "capex", "capital expenditure", "capital expenditures",
+            "purchase of fixed assets", "ma 21 lctt",
+        ),
+        "mo_ta": "Tiền chi để mua sắm, xây dựng TSCĐ trên BCLCTT hợp nhất (Mã 21, CapEx, giữ nguyên dấu âm <= 0).",
+    },
 }
 
 # Ánh xạ công thức tài chính dẫn xuất -> bộ chỉ tiêu gốc bắt buộc phải nạp.
@@ -137,12 +241,76 @@ CONG_THUC_DAN_XUAT: dict[str, dict[str, Any]] = {
     },
     "vong_quay_ton_kho": {
         "tu_khoa": ("vong quay ton kho", "vong quay hang ton kho", "inventory turnover"),
-        "chi_tieu": ("doanh_thu_thuan", "hang_ton_kho"),
+        "chi_tieu": ("gia_von_hang_ban", "hang_ton_kho"),
+    },
+    "so_ngay_ton_kho": {
+        "tu_khoa": ("so ngay ton kho", "ngay ton kho", "dio", "days inventory outstanding"),
+        "chi_tieu": ("gia_von_hang_ban", "hang_ton_kho"),
+    },
+    "thanh_toan_hien_hanh": {
+        "tu_khoa": ("thanh toan hien hanh", "he so thanh toan hien hanh", "current ratio"),
+        "chi_tieu": ("tai_san_ngan_han", "no_ngan_han"),
+    },
+    "thanh_toan_nhanh": {
+        "tu_khoa": ("thanh toan nhanh", "he so thanh toan nhanh", "quick ratio", "acid test"),
+        "chi_tieu": ("tai_san_ngan_han", "hang_ton_kho", "no_ngan_han"),
+    },
+    "thanh_toan_tien_mat": {
+        "tu_khoa": ("thanh toan tien mat", "he so thanh toan tien mat", "thanh toan tuc thoi", "cash ratio"),
+        "chi_tieu": ("tien_va_tuong_duong_tien", "no_ngan_han"),
+    },
+    "von_luu_dong_rong": {
+        "tu_khoa": ("von luu dong rong", "von luu dong", "net working capital", "working capital", "nwc"),
+        "chi_tieu": ("tai_san_ngan_han", "no_ngan_han"),
+    },
+    "tong_no_vay": {
+        "tu_khoa": ("tong no vay", "no vay tai chinh", "tong vay", "total debt", "total borrowings"),
+        "chi_tieu": ("vay_ngan_han", "vay_dai_han"),
+    },
+    "no_vay_tren_vcsh": {
+        "tu_khoa": ("no vay/vcsh", "no vay tren vcsh", "no vay tren von chu", "vay/vcsh", "financial debt to equity"),
+        "chi_tieu": ("vay_ngan_han", "vay_dai_han", "von_chu_so_huu"),
+    },
+    "no_vay_rong": {
+        "tu_khoa": ("no vay rong", "no rong", "net debt"),
+        "chi_tieu": ("vay_ngan_han", "vay_dai_han", "tien_va_tuong_duong_tien", "dau_tu_tc_ngan_han"),
+    },
+    "ebit": {
+        "tu_khoa": ("ebit", "loi nhuan truoc lai vay va thue"),
+        "chi_tieu": ("loi_nhuan_truoc_thue", "chi_phi_lai_vay"),
+    },
+    "ebitda": {
+        "tu_khoa": ("ebitda",),
+        "chi_tieu": ("loi_nhuan_truoc_thue", "chi_phi_lai_vay", "khau_hao_tscd"),
+    },
+    "bien_ebitda": {
+        "tu_khoa": ("bien ebitda", "ebitda margin"),
+        "chi_tieu": ("loi_nhuan_truoc_thue", "chi_phi_lai_vay", "khau_hao_tscd", "doanh_thu_thuan"),
+    },
+    "kha_nang_tra_lai": {
+        "tu_khoa": ("kha nang tra lai", "he so thanh toan lai vay", "tra lai vay", "icr", "interest coverage", "interest coverage ratio"),
+        "chi_tieu": ("loi_nhuan_truoc_thue", "chi_phi_lai_vay"),
+    },
+    "no_vay_tren_ebitda": {
+        "tu_khoa": ("no vay/ebitda", "no vay tren ebitda", "debt/ebitda", "debt to ebitda", "net debt/ebitda"),
+        "chi_tieu": ("vay_ngan_han", "vay_dai_han", "loi_nhuan_truoc_thue", "chi_phi_lai_vay", "khau_hao_tscd"),
+    },
+    "dong_tien_tu_do": {
+        "tu_khoa": ("dong tien tu do", "fcf", "free cash flow"),
+        "chi_tieu": ("tien_thuan_hdkd", "mua_sam_tscd"),
+    },
+    "bien_fcf": {
+        "tu_khoa": ("bien fcf", "fcf margin", "ty le dong tien tu do"),
+        "chi_tieu": ("tien_thuan_hdkd", "mua_sam_tscd", "doanh_thu_thuan"),
+    },
+    "thue_suat_hieu_dung": {
+        "tu_khoa": ("thue suat hieu dung", "thue suat thuc te", "effective tax rate"),
+        "chi_tieu": ("loi_nhuan_truoc_thue", "loi_nhuan_sau_thue"),
     },
 }
 
 OOS_PROTOTYPES: tuple[tuple[str, str], ...] = (
-    ("chi_so_dinh_gia", "EPS lãi cơ bản trên cổ phiếu P/E P/B EV/EBITDA EBITDA hệ số định giá cổ phiếu"),
+    ("chi_so_dinh_gia", "EPS lãi cơ bản trên cổ phiếu P/E P/B EV/EBITDA hệ số định giá cổ phiếu"),
     ("bao_cao_quy", "báo cáo tài chính theo quý Q1 Q2 Q3 Q4 bán niên 6 tháng đầu năm"),
     ("bao_cao_rieng_le", "báo cáo tài chính riêng lẻ của công ty mẹ chưa hợp nhất"),
     ("gia_co_phieu", "giá cổ phiếu hôm nay thị giá vốn hóa thị trường khối lượng giao dịch VNIndex"),
@@ -150,8 +318,8 @@ OOS_PROTOTYPES: tuple[tuple[str, str], ...] = (
 )
 
 _OOS_HARD_PATTERNS: tuple[tuple[str, str], ...] = (
-    (r"\b(?:eps|p\s*/\s*e|p\s*/\s*b|ev\s*/\s*ebitda|ebitda|ebit)\b",
-     "Hệ thống chưa hỗ trợ các chỉ số định giá/thu nhập ngoài 8 chỉ tiêu BCTC đã chốt (EPS, P/E, P/B, EBITDA)."),
+    (r"\b(?:eps|p\s*/\s*e|p\s*/\s*b|ev\s*/\s*ebitda)\b",
+     "Hệ thống chưa hỗ trợ các chỉ số định giá/thị trường ngoài 19 chỉ tiêu BCTC hợp nhất (EPS, P/E, P/B, EV/EBITDA)."),
     (r"\b(?:q[1-4]|theo\s+quy|bao\s+cao\s+quy|quy\s*(?:[1-4]|i{1,3}|iv|mot|hai|ba|bon|tu))\b",
      "Hệ thống chỉ hỗ trợ báo cáo hợp nhất theo năm; chưa hỗ trợ số liệu theo quý."),
     (r"\b(?:ban\s+nien|6\s*thang|nua\s+nam|soat\s+xet)\b",
@@ -168,6 +336,8 @@ _QUALIFIERS_LAI = (
     "gop", "sau thue", "rong", "lnst", "lng", "bien", "roe", "roa",
     "gross", "net", "operating", "tndn", "truoc thue", "ty suat",
     "tren von", "tren tai san", "chat luong", "cfo/lnst",
+    "lai vay", "tra lai", "lntt", "ebit", "ebitda", "ebt", "pbt",
+    "ke toan truoc thue", "chi phi lai", "icr", "interest coverage",
 )
 
 _ALL_TICKERS_PHRASES = (
@@ -266,13 +436,7 @@ def _nap_mo_ta_chi_tieu(danh_muc_path: Path | None = None) -> dict[str, dict[str
 
 
 def _tim_ma_cong_ty(text_norm: str, ma_hop_le: list[str] | tuple[str, ...]) -> list[str]:
-    valid = {m.upper() for m in ma_hop_le}
-    found: list[str] = []
-    for code in sorted(valid):
-        phrases = (code.lower(),) + CONG_TY_TEN_GOI_KHAC.get(code, ())
-        if _co_cum(text_norm, phrases):
-            found.append(code)
-    return found
+    return tim_ma_cong_ty_dai_nhat(text_norm, ma_hop_le)
 
 
 def _phat_hien_cong_thuc(text_norm: str) -> tuple[list[str], list[str]]:
@@ -312,7 +476,7 @@ class SchemaRetriever:
             try:
                 from sentence_transformers import SentenceTransformer  # type: ignore
 
-                self._model = SentenceTransformer(model_name)
+                self._model = SentenceTransformer(model_name, device="cpu")
                 self._metric_emb = self._encode_e5(self.metric_docs, is_query=False)
                 self._oos_emb = self._encode_e5(self.oos_docs, is_query=False)
                 self.backend_embedding = "e5"
@@ -366,7 +530,7 @@ class SchemaRetriever:
             label = self.oos_labels[idx]
             return (
                 True,
-                f"Câu hỏi thuộc nhóm ngoài phạm vi hỗ trợ ({label}). Hệ thống chỉ trả lời trên 8 chỉ tiêu BCTC hợp nhất năm.",
+                f"Câu hỏi thuộc nhóm ngoài phạm vi hỗ trợ ({label}). Hệ thống chỉ trả lời trên {len(self.catalog)} chỉ tiêu BCTC hợp nhất năm.",
                 max_score,
             )
         return False, None, max_score
@@ -509,8 +673,10 @@ class SchemaRetriever:
                 "truong_can_lam_ro": ["chi_tieu"],
                 "thong_diep": (
                     "Bạn muốn xem hoặc xếp hạng theo chỉ tiêu nào "
-                    "(doanh thu thuần, lợi nhuận gộp, LNST, tiền HĐKD, tổng tài sản, "
-                    "nợ phải trả, VCSH, hàng tồn kho, ROE, ROA...)?"
+                    "(doanh thu thuần, giá vốn, lợi nhuận gộp, LNTT, LNST, chi phí lãi vay, "
+                    "tiền HĐKD, khấu hao, mua sắm TSCĐ, tài sản ngắn hạn, tiền & tương đương tiền, "
+                    "đầu tư TC ngắn hạn, hàng tồn kho, tổng tài sản, nợ phải trả, nợ ngắn hạn, "
+                    "vay ngắn/dài hạn, VCSH, ROE, ROA, thanh toán hiện hành, nợ vay ròng, ICR, EBIT, EBITDA, FCF...)?"
                 ),
                 "chi_tieu_lien_quan": [],
                 "diem_chi_tieu": {},
@@ -531,10 +697,15 @@ class SchemaRetriever:
         ma_ui = [str(m).strip().upper() for m in (ma_dang_chon or []) if str(m).strip()]
         co_toan_danh_muc = _co_cum(text_norm, _ALL_TICKERS_PHRASES)
         if not ma_trong_cau and not ma_ui and not co_toan_danh_muc:
+            ds_hop_le = sorted(valid_set)
+            if len(ds_hop_le) >= 2:
+                goi_y_ma = f"{', '.join(ds_hop_le[:-1])} hoặc {ds_hop_le[-1]}"
+            else:
+                goi_y_ma = ", ".join(ds_hop_le)
             return {
                 "trang_thai": "can_hoi_lai",
                 "truong_can_lam_ro": ["ma"],
-                "thong_diep": "Bạn muốn xét mã doanh nghiệp nào (MWG, FRT, PNJ hoặc DGW)?",
+                "thong_diep": f"Bạn muốn xét mã doanh nghiệp nào ({goi_y_ma})?",
                 "chi_tieu_lien_quan": top_metrics,
                 "diem_chi_tieu": {k: diem_tong[k] for k in top_metrics},
                 "cong_thuc_goi_y": cong_thuc,

@@ -20,10 +20,21 @@ CONG_TY_TEN_GOI_KHAC_MAC_DINH = {
     "FRT": ("fpt retail", "long chau", "fpt shop", "ban le fpt"),
     "PNJ": ("phu nhuan jewelry", "vang bac da quy phu nhuan", "vang phu nhuan"),
     "DGW": ("digiworld", "the gioi so"),
+    # 8 mã mở rộng (12 mã × 3 năm = 36 PDF; VNM & REE là tập Unseen Test)
+    "BMP": ("nhua binh minh", "binh minh plastic", "binh minh plastics"),
+    "FPT": ("tap doan fpt", "ctcp fpt", "fpt corp", "fpt corporation"),
+    "GMD": ("gemadept", "dai ly lien hiep van chuyen"),
+    "MSN": ("masan", "masan group", "tap doan masan"),
+    "PET": ("petrosetco", "dich vu tong hop dau khi"),
+    "REE": ("co dien lanh", "ree corp", "co dien lanh ree"),
+    "VHM": ("vinhomes", "ctcp vinhomes"),
+    "VNM": ("vinamilk", "sua viet nam", "ctcp sua viet nam"),
 }
 VIET_TAT_HOP_LE = {
     "LNST", "LNG", "DTT", "CFO", "VND", "TNDN", "HDKD", "TGDD",
     "BCTC", "HOSE", "HNX", "VCSH", "TTS", "HTK", "ROE", "ROA", "KPMG", "PWC", "EY",
+    "TSNH", "NNH", "GVHB", "LNTT", "EBIT", "EBITDA", "ICR", "FCF", "CAPEX",
+    "NWC", "DIO", "DTTC", "KHTSCD", "COGS", "EBT", "PBT",
 }
 CHI_TIEU_MAC_DINH = {
     "doanh_thu_thuan": (
@@ -163,6 +174,36 @@ def _co(text, phrases):
     return any(re.search(r"\b" + re.escape(p) + r"\b", text) for p in phrases)
 
 
+def tim_ma_cong_ty_dai_nhat(text_norm, ma_hop_le, *, giu_vi_tri=False):
+    """Khớp longest-phrase-first kèm che vùng đã khớp để tránh `FPT Retail` bị bắt nhầm thành `FPT`."""
+    valid = {str(m).strip().upper() for m in ma_hop_le if str(m).strip()}
+    ung_vien = []
+    for code in sorted(valid):
+        for phrase in (code.lower(),) + tuple(CONG_TY_TEN_GOI_KHAC.get(code, ())):
+            if phrase:
+                ung_vien.append((phrase, code))
+    ung_vien.sort(key=lambda item: (-len(item[0]), item[1]))
+
+    working = text_norm
+    hits_by_code = {}
+    matched_alias_words = set()
+    for phrase, code in ung_vien:
+        pat = re.compile(r"(?<![a-z0-9])" + re.escape(phrase) + r"(?![a-z0-9])")
+        for match in list(pat.finditer(working)):
+            pos = match.start()
+            if code not in hits_by_code or pos < hits_by_code[code]:
+                hits_by_code[code] = pos
+            if phrase != code.lower():
+                matched_alias_words.update(re.findall(r"[a-z0-9]+", phrase))
+            # Che đúng vùng đã khớp để cụm ngắn hơn (vd. `fpt`) không bắt đè lên `fpt retail`
+            span = match.end() - match.start()
+            working = working[:match.start()] + (" " * span) + working[match.end():]
+    ordered = [code for code, _ in sorted(hits_by_code.items(), key=lambda item: item[1])]
+    if giu_vi_tri:
+        return ordered, matched_alias_words
+    return ordered
+
+
 def _don_vi(text):
     # “Tỷ lệ”, “tỷ suất”, “tỷ trọng”, “công ty”, “dòng tiền”, “Thế Giới Di Động”, “hoạt động”, “cổ đông” không phải đơn vị tiền.
     text = re.sub(
@@ -254,20 +295,7 @@ def doc_cau_hoi(cau_hoi, ma_dang_chon=None, yeu_cau_truoc=None,
     if _co(text, PHU_DINH_HOAC):
         return ask(['phep'], 'Bạn vui lòng viết rõ phép hoặc từng điều kiện cần xét; cách diễn đạt này chưa được hỗ trợ bằng quy tắc.')
 
-    hits = []
-    matched_alias_words = set()
-    for code in sorted(valid):
-        phrases = (code.lower(),) + CONG_TY_TEN_GOI_KHAC.get(code, ())
-        positions = []
-        for phrase in phrases:
-            match = re.search(r'\b' + re.escape(phrase) + r'\b', text)
-            if match:
-                positions.append(match.start())
-                if phrase != code.lower():
-                    matched_alias_words.update(phrase.split())
-        if positions:
-            hits.append((min(positions), code))
-    mentioned = [code for _, code in sorted(hits)]
+    mentioned, matched_alias_words = tim_ma_cong_ty_dai_nhat(text, valid, giu_vi_tri=True)
     alpha_chars = [ch for ch in cau_hoi if ch.isalpha()]
     is_all_caps = bool(alpha_chars) and all(ch.isupper() for ch in alpha_chars)
     unknown = [] if is_all_caps else [

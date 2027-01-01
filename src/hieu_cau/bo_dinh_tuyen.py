@@ -22,6 +22,7 @@ from .sinh_pandas import (
     sinh_pandas_qlora_local,
 )
 from .viet_lai_cau import viet_lai_cau_hoi
+from .phan_tach_cau import phan_tich_cau_phuc_tap, tach_yeu_cau_bieu_do
 
 
 CHE_DO_HOP_LE = ("rule", "direct_cot", "llm_api", "qlora_local", "hybrid")
@@ -69,6 +70,67 @@ _DAU_HIEU_V2_HOAC_PHUC_TAP = (
     "net income",
     "net revenue",
     "operating cash flow",
+    # 11 chỉ tiêu mở rộng & tỷ số dẫn xuất mới
+    "tai san ngan han",
+    "tsnh",
+    "current assets",
+    "tien va tuong duong tien",
+    "tien va cac khoan tuong duong tien",
+    "tien mat",
+    "cash ratio",
+    "cash and cash equivalents",
+    "dau tu tai chinh ngan han",
+    "dttc ngan han",
+    "short-term investments",
+    "no ngan han",
+    "nnh",
+    "current liabilities",
+    "thanh toan hien hanh",
+    "current ratio",
+    "thanh toan nhanh",
+    "quick ratio",
+    "acid test",
+    "thanh toan tien mat",
+    "von luu dong",
+    "nwc",
+    "working capital",
+    "vay ngan han",
+    "vay dai han",
+    "tong no vay",
+    "no vay rong",
+    "net debt",
+    "no vay/vcsh",
+    "no vay tren vcsh",
+    "gia von",
+    "gvhb",
+    "cogs",
+    "cost of goods sold",
+    "vong quay ton kho",
+    "so ngay ton kho",
+    "dio",
+    "inventory turnover",
+    "loi nhuan truoc thue",
+    "lntt",
+    "ebt",
+    "pbt",
+    "chi phi lai vay",
+    "lai vay",
+    "interest expense",
+    "kha nang tra lai",
+    "icr",
+    "interest coverage",
+    "ebit",
+    "ebitda",
+    "khau hao",
+    "khtscd",
+    "depreciation",
+    "mua sam tscd",
+    "capex",
+    "capital expenditure",
+    "dong tien tu do",
+    "fcf",
+    "free cash flow",
+    "thue suat hieu dung",
 )
 
 
@@ -200,6 +262,7 @@ def dinh_tuyen(
     ollama_fn: Callable[[list[dict[str, str]]], str] | None = None,
     rewriter_llm_fn: Callable[[str, str], str] | None = None,
     ollama_ready_fn: Callable[[], bool] | None = None,
+    _cho_phep_phan_tach: bool = True,
 ) -> dict[str, Any]:
     """Định tuyến câu hỏi tiếng Việt qua 5 chế độ và trả JSON chuẩn `nlp-v2.0`."""
     t0 = time.perf_counter()
@@ -265,6 +328,7 @@ def dinh_tuyen(
     )
     rewriter_ms = float(rw_res.get("thoi_gian_ms") or 0.0)
     cau_viet_lai = str(rw_res.get("cau_hoi_viet_lai") or cau_hoi)
+    yeu_cau_bieu_do = False
 
     if rw_res["trang_thai"] == "can_hoi_lai":
         out = _tao_phan_hoi_dung_som(
@@ -278,6 +342,42 @@ def dinh_tuyen(
         return _gan_thoi_gian(
             out, rewriter_ms=rewriter_ms, retriever_ms=0.0, generator_ms=0.0, t0=t0
         )
+
+    # --- Bước 1b (Upgrade A + E): Tách ý định vẽ biểu đồ & phân tách câu phức tạp ---
+    if _cho_phep_phan_tach and che_do != "direct_cot":
+        ke_hoach = phan_tich_cau_phuc_tap(
+            cau_viet_lai,
+            ma_hop_le=ma_hop_le_tuple,
+            ma_dang_chon=ma_chon,
+        )
+        yeu_cau_bieu_do = bool(ke_hoach.get("yeu_cau_bieu_do"))
+        if ke_hoach["loai"] == "gop_cung_y":
+            cau_viet_lai = str(ke_hoach["cau_chuan_hoa"] or cau_viet_lai)
+        elif ke_hoach["loai"] in {"cap_cheo_nam", "da_y", "chuoi_phu_thuoc"}:
+            out = {
+                "phien_ban_mau": PHIEN_BAN_NLP_V2,
+                "che_do": che_do,
+                "cau_hoi_goc": cau_hoi,
+                "cau_hoi_viet_lai": str(ke_hoach["cau_chuan_hoa"] or cau_viet_lai),
+                "trang_thai": "san_sang",
+                "truong_can_lam_ro": [],
+                "thong_diep": None,
+                "don_vi_hien_thi": "ty_dong",
+                "pham_vi_su_dung": {"ma": [], "nam": [], "chi_tieu": []},
+                "pandas_code": None,
+                "yeu_cau": None,
+                "ke_hoach_phan_tach": ke_hoach,
+                "yeu_cau_bieu_do": yeu_cau_bieu_do,
+            }
+            return _gan_thoi_gian(
+                out, rewriter_ms=rewriter_ms, retriever_ms=0.0, generator_ms=0.0, t0=t0
+            )
+        elif yeu_cau_bieu_do and ke_hoach["cau_chuan_hoa"]:
+            cau_viet_lai = str(ke_hoach["cau_chuan_hoa"])
+    else:
+        cau_khong_chart, yeu_cau_bieu_do = tach_yeu_cau_bieu_do(cau_viet_lai)
+        if yeu_cau_bieu_do and cau_khong_chart:
+            cau_viet_lai = cau_khong_chart
 
     # --- Chế độ M1 (`direct_cot` — chỉ dùng cho Ablation đo Hallucination) ---
     if che_do == "direct_cot":
@@ -346,6 +446,7 @@ def dinh_tuyen(
         )
         if v1_res.get("trang_thai") == "san_sang" or la_hoi_lai_m0_hop_le:
             out = _boc_phan_hoi_m0(cau_hoi, cau_viet_lai, v1_res)
+            out["yeu_cau_bieu_do"] = yeu_cau_bieu_do
             return _gan_thoi_gian(
                 out, rewriter_ms=rewriter_ms, retriever_ms=retriever_ms, generator_ms=fast_ms, t0=t0
             )
@@ -364,6 +465,7 @@ def dinh_tuyen(
             llm_fn=llm_fn,
         )
         generator_ms = (time.perf_counter() - t_gen) * 1000.0
+        out["yeu_cau_bieu_do"] = yeu_cau_bieu_do
         return _gan_thoi_gian(
             out, rewriter_ms=rewriter_ms, retriever_ms=retriever_ms, generator_ms=generator_ms, t0=t0
         )
@@ -386,6 +488,7 @@ def dinh_tuyen(
             llm_fn=ollama_fn,
         )
         generator_ms = (time.perf_counter() - t_gen) * 1000.0
+        out["yeu_cau_bieu_do"] = yeu_cau_bieu_do
         return _gan_thoi_gian(
             out, rewriter_ms=rewriter_ms, retriever_ms=retriever_ms, generator_ms=generator_ms, t0=t0
         )
@@ -424,6 +527,7 @@ def dinh_tuyen(
             llm_fn=llm_fn,
         )
     generator_ms = (time.perf_counter() - t_gen) * 1000.0
+    out["yeu_cau_bieu_do"] = yeu_cau_bieu_do
     return _gan_thoi_gian(
         out, rewriter_ms=rewriter_ms, retriever_ms=retriever_ms, generator_ms=generator_ms, t0=t0
     )

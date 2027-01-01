@@ -11,3 +11,4 @@ outputs/
 wandb/
 *.log
 .huggingface/
+data/BCTC_raw_pdf/

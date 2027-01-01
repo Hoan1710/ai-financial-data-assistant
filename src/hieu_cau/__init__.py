@@ -46,7 +46,8 @@ from .sinh_pandas import (
     sua_code_pandas,
     tom_tat_bang_ngoai,
 )
-from .viet_lai_cau import co_tham_chieu_hoi_thoai, viet_lai_cau_hoi
+from .viet_lai_cau import co_tham_chieu_hoi_thoai, viet_lai_cau_hoi, xay_dung_dialogue_state
+from .phan_tach_cau import chuan_hoa_ten_cong_ty, phan_tich_cau_phuc_tap, tach_yeu_cau_bieu_do
 
 __all__ = [
     "CHE_DO_HOP_LE",
@@ -72,6 +73,7 @@ __all__ = [
     "VIET_TAT_HOP_LE",
     "_trich_json",
     "chuan_hoa_phan_hoi_nlp_v2",
+    "chuan_hoa_ten_cong_ty",
     "co_tham_chieu_hoi_thoai",
     "dinh_tuyen",
     "doc_cau_hoi",
@@ -80,15 +82,18 @@ __all__ = [
     "lay_hash_system_prompt",
     "lay_retriever",
     "nap_danh_muc_tu_csv",
+    "phan_tich_cau_phuc_tap",
     "sinh_direct_cot",
     "sinh_pandas_bang_ngoai",
     "sinh_pandas_llm_api",
     "sinh_pandas_qlora_local",
     "sua_code_pandas",
+    "tach_yeu_cau_bieu_do",
     "tao_user_prompt_qlora",
     "tinh_chinh_nguong_tau",
     "tom_tat_bang_ngoai",
     "truy_xuat_schema",
     "viet_lai_cau_hoi",
+    "xay_dung_dialogue_state",
     "xu_ly_hieu_cau_v2",
 ]

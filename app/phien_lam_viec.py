@@ -29,6 +29,17 @@ TEN_CHI_TIEU = {
     "no_phai_tra": "Nợ phải trả",
     "von_chu_so_huu": "Vốn chủ sở hữu",
     "hang_ton_kho": "Hàng tồn kho",
+    "tai_san_ngan_han": "Tài sản ngắn hạn",
+    "tien_va_tuong_duong_tien": "Tiền và các khoản tương đương tiền",
+    "dau_tu_tc_ngan_han": "Đầu tư tài chính ngắn hạn",
+    "no_ngan_han": "Nợ ngắn hạn",
+    "vay_ngan_han": "Vay và nợ thuê tài chính ngắn hạn",
+    "vay_dai_han": "Vay và nợ thuê tài chính dài hạn",
+    "gia_von_hang_ban": "Giá vốn hàng bán",
+    "chi_phi_lai_vay": "Chi phí lãi vay",
+    "loi_nhuan_truoc_thue": "Lợi nhuận trước thuế",
+    "khau_hao_tscd": "Khấu hao TSCĐ và BĐSĐT",
+    "mua_sam_tscd": "Tiền chi mua sắm và xây dựng TSCĐ",
 }
 
 TEN_PHEP_TINH = {
@@ -186,7 +197,9 @@ class PhienLamViec:
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self.ban_mac_dinh = liet_ke_ban_du_lieu()[0]["id"]
+        cac_ban = liet_ke_ban_du_lieu()
+        ids = [b["id"] for b in cac_ban]
+        self.ban_mac_dinh = "v2" if "v2" in ids else ids[0]
         self.ban_hien_tai = self.ban_mac_dinh
         self.yeu_cau_truoc: dict[str, Any] | None = None
         self.lich_su_hoi_thoai: list[dict[str, Any]] = []
@@ -206,7 +219,8 @@ class PhienLamViec:
             if not (thu_muc / "so_lieu.csv").exists():
                 raise ValueError(f"Không tìm thấy bản dữ liệu '{ban_du_lieu}'.")
             so_lieu, nguon = nap_du_lieu(thu_muc)
-            danh_muc_path = DATA_DIR / "danh_muc.csv"
+            local_dm = thu_muc / "danh_muc.csv"
+            danh_muc_path = local_dm if local_dm.is_file() else (DATA_DIR / "danh_muc.csv")
             if danh_muc_path.exists():
                 ma_hop_le = nap_danh_muc_ma(danh_muc_path)
             else:
@@ -230,7 +244,8 @@ class PhienLamViec:
             co_ngu_canh = self.yeu_cau_truoc is not None or bool(self.lich_su_hoi_thoai)
             so_luot_ngu_canh = len(self.lich_su_hoi_thoai) or (1 if self.yeu_cau_truoc is not None else 0)
 
-        danh_muc = doc_danh_muc_day_du()
+        local_dm_path = (DATA_DIR / ban_chon / "danh_muc.csv") if ban_chon != "MINH_HOA_v1" else None
+        danh_muc = doc_danh_muc_day_du(local_dm_path if (local_dm_path and local_dm_path.is_file()) else None)
         ten_theo_ma = {c["ma"]: c["ten"] for c in danh_muc["cong_ty"]}
         ten_chi_tieu = dict(TEN_CHI_TIEU)
         for ct in danh_muc["chi_tieu"]:
@@ -359,6 +374,20 @@ class PhienLamViec:
         if cau_chot:
             ket_qua["ket_luan_ngan"] = cau_chot
 
+        # Upgrade E: Dựng biểu đồ SVG động tất định 100% offline từ kết quả đã kiểm chứng
+        bieu_do = None
+        try:
+            from src.phieu.tao_bieu_do_dong import ve_bieu_do_svg
+
+            bieu_do = ve_bieu_do_svg(ket_qua, cau_hoi)
+            if bieu_do is not None:
+                bieu_do["tu_dong_mo"] = True
+                bieu_do["yeu_cau_tuong_minh"] = bool(
+                    hieu_cau.get("yeu_cau_bieu_do") or ket_qua.get("yeu_cau_bieu_do")
+                )
+        except Exception:
+            bieu_do = None
+
         nguon_pdf_cuc_bo: dict[str, str] = {}
         for ng in ket_qua.get("nguon") or []:
             ma_ng = str(ng.get("ma_nguon") or "")
@@ -423,6 +452,15 @@ class PhienLamViec:
                         "ma_ket_qua": ma_kq,
                         "nam": nam_ds,
                         "chi_tieu": chi_tieu_ds,
+                        "don_vi_hien_thi": (
+                            ket_qua.get("don_vi_hien_thi")
+                            or hieu_cau.get("don_vi_hien_thi")
+                            or "ty_dong"
+                        ),
+                        "phep_tinh": (
+                            (yc or {}).get("phep")
+                            or (ket_qua.get("yeu_cau") or {}).get("phep_tinh")
+                        ),
                         "tom_tat_bang": _tom_tat_bang_ngan(ket_qua),
                     })
                     if len(self.lich_su_hoi_thoai) > 4:
@@ -438,6 +476,7 @@ class PhienLamViec:
                 "ban_du_lieu": ban_dung,
                 "hieu_cau": deepcopy(hieu_cau),
                 "ket_qua": deepcopy(ket_qua),
+                "bieu_do": deepcopy(bieu_do),
                 "nguon_pdf_cuc_bo": nguon_pdf_cuc_bo,
                 "co_ngu_canh_truoc": self.yeu_cau_truoc is not None or bool(self.lich_su_hoi_thoai),
                 "so_luot_ngu_canh": len(self.lich_su_hoi_thoai) or (1 if self.yeu_cau_truoc is not None else 0),

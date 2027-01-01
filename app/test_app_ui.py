@@ -97,6 +97,26 @@ class TestAppWebV2(unittest.TestCase):
         for name in ("index.html", "styles.css", "app.js"):
             self.assertTrue((STATIC_DIR / name).is_file())
 
+    def test_q1_compound_and_svg_chart_in_api_and_export(self):
+        phien = PhienLamViec()
+        turn = phien.hoi(
+            "Doanh thu thuần của FPT Retail năm 2025 đạt bao nhiêu tỷ, còn pnj thì sao?",
+            ma_dang_chon=["MWG", "FRT", "PNJ", "DGW"],
+            ban_du_lieu="v2",
+            che_do="hybrid",
+        )
+        self.assertEqual(turn["ket_qua"]["trang_thai"], "tra_loi")
+        mas = {r["ma"] for r in turn["ket_qua"]["bang"]}
+        self.assertEqual(mas, {"FRT", "PNJ"})
+        self.assertIsNotNone(turn.get("bieu_do"))
+        self.assertIn("<svg", turn["bieu_do"]["svg"])
+
+        from app.phieu_adapter import sinh_phieu_html
+
+        _, html = sinh_phieu_html(turn)
+        self.assertIn("<svg", html)
+        self.assertIn("bieu-do-box", html)
+
 
 if __name__ == "__main__":
     unittest.main()

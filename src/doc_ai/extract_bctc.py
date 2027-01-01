@@ -33,8 +33,10 @@ import csv
 from dataclasses import dataclass
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 import re
+import threading
 import time
 from typing import Any, Callable
 import unicodedata
@@ -50,13 +52,32 @@ except ImportError:  # pragma: no cover
     load_dotenv = None
 
 
+from .luat_kiem_tra_tt200 import (
+    ALL_TABLES,
+    chay_kiem_thu_tiem_loi,
+    kiem_dinh_bo_bctc,
+    kiem_dinh_mot_bao_cao,
+)
+from .tt200_schema import (
+    CDKT_ROUND0_CODES,
+    CDKT_VCSH_ALL_DRILLDOWN_CODES,
+    KQKD_ROUND0_CODES,
+    LCTT_ROUND0_CODES,
+    POSITIVE_NORMALIZED_METRICS,
+    normalize_tt200_code,
+)
+
 ROOT_DIR = Path(__file__).resolve().parents[2]
 DEFAULT_PDF_DIR = ROOT_DIR / "data" / "BCTC_raw_pdf"
 DEFAULT_TMP_PAGES_DIR = ROOT_DIR / "data" / "tmp_pages"
 DEFAULT_DANH_MUC = ROOT_DIR / "data" / "danh_muc.csv"
 DEFAULT_V1_DIR = ROOT_DIR / "data" / "v1"
 DEFAULT_V2_DIR = ROOT_DIR / "data" / "v2"
+DEFAULT_V3_DIR = ROOT_DIR / "data" / "v3"
+DEFAULT_TT200_CACHE_DIR = DEFAULT_TMP_PAGES_DIR / "tt200_cache"
 DEFAULT_RUNS_LOG = DEFAULT_TMP_PAGES_DIR / "vlm_extraction_runs.json"
+DEFAULT_FULL_EXTRACTED_JSON = DEFAULT_TMP_PAGES_DIR / "bctc_full_extracted.json"
+DEFAULT_AUDIT_FLAGS_CSV = DEFAULT_V2_DIR / "audit_flags_draft.csv"
 DEFAULT_EVAL_CSV = ROOT_DIR / "data" / "vlm_extraction_eval.csv"
 
 DEFAULT_VLM_MODEL = "gemini-2.5-flash"
@@ -64,49 +85,117 @@ EMBEDDING_MODEL_NAME = "intfloat/multilingual-e5-small"
 
 CDKT_METRICS = ("tong_tai_san", "no_phai_tra", "von_chu_so_huu", "hang_ton_kho")
 V1_METRICS = ("doanh_thu_thuan", "loi_nhuan_gop", "loi_nhuan_sau_thue", "tien_thuan_hdkd")
-ALL_V2_METRICS = V1_METRICS + CDKT_METRICS
+CDKT_EXTENDED_METRICS = (
+    "tai_san_ngan_han",
+    "tien_va_tuong_duong_tien",
+    "dau_tu_tc_ngan_han",
+    "hang_ton_kho",
+    "tong_tai_san",
+    "no_phai_tra",
+    "no_ngan_han",
+    "vay_ngan_han",
+    "vay_dai_han",
+    "von_chu_so_huu",
+)
+KQKD_EXTENDED_METRICS = (
+    "doanh_thu_thuan",
+    "gia_von_hang_ban",
+    "loi_nhuan_gop",
+    "chi_phi_lai_vay",
+    "loi_nhuan_truoc_thue",
+    "loi_nhuan_sau_thue",
+)
+LCTT_EXTENDED_METRICS = (
+    "khau_hao_tscd",
+    "tien_thuan_hdkd",
+    "mua_sam_tscd",
+)
+EXTENDED_METRICS_19 = CDKT_EXTENDED_METRICS + KQKD_EXTENDED_METRICS + LCTT_EXTENDED_METRICS
+ALL_V2_METRICS = EXTENDED_METRICS_19
 
-# Ánh xạ mã số Thông tư 200 theo loại báo cáo
+# Ánh xạ mã số Thông tư 200 theo đúng loại báo cáo (tránh đụng độ mã 10, 11, 20, 21, 23, 50 giữa KQKD & LCTT)
 TT200_CDKT_CODES: dict[str, str] = {
+    "100": "tai_san_ngan_han",
+    "110": "tien_va_tuong_duong_tien",
+    "120": "dau_tu_tc_ngan_han",
+    "140": "hang_ton_kho",
     "270": "tong_tai_san",
     "300": "no_phai_tra",
+    "310": "no_ngan_han",
+    "320": "vay_ngan_han",
+    "338": "vay_dai_han",
     "400": "von_chu_so_huu",
-    "140": "hang_ton_kho",
 }
 TT200_KQKD_CODES: dict[str, str] = {
     "10": "doanh_thu_thuan",
+    "11": "gia_von_hang_ban",
     "20": "loi_nhuan_gop",
+    "23": "chi_phi_lai_vay",
+    "50": "loi_nhuan_truoc_thue",
     "60": "loi_nhuan_sau_thue",
 }
 TT200_LCTT_CODES: dict[str, str] = {
+    "02": "khau_hao_tscd",
     "20": "tien_thuan_hdkd",
+    "21": "mua_sam_tscd",
 }
 
 METRIC_DISPLAY_INFO: dict[str, tuple[str, str, str]] = {
     # ma_chuan: (ten_bang, ten_dong_chuan, ma_so)
+    "tai_san_ngan_han": ("Bảng cân đối kế toán hợp nhất", "Tài sản ngắn hạn (Mã 100)", "100"),
+    "tien_va_tuong_duong_tien": ("Bảng cân đối kế toán hợp nhất", "Tiền và các khoản tương đương tiền (Mã 110)", "110"),
+    "dau_tu_tc_ngan_han": ("Bảng cân đối kế toán hợp nhất", "Đầu tư tài chính ngắn hạn (Mã 120)", "120"),
+    "hang_ton_kho": ("Bảng cân đối kế toán hợp nhất", "Hàng tồn kho (Mã 140)", "140"),
     "tong_tai_san": ("Bảng cân đối kế toán hợp nhất", "Tổng cộng tài sản (Mã 270)", "270"),
     "no_phai_tra": ("Bảng cân đối kế toán hợp nhất", "Nợ phải trả (Mã 300)", "300"),
+    "no_ngan_han": ("Bảng cân đối kế toán hợp nhất", "Nợ ngắn hạn (Mã 310)", "310"),
+    "vay_ngan_han": ("Bảng cân đối kế toán hợp nhất", "Vay và nợ thuê tài chính ngắn hạn (Mã 320)", "320"),
+    "vay_dai_han": ("Bảng cân đối kế toán hợp nhất", "Vay và nợ thuê tài chính dài hạn (Mã 338)", "338"),
     "von_chu_so_huu": ("Bảng cân đối kế toán hợp nhất", "Vốn chủ sở hữu (Mã 400)", "400"),
-    "hang_ton_kho": ("Bảng cân đối kế toán hợp nhất", "Hàng tồn kho (Mã 140)", "140"),
     "doanh_thu_thuan": (
         "Báo cáo kết quả hoạt động kinh doanh hợp nhất",
         "Doanh thu thuần về bán hàng và cung cấp dịch vụ (Mã 10)",
         "10",
+    ),
+    "gia_von_hang_ban": (
+        "Báo cáo kết quả hoạt động kinh doanh hợp nhất",
+        "Giá vốn hàng bán và dịch vụ cung cấp (Mã 11)",
+        "11",
     ),
     "loi_nhuan_gop": (
         "Báo cáo kết quả hoạt động kinh doanh hợp nhất",
         "Lợi nhuận gộp về bán hàng và cung cấp dịch vụ (Mã 20)",
         "20",
     ),
+    "chi_phi_lai_vay": (
+        "Báo cáo kết quả hoạt động kinh doanh hợp nhất",
+        "Trong đó: Chi phí lãi vay (Mã 23)",
+        "23",
+    ),
+    "loi_nhuan_truoc_thue": (
+        "Báo cáo kết quả hoạt động kinh doanh hợp nhất",
+        "Tổng lợi nhuận kế toán trước thuế (Mã 50)",
+        "50",
+    ),
     "loi_nhuan_sau_thue": (
         "Báo cáo kết quả hoạt động kinh doanh hợp nhất",
         "Lợi nhuận/(lỗ) sau thuế TNDN (Mã 60, toàn doanh nghiệp)",
         "60",
     ),
+    "khau_hao_tscd": (
+        "Báo cáo lưu chuyển tiền tệ hợp nhất",
+        "Khấu hao TSCĐ và BĐSĐT (Mã 02)",
+        "02",
+    ),
     "tien_thuan_hdkd": (
         "Báo cáo lưu chuyển tiền tệ hợp nhất",
         "Lưu chuyển tiền thuần từ/(sử dụng vào) hoạt động kinh doanh (Mã 20)",
         "20",
+    ),
+    "mua_sam_tscd": (
+        "Báo cáo lưu chuyển tiền tệ hợp nhất",
+        "Tiền chi để mua sắm, xây dựng TSCĐ (Mã 21)",
+        "21",
     ),
 }
 
@@ -123,19 +212,106 @@ class ReportSpec:
 
 
 BCTC_REPORTS: tuple[ReportSpec, ...] = (
-    ReportSpec("MWG", 2023, "MWG_2023_BCTC_HN_KT.pdf", "20240320---mwg---bctc-hop-nhat-kiem-toan-nam-2023.pdf.pdf", (7, 8), (9,), (10,)),
-    ReportSpec("MWG", 2024, "MWG_2024_BCTC_HN_KT.pdf", "821b68c3835c8f3045f95798fa4df401.pdf.pdf", (7, 8), (9,), (10,)),
-    ReportSpec("MWG", 2025, "MWG_2025_BCTC_HN_KT.pdf", "8d2c28cb4822955f98e31dcfe587f1d7.pdf.pdf", (7, 8), (9,), (10,)),
+    ReportSpec("MWG", 2023, "MWG_2023_BCTC_HN_KT.pdf", "20240320---mwg---bctc-hop-nhat-kiem-toan-nam-2023.pdf.pdf", (7, 8), (9,), (10, 11)),
+    ReportSpec("MWG", 2024, "MWG_2024_BCTC_HN_KT.pdf", "821b68c3835c8f3045f95798fa4df401.pdf.pdf", (7, 8), (9,), (10, 11)),
+    ReportSpec("MWG", 2025, "MWG_2025_BCTC_HN_KT.pdf", "8d2c28cb4822955f98e31dcfe587f1d7.pdf.pdf", (7, 8), (9,), (10, 11)),
     ReportSpec("FRT", 2023, "FRT_2023_BCTC_HN_KT.pdf", "20240307_FRT_Bao_cao_tai_chinh_Hop_nhat_kiem_toan_nam_2023_signed_91738a5612.pdf.pdf", (9, 10), (11,), (12,)),
     ReportSpec("FRT", 2024, "FRT_2024_BCTC_HN_KT.pdf", "20250307_FRT_BCTC_kiem_toan_hop_nhat_nam_2024_signed_82d4abdc52.pdf.pdf", (9, 10), (11,), (12,)),
     ReportSpec("FRT", 2025, "FRT_2025_BCTC_HN_KT.pdf", "20260326_FRT_BCTC_Hop_nhat_da_kiem_toan_nam_2025_signed_1a099dc8af.pdf.pdf", (9, 10), (11,), (12,)),
-    ReportSpec("PNJ", 2023, "PNJ_2023_BCTC_HN_KT.pdf", "14b-20240326-PNJ-BCTC-nam-2023-da-duoc-kiem-toan-Hop-nhat.pdf.pdf", (7, 8, 9), (10,), (12,)),
+    ReportSpec("PNJ", 2023, "PNJ_2023_BCTC_HN_KT.pdf", "14b-20240326-PNJ-BCTC-nam-2023-da-duoc-kiem-toan-Hop-nhat.pdf.pdf", (7, 8, 9), (10, 11), (12, 13)),
     ReportSpec("PNJ", 2024, "PNJ_2024_BCTC_HN_KT.pdf", "16b-20250328-PNJ-BCTC-nam-2024-da-duoc-kiem-toan-boi-PwC-Hop-nhat_Signed.pdf.pdf", (7, 8, 9), (10,), (11,)),
     ReportSpec("PNJ", 2025, "PNJ_2025_BCTC_HN_KT.pdf", "21b-20260319-PNJ-BCTC-kiem-toan-nam-2025-Hop-nhat-VN-EN.pdf.pdf", (7, 8, 9), (10,), (11,)),
-    ReportSpec("DGW", 2023, "DGW_2023_BCTC_HN_KT.pdf", "báo-cáo-tài-chính-hợp-nhất-năm-2023-sau-kiểm-toán.pdf", (7, 8, 9), (10,), (12,)),
-    ReportSpec("DGW", 2024, "DGW_2024_BCTC_HN_KT.pdf", "báo-cáo-tài-chính-hợp-nhất-năm-2024-sau-kiểm-toán.pdf", (7, 8, 9), (10,), (12,)),
-    ReportSpec("DGW", 2025, "DGW_2025_BCTC_HN_KT.pdf", "báo-cáo-tài-chính-hợp-nhất-năm-2025-sau-kiểm-toán.pdf", (7, 8, 9), (10,), (12,)),
+    ReportSpec("DGW", 2023, "DGW_2023_BCTC_HN_KT.pdf", "báo-cáo-tài-chính-hợp-nhất-năm-2023-sau-kiểm-toán.pdf", (7, 8, 9), (10, 11), (12, 13)),
+    ReportSpec("DGW", 2024, "DGW_2024_BCTC_HN_KT.pdf", "báo-cáo-tài-chính-hợp-nhất-năm-2024-sau-kiểm-toán.pdf", (7, 8, 9), (10, 11), (12, 13)),
+    ReportSpec("DGW", 2025, "DGW_2025_BCTC_HN_KT.pdf", "báo-cáo-tài-chính-hợp-nhất-năm-2025-sau-kiểm-toán.pdf", (7, 8, 9), (10, 11), (12, 13)),
 )
+
+# 23 BCTC hợp nhất mở rộng (kiểm định trực quan header từng trang PDF 1-indexed)
+# LƯU Ý: FPT_2024_BCTC_HN_KT.pdf là BCTC RIÊNG (B01-DN, 47 trang) -> bỏ qua và suy xuất từ cột năm trước của FPT_2025!
+EXTENDED_BCTC_REPORTS: tuple[ReportSpec, ...] = (
+    ReportSpec("BMP", 2023, "BMP_2023_BCTC_HN_KT.pdf", "BMP_2023_BCTC_HN_KT.pdf", (7, 8, 9, 10), (11,), (12, 13)),
+    ReportSpec("BMP", 2024, "BMP_2024_BCTC_HN_KT.pdf", "BMP_2024_BCTC_HN_KT.pdf", (7, 8, 9, 10), (11,), (12, 13)),
+    ReportSpec("BMP", 2025, "BMP_2025_BCTC_HN_KT.pdf", "BMP_2025_BCTC_HN_KT.pdf", (7, 8, 9, 10), (11,), (12, 13)),
+    ReportSpec("FPT", 2023, "FPT_2023_BCTC_HN_KT.pdf", "FPT_2023_BCTC_HN_KT.pdf", (9, 10, 11, 12), (13,), (14, 15)),
+    ReportSpec("FPT", 2025, "FPT_2025_BCTC_HN_KT.pdf", "FPT_2025_BCTC_HN_KT.pdf", (8, 9, 10, 11), (12,), (13, 14)),
+    ReportSpec("GMD", 2023, "GMD_2023_BCTC_HN_KT.pdf", "GMD_2023_BCTC_HN_KT.pdf", (6, 7, 8, 9), (10,), (11, 12)),
+    ReportSpec("GMD", 2024, "GMD_2024_BCTC_HN_KT.pdf", "GMD_2024_BCTC_HN_KT.pdf", (6, 7, 8, 9), (10,), (11, 12)),
+    ReportSpec("GMD", 2025, "GMD_2025_BCTC_HN_KT.pdf", "GMD_2025_BCTC_HN_KT.pdf", (6, 7, 8, 9), (10,), (11, 12)),
+    ReportSpec("MSN", 2023, "MSN_2023_BCTC_HN_KT.pdf", "MSN_2023_BCTC_HN_KT.pdf", (7, 8, 9, 10), (11, 12), (13, 14)),
+    ReportSpec("MSN", 2024, "MSN_2024_BCTC_HN_KT.pdf", "MSN_2024_BCTC_HN_KT.pdf", (7, 8, 9, 10), (11, 12), (13, 14)),
+    ReportSpec("MSN", 2025, "MSN_2025_BCTC_HN_KT.pdf", "MSN_2025_BCTC_HN_KT.pdf", (7, 8, 9, 10), (11, 12), (13, 14)),
+    ReportSpec("PET", 2023, "PET_2023_BCTC_HN_KT.pdf", "PET_2023_BCTC_HN_KT.pdf", (7, 8, 9), (10,), (11,)),
+    ReportSpec("PET", 2024, "PET_2024_BCTC_HN_KT.pdf", "PET_2024_BCTC_HN_KT.pdf", (7, 8, 9), (10,), (11,)),
+    ReportSpec("PET", 2025, "PET_2025_BCTC_HN_KT.pdf", "PET_2025_BCTC_HN_KT.pdf", (8, 9, 10), (11,), (12,)),
+    ReportSpec("REE", 2023, "REE_2023_BCTC_HN_KT.pdf", "REE_2023_BCTC_HN_KT.pdf", (11, 12, 13), (14, 15), (16, 17)),
+    ReportSpec("REE", 2024, "REE_2024_BCTC_HN_KT.pdf", "REE_2024_BCTC_HN_KT.pdf", (9, 10, 11), (12, 13), (14, 15)),
+    ReportSpec("REE", 2025, "REE_2025_BCTC_HN_KT.pdf", "REE_2025_BCTC_HN_KT.pdf", (9, 10, 11), (12, 13), (14, 15)),
+    ReportSpec("VHM", 2023, "VHM_2023_BCTC_HN_KT.pdf", "VHM_2023_BCTC_HN_KT.pdf", (9, 10, 11, 12), (13, 14), (15, 16, 17)),
+    ReportSpec("VHM", 2024, "VHM_2024_BCTC_HN_KT.pdf", "VHM_2024_BCTC_HN_KT.pdf", (12, 13, 14, 15), (16, 17), (18, 19, 20)),
+    ReportSpec("VHM", 2025, "VHM_2025_BCTC_HN_KT.pdf", "VHM_2025_BCTC_HN_KT.pdf", (9, 10, 11, 12), (13, 14), (15, 16, 17)),
+    ReportSpec("VNM", 2023, "VNM_2023_BCTC_HN_KT.pdf", "VNM_2023_BCTC_HN_KT.pdf", (7, 8, 9), (10, 11), (12, 13, 14)),
+    ReportSpec("VNM", 2024, "VNM_2024_BCTC_HN_KT.pdf", "VNM_2024_BCTC_HN_KT.pdf", (7, 8, 9), (10, 11), (12, 13, 14)),
+    ReportSpec("VNM", 2025, "VNM_2025_BCTC_HN_KT.pdf", "VNM_2025_BCTC_HN_KT.pdf", (7, 8, 9), (10, 11), (12, 13, 14)),
+)
+
+SKIPPED_SEPARATE_REPORTS: dict[tuple[str, int], str] = {
+    ("FPT", 2024): "BCTC Riêng (B01-DN, 47 trang), tổng hợp số hợp nhất 2024 từ cột so sánh năm trước của FPT_2025_BCTC_HN_KT.pdf",
+}
+
+ALL_TICKER_METADATA: dict[str, tuple[str, str, str]] = {
+    "BMP": ("CTCP Nhựa Bình Minh", "Nhựa Bình Minh; BMP; Binh Minh Plastics", "Sàn HOSE; BCTC kiểm toán hợp nhất 2023-2025"),
+    "DGW": ("CTCP Thế Giới Số", "Digiworld; DGW; Thế Giới Số", "Sàn HOSE; BCTC kiểm toán hợp nhất 2023-2025"),
+    "FPT": ("CTCP FPT", "FPT; Tập đoàn FPT; FPT Corp; FPT Corporation", "Sàn HOSE; BCTC kiểm toán hợp nhất 2023-2025 (2024 trích từ cột so sánh FPT 2025)"),
+    "FRT": ("CTCP Bán lẻ Kỹ thuật số FPT", "FPT Retail; Long Châu; FRT; FPT Shop; Bán lẻ FPT", "Sàn HOSE; BCTC kiểm toán hợp nhất 2023-2025"),
+    "GMD": ("CTCP Gemadept", "Gemadept; GMD; Cảng Gemadept", "Sàn HOSE; BCTC kiểm toán hợp nhất 2023-2025"),
+    "MSN": ("CTCP Tập đoàn Masan", "Masan; MSN; Masan Group; Tập đoàn Masan", "Sàn HOSE; BCTC kiểm toán hợp nhất 2023-2025"),
+    "MWG": ("CTCP Đầu tư Thế Giới Di Động", "Thế Giới Di Động; TGDĐ; MWG; Mobile World; Bách Hóa Xanh; Điện Máy Xanh", "Sàn HOSE; BCTC kiểm toán hợp nhất 2023-2025"),
+    "PET": ("Tổng Công ty Cổ phần Dịch vụ Tổng hợp Dầu khí", "Petrosetco; PET; Dịch vụ Tổng hợp Dầu khí", "Sàn HOSE; BCTC kiểm toán hợp nhất 2023-2025"),
+    "PNJ": ("CTCP Vàng bạc Đá quý Phú Nhuận", "Phú Nhuận Jewelry; PNJ; Vàng bạc Đá quý Phú Nhuận; Vàng Phú Nhuận", "Sàn HOSE; BCTC kiểm toán hợp nhất 2023-2025"),
+    "REE": ("CTCP Cơ Điện Lạnh", "REE; Cơ Điện Lạnh; REE Corp", "Sàn HOSE; BCTC kiểm toán hợp nhất 2023-2025 (Unseen Test)"),
+    "VHM": ("CTCP Vinhomes", "Vinhomes; VHM; CTCP Vinhomes", "Sàn HOSE; BCTC kiểm toán hợp nhất 2023-2025"),
+    "VNM": ("CTCP Sữa Việt Nam", "Vinamilk; VNM; Sữa Việt Nam", "Sàn HOSE; BCTC kiểm toán hợp nhất 2023-2025 (Unseen Test)"),
+}
+
+UNSEEN_TEST_TICKERS: tuple[str, ...] = ("VNM", "REE")
+ALL_12_TICKERS: tuple[str, ...] = (
+    "BMP", "DGW", "FPT", "FRT", "GMD", "MSN", "MWG", "PET", "PNJ", "REE", "VHM", "VNM",
+)
+_STANDARD_PDF_NAME_RE = re.compile(r"^([A-Z0-9]{2,5})_(\d{4})_BCTC_HN_KT\.pdf$")
+
+
+def discover_all_pdf_reports(pdf_dir: Path = DEFAULT_PDF_DIR) -> list[ReportSpec]:
+    """Tự động phát hiện các PDF hợp nhất chuẩn `{MA}_{NAM}_BCTC_HN_KT.pdf` (bỏ qua BCTC riêng trong `SKIPPED_SEPARATE_REPORTS`)."""
+    known_by_key = {
+        (spec.ma_ck.upper(), int(spec.nam)): spec
+        for spec in (*BCTC_REPORTS, *EXTENDED_BCTC_REPORTS)
+    }
+    discovered: list[ReportSpec] = []
+    if not pdf_dir.is_dir():
+        return sorted(known_by_key.values(), key=lambda s: (s.ma_ck, s.nam))
+    for path in sorted(pdf_dir.glob("*.pdf")):
+        match = _STANDARD_PDF_NAME_RE.match(path.name)
+        if not match:
+            continue
+        ma_ck = match.group(1).upper()
+        nam = int(match.group(2))
+        if (ma_ck, nam) in SKIPPED_SEPARATE_REPORTS:
+            continue
+        if (ma_ck, nam) in known_by_key:
+            discovered.append(known_by_key[(ma_ck, nam)])
+        else:
+            discovered.append(
+                ReportSpec(
+                    ma_ck=ma_ck,
+                    nam=nam,
+                    standard_pdf_name=path.name,
+                    legacy_pdf_name=path.name,
+                    cdkt_pages=(5, 6, 7, 8, 9, 10),
+                    kqkd_pages=(8, 9, 10, 11),
+                    lctt_pages=(9, 10, 11, 12, 13),
+                )
+            )
+    return sorted(discovered, key=lambda s: (s.ma_ck, s.nam))
 
 VLM_SYSTEM_PROMPT = """Bạn là chuyên gia kiểm toán Việt Nam đọc bảng Báo cáo Tài chính hợp nhất theo Thông tư 200 (EY, PwC, KPMG) từ ảnh scan.
 Hãy trích xuất chính xác các chỉ tiêu được yêu cầu và trả về DUY NHẤT một mảng JSON (JSON array) gồm các đối tượng có cấu trúc:
@@ -164,6 +340,43 @@ QUY TẮC BẮT BUỘC:
 4. Đọc đúng đơn vị ghi ở góc trên bên phải bảng ("VND" / "đồng" -> "dong"; "triệu đồng" -> "trieu_dong").
 5. Nếu trang ảnh không chứa chỉ tiêu nào trong danh sách yêu cầu, trả về mảng rỗng [].
 6. Không tự bịa số liệu, không làm tròn, chép chính xác từng chữ số."""
+
+
+VLM_TT200_SYSTEM_PROMPT = """Bạn là chuyên gia kiểm toán Việt Nam đọc BCTC HỢP NHẤT chuẩn Thông tư 200/202 (EY, PwC, KPMG) từ ảnh scan.
+Trả về DUY NHẤT một đối tượng JSON theo đúng cấu trúc:
+{
+  "metadata": {
+    "ten_bang": "BẢNG CÂN ĐỐI KẾ TOÁN HỢP NHẤT",
+    "mau_so_bieu": "B01-DN/HN",
+    "don_vi_goc": "dong",
+    "tieu_de_cot_nam_nay": "Số cuối năm",
+    "tieu_de_cot_nam_truoc": "Số đầu năm",
+    "trang_pdf": [7, 8]
+  },
+  "rows": [
+    {
+      "ma_so": "270",
+      "ten_dong_goc": "TỔNG CỘNG TÀI SẢN",
+      "nam_nay_text": "83.945.619.612.034",
+      "nam_nay_so": 83945619612034,
+      "nam_truoc_text": "70.437.775.721.604",
+      "nam_truoc_so": 70437775721604,
+      "don_vi": "dong",
+      "trang_pdf": 7
+    }
+  ]
+}
+
+QUY TẮC BẮT BUỘC:
+1. Đọc ĐỒNG THỜI CẢ HAI CỘT: `nam_nay` (cột Số cuối năm / Năm nay / 31/12/N) và `nam_truoc` (cột Số đầu năm / Năm trước / 31/12/N-1). Chép đúng tiêu đề cột vào `metadata`.
+2. Đọc chính xác tên bảng đầy đủ và mẫu số biểu (`B01-DN/HN`, `B02-DN/HN`, `B03-DN/HN`) ở góc phải trên cùng. Nếu là báo cáo riêng không phải hợp nhất vẫn phải chép đúng nguyên văn (KHÔNG tự thêm `/HN`).
+3. Giữ nguyên dấu ngoặc đơn `(...)` trong `*_text` và đặt số âm trong `*_so`, ví dụ `"(42.388.528.779)"` -> `-42388528779`. Tuyệt đối KHÔNG tự bỏ dấu ngoặc của chi phí hay Mã 51, 52.
+4. Nếu ô in dấu gạch ngang `-`, `–`, `—` (không phát sinh): ghi `*_text: "-"` và `*_so: 0`.
+5. Bỏ qua các dòng tổng phụ KHÔNG có `ma_so` (không gộp/đoán mã cho dòng không có mã số).
+6. Chép chính xác từng chữ số, không bỏ sót chữ số, kiểm tra mỗi nhóm nghìn đủ đúng 3 chữ số.
+7. Đơn vị ở góc phải bảng: "VND"/"đồng" -> `"dong"`; "triệu đồng" -> `"trieu_dong"`; "nghìn đồng" -> `"nghin_dong"`.
+8. Phân biệt tuyệt đối Mã 60 (LNST toàn doanh nghiệp hợp nhất) với Mã 61 (cổ đông công ty mẹ) và Mã 62 (không kiểm soát).
+9. Nếu trên Bảng CĐKT không có mục Nợ dài hạn (Mã 300 == Mã 310), hoặc không có dòng Mã 120 / Mã 320 / Mã 338, KHÔNG bỏ trống mà ghi rõ nếu thực sự không có phát sinh (vd. `nam_nay_text: "-"`, `nam_nay_so: 0`)."""
 
 
 def _normalize_text(text: str) -> str:
@@ -386,13 +599,17 @@ def chuan_hoa_chi_tieu(
     ten_bang: str | None = None,
     matcher: _SemanticAliasMatcher | None = None,
 ) -> str | None:
-    """Chuẩn hóa dòng kế toán EY/PwC/KPMG về 1 trong 8 `ma_chuan` chuẩn Thông tư 200."""
-    code = re.sub(r"[^\d]", "", str(ma_so or ""))
+    """Chuẩn hóa dòng kế toán EY/PwC/KPMG về 1 trong 19 `ma_chuan` chuẩn Thông tư 200.
+
+    Bắt buộc phân biệt nghiêm ngặt theo `(loại báo cáo, ma_so)` vì các mã
+    `10, 11, 20, 21, 23, 50` trùng số giữa BCKQKD và BCLCTT.
+    """
+    raw_code = re.sub(r"[^\d]", "", str(ma_so or ""))
     bang_norm = _normalize_text(ten_bang or "")
     dong_norm = _normalize_text(ten_dong_goc or "")
 
-    # Chặn tuyệt đối Mã 61 (LNST cổ đông công ty mẹ) hoặc mã con hàng tồn kho 141/149
-    if code in {"61", "62", "141", "149"}:
+    # Chặn tuyệt đối Mã 61/62 (LNST cổ đông công ty mẹ / không kiểm soát) và mã con hàng tồn kho 141/149
+    if raw_code in {"61", "62", "141", "149"}:
         return None
     if "co dong cong ty me" in dong_norm or "khong kiem soat" in dong_norm or "du phong giam gia" in dong_norm:
         return None
@@ -401,26 +618,56 @@ def chuan_hoa_chi_tieu(
     is_kqkd = any(k in bang_norm for k in ("ket qua", "income statement", "hoat dong kinh doanh"))
     is_lctt = any(k in bang_norm for k in ("luu chuyen tien te", "cash flow"))
 
-    # Tầng 1: Đối chiếu cứng theo Mã số TT200 + loại báo cáo
-    if code in TT200_CDKT_CODES and (is_cdkt or not (is_kqkd or is_lctt)):
-        return TT200_CDKT_CODES[code]
-    if code == "20":
-        if is_lctt or "tien" in dong_norm or "luu chuyen" in dong_norm:
-            return "tien_thuan_hdkd"
-        if is_kqkd or "loi nhuan gop" in dong_norm or "lai gop" in dong_norm:
-            return "loi_nhuan_gop"
-    if code in TT200_KQKD_CODES and (is_kqkd or not is_lctt):
-        return TT200_KQKD_CODES[code]
+    # Pad 2 chữ số cho mã 1 chữ số của KQKD/LCTT (vd. "2" -> "02")
+    code = raw_code.zfill(2) if (len(raw_code) == 1 and (is_kqkd or is_lctt)) else raw_code
 
-    # Tầng 2: Đối chiếu tên dòng + embedding similarity
+    # Tầng 1: Đối chiếu cứng theo cặp (loại bảng, Mã số TT200)
+    if is_cdkt:
+        return TT200_CDKT_CODES.get(code)
+    if is_kqkd and not is_lctt:
+        return TT200_KQKD_CODES.get(code)
+    if is_lctt and not is_kqkd:
+        return TT200_LCTT_CODES.get(code)
+
+    # Khi thiếu ten_bang: phân biệt an toàn các mã không trùng và kiểm nhãn chặt với mã trùng (11, 20, 21, 23, 50, 10)
+    if code in TT200_CDKT_CODES:
+        return TT200_CDKT_CODES[code]
+    if code == "60":
+        return "loi_nhuan_sau_thue" if ("loi nhuan" in dong_norm or "profit" in dong_norm or not dong_norm) else None
+    if code == "02":
+        return "khau_hao_tscd" if ("khau hao" in dong_norm or "depreciation" in dong_norm or "amort" in dong_norm) else None
+    if code == "10":
+        return "doanh_thu_thuan" if ("doanh thu" in dong_norm or "revenue" in dong_norm or "sales" in dong_norm) else None
+    if code == "11":
+        return "gia_von_hang_ban" if ("gia von" in dong_norm or "cost of goods" in dong_norm or "cost of sales" in dong_norm) else None
+    if code == "20":
+        if "tien" in dong_norm or "luu chuyen" in dong_norm or "operating cash" in dong_norm or "operating activities" in dong_norm:
+            return "tien_thuan_hdkd"
+        if "loi nhuan gop" in dong_norm or "lai gop" in dong_norm or "gross profit" in dong_norm:
+            return "loi_nhuan_gop"
+        return None
+    if code == "21":
+        if "mua sam" in dong_norm or "tscd" in dong_norm or "tai san co dinh" in dong_norm or "fixed assets" in dong_norm or "capex" in dong_norm:
+            return "mua_sam_tscd"
+        return None
+    if code == "23":
+        if "lai vay" in dong_norm or "interest expense" in dong_norm:
+            return "chi_phi_lai_vay"
+        return None
+    if code == "50":
+        if "truoc thue" in dong_norm or "profit before tax" in dong_norm:
+            return "loi_nhuan_truoc_thue"
+        return None
+
+    # Tầng 2: Đối chiếu tên dòng + embedding similarity (chỉ khi không có mã trùng)
     local_matcher = matcher or _SemanticAliasMatcher(use_embeddings=False)
     allowed: tuple[str, ...] | None = None
     if is_cdkt:
-        allowed = CDKT_METRICS
+        allowed = CDKT_EXTENDED_METRICS
     elif is_kqkd:
-        allowed = ("doanh_thu_thuan", "loi_nhuan_gop", "loi_nhuan_sau_thue")
+        allowed = KQKD_EXTENDED_METRICS
     elif is_lctt:
-        allowed = ("tien_thuan_hdkd",)
+        allowed = LCTT_EXTENDED_METRICS
     return local_matcher.match(ten_dong_goc or "", allowed_metrics=allowed)
 
 
@@ -498,9 +745,13 @@ def _strip_json_fences(raw_text: str) -> str:
     return text.strip()
 
 
-def _parse_vlm_json_array(raw_text: str) -> list[dict[str, Any]]:
+def _parse_vlm_json_any(raw_text: str) -> Any:
     cleaned = _strip_json_fences(raw_text)
-    data = json.loads(cleaned)
+    return json.loads(cleaned)
+
+
+def _parse_vlm_json_array(raw_text: str) -> list[dict[str, Any]]:
+    data = _parse_vlm_json_any(raw_text)
     if isinstance(data, dict):
         # Đề phòng model bọc trong {"items": [...]} hoặc {"rows": [...]}
         for val in data.values():
@@ -552,6 +803,7 @@ def _extract_message_text(content: Any) -> str:
     return str(content or "")
 
 
+_USAGE_LOCK = threading.Lock()
 _USAGE_TOTALS: dict[str, int] = {
     "requests": 0,
     "prompt_tokens": 0,
@@ -561,12 +813,14 @@ _USAGE_TOTALS: dict[str, int] = {
 
 
 def reset_usage_totals() -> None:
-    for k in _USAGE_TOTALS:
-        _USAGE_TOTALS[k] = 0
+    with _USAGE_LOCK:
+        for k in _USAGE_TOTALS:
+            _USAGE_TOTALS[k] = 0
 
 
 def get_usage_totals() -> dict[str, int]:
-    return dict(_USAGE_TOTALS)
+    with _USAGE_LOCK:
+        return dict(_USAGE_TOTALS)
 
 
 def _post_openai_chat_completions(
@@ -593,10 +847,11 @@ def _post_openai_chat_completions(
             with urllib.request.urlopen(req, timeout=timeout_s) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 usage = data.get("usage") or {}
-                _USAGE_TOTALS["requests"] += 1
-                _USAGE_TOTALS["prompt_tokens"] += int(usage.get("prompt_tokens") or 0)
-                _USAGE_TOTALS["completion_tokens"] += int(usage.get("completion_tokens") or 0)
-                _USAGE_TOTALS["total_tokens"] += int(usage.get("total_tokens") or 0)
+                with _USAGE_LOCK:
+                    _USAGE_TOTALS["requests"] += 1
+                    _USAGE_TOTALS["prompt_tokens"] += int(usage.get("prompt_tokens") or 0)
+                    _USAGE_TOTALS["completion_tokens"] += int(usage.get("completion_tokens") or 0)
+                    _USAGE_TOTALS["total_tokens"] += int(usage.get("total_tokens") or 0)
                 return data
         except urllib.error.HTTPError as exc:
             err_body = exc.read().decode("utf-8", errors="replace")[:400]
@@ -611,14 +866,14 @@ def _post_openai_chat_completions(
 
 
 def _encode_image_data_url(img_path: Path) -> str:
-    """Mã hóa ảnh sang `data:image/...;base64,...`; nén JPEG chất lượng cao (`quality=95`) nếu > 1.2 MB để tránh HTTP 413."""
+    """Mã hóa ảnh sang `data:image/...;base64,...`; nén JPEG `quality=90` nếu > 600 KB để tối ưu băng thông & tránh HTTP 413."""
     raw_bytes = img_path.read_bytes()
-    if len(raw_bytes) > 1_200_000:
+    if len(raw_bytes) > 600_000:
         try:
             import pymupdf
 
             pix = pymupdf.Pixmap(str(img_path))
-            jpg_bytes = pix.tobytes("jpeg", jpg_quality=95)
+            jpg_bytes = pix.tobytes("jpeg", jpg_quality=90)
             b64 = base64.b64encode(jpg_bytes).decode("ascii")
             return f"data:image/jpeg;base64,{b64}"
         except Exception:
@@ -636,7 +891,12 @@ def _call_openai_compatible_vlm(
     base_url: str,
     model_name: str,
     max_retries: int = 3,
-) -> list[dict[str, Any]]:
+    system_prompt: str | None = None,
+    parse_as_array: bool = True,
+    reasoning_effort: str | None = "low",
+    max_tokens: int = 8192,
+    timeout_s: int = 180,
+) -> Any:
     """Gọi Vision LLM qua endpoint OpenAI-compatible (`/chat/completions`)."""
     user_content: list[dict[str, Any]] = [{"type": "text", "text": user_prompt}]
     for page_num, img_path in image_paths:
@@ -645,26 +905,31 @@ def _call_openai_compatible_vlm(
             {"type": "image_url", "image_url": {"url": _encode_image_data_url(img_path)}}
         )
 
-    payload = {
+    payload: dict[str, Any] = {
         "model": model_name,
         "temperature": 0.0,
+        "max_tokens": max_tokens,
         "messages": [
-            {"role": "system", "content": VLM_SYSTEM_PROMPT},
+            {"role": "system", "content": system_prompt or VLM_SYSTEM_PROMPT},
             {"role": "user", "content": user_content},
         ],
     }
+    if reasoning_effort:
+        payload["reasoning_effort"] = reasoning_effort
     data = _post_openai_chat_completions(
         api_key=api_key,
         base_url=base_url,
         payload=payload,
-        timeout_s=120,
+        timeout_s=timeout_s,
         max_retries=max_retries,
     )
     choices = data.get("choices") or []
     if not choices:
-        return []
+        return [] if parse_as_array else {}
     raw_text = _extract_message_text((choices[0].get("message") or {}).get("content"))
-    return _parse_vlm_json_array(raw_text or "[]")
+    if parse_as_array:
+        return _parse_vlm_json_array(raw_text or "[]")
+    return _parse_vlm_json_any(raw_text or "{}")
 
 
 def _default_gemini_caller(
@@ -673,7 +938,12 @@ def _default_gemini_caller(
     model_name: str | None = None,
     max_retries: int = 3,
     base_url: str | None = None,
-) -> list[dict[str, Any]]:
+    system_prompt: str | None = None,
+    parse_as_array: bool = True,
+    reasoning_effort: str | None = "low",
+    max_tokens: int = 8192,
+    timeout_s: int = 180,
+) -> Any:
     """Gọi VLM qua OpenAI-compatible API (nếu có `VLM_BASE_URL`/`OPENAI_BASE_URL`) hoặc fallback `google.genai`."""
     api_key, resolved_base_url, resolved_model = _resolve_vlm_config(model_name, base_url)
     if not api_key:
@@ -690,6 +960,11 @@ def _default_gemini_caller(
             base_url=resolved_base_url,
             model_name=resolved_model,
             max_retries=max_retries,
+            system_prompt=system_prompt,
+            parse_as_array=parse_as_array,
+            reasoning_effort=reasoning_effort,
+            max_tokens=max_tokens,
+            timeout_s=timeout_s,
         )
 
     from google import genai
@@ -702,7 +977,7 @@ def _default_gemini_caller(
         contents.append(types.Part.from_bytes(data=img_path.read_bytes(), mime_type="image/png"))
 
     config = types.GenerateContentConfig(
-        system_instruction=VLM_SYSTEM_PROMPT,
+        system_instruction=system_prompt or VLM_SYSTEM_PROMPT,
         temperature=0.0,
         response_mime_type="application/json",
     )
@@ -715,7 +990,9 @@ def _default_gemini_caller(
                 contents=contents,
                 config=config,
             )
-            return _parse_vlm_json_array(resp.text or "[]")
+            if parse_as_array:
+                return _parse_vlm_json_array(resp.text or "[]")
+            return _parse_vlm_json_any(resp.text or "{}")
         except Exception as exc:  # pragma: no cover - phụ thuộc API ngoài
             last_err = exc
             if attempt < max_retries - 1:
@@ -746,6 +1023,8 @@ def _aggregate_extracted_items(
         )
         if gia_tri_dong is None:
             continue
+        if ma_ct in POSITIVE_NORMALIZED_METRICS:
+            gia_tri_dong = abs(gia_tri_dong)
         by_metric[ma_ct] = {
             "ma_chuan": ma_ct,
             "ma_so": str(item.get("ma_so") or METRIC_DISPLAY_INFO[ma_ct][2]),
@@ -864,6 +1143,591 @@ def extract_single_report(
     }
 
 
+# ==============================================================================
+# Pipeline TT200 5 tầng: Đọc đủ 2 cột + Dòng thành phần + Targeted Re-prompt + Lazy VCSH
+# ==============================================================================
+
+_TABLE_PAGE_ATTR: dict[str, str] = {
+    "cdkt": "cdkt_pages",
+    "kqkd": "kqkd_pages",
+    "lctt": "lctt_pages",
+}
+_TABLE_ROUND0_CODES: dict[str, tuple[str, ...]] = {
+    "cdkt": CDKT_ROUND0_CODES,
+    "kqkd": KQKD_ROUND0_CODES,
+    "lctt": LCTT_ROUND0_CODES,
+}
+_TABLE_DISPLAY_NAMES: dict[str, str] = {
+    "cdkt": "Bảng Cân đối Kế toán hợp nhất (B01-DN/HN)",
+    "kqkd": "Báo cáo Kết quả Hoạt động Kinh doanh hợp nhất (B02-DN/HN)",
+    "lctt": "Báo cáo Lưu chuyển Tiền tệ hợp nhất - gián tiếp (B03-DN/HN)",
+}
+
+
+def _pages_for_table(
+    spec: ReportSpec,
+    rendered_pages: list[tuple[int, Path]],
+    bang: str,
+) -> list[tuple[int, Path]]:
+    target_nums = set(getattr(spec, _TABLE_PAGE_ATTR[bang]))
+    return [(p, path) for p, path in rendered_pages if p in target_nums]
+
+
+def _build_tt200_table_prompt(
+    spec: ReportSpec,
+    bang: str,
+    *,
+    vcsh_drilldown: bool = False,
+    feedback_issues: list[dict[str, Any]] | None = None,
+) -> str:
+    codes = list(_TABLE_ROUND0_CODES[bang])
+    if bang == "cdkt" and vcsh_drilldown:
+        codes = list(dict.fromkeys(codes + list(CDKT_VCSH_ALL_DRILLDOWN_CODES)))
+
+    header = (
+        f"Công ty: {spec.ma_ck} | Năm tài chính: {spec.nam} | Bảng: {_TABLE_DISPLAY_NAMES[bang]}.\n"
+        f"Các mã số TT200 cần trích xuất (cả 2 cột `nam_nay` và `nam_truoc`): {', '.join(codes)}.\n"
+    )
+    if bang == "cdkt" and not vcsh_drilldown:
+        header += (
+            "LƯU Ý: Vòng này CHƯA cần trích chi tiết các dòng con VCSH (411..422, 429, 411a, 421a, 421b); "
+            "chỉ cần đọc 400, 410, 430.\n"
+        )
+    elif bang == "cdkt" and vcsh_drilldown:
+        header += (
+            "KÍCH HOẠT KHOANH VÙNG VCSH: Hãy đọc bổ sung ĐẦY ĐỦ các dòng con VCSH "
+            f"({', '.join(CDKT_VCSH_ALL_DRILLDOWN_CODES)}) để kiểm 421 = 421a + 421b và 410 = tổng 411..422 + 429.\n"
+        )
+    elif bang == "kqkd":
+        header += "LƯU Ý: Tuyệt đối KHÔNG cộng dòng 23 (Chi phí lãi vay); giữ nguyên dấu ngoặc của chi phí và Mã 51, 52.\n"
+    elif bang == "lctt":
+        header += "LƯU Ý: Bỏ qua các dòng tổng phụ KHÔNG có mã số; ô dấu '-' ghi `*_text: \"-\"`, `*_so: 0`.\n"
+
+    if feedback_issues:
+        lines = [f"- [{it.get('rule_id')}] {it.get('thong_diep')}" for it in feedback_issues]
+        header += (
+            "\nCẢNH BÁO KIỂM ĐỊNH CẦN ĐỌC LẠI CHÍNH XÁC:\n"
+            + "\n".join(lines)
+            + "\nHãy kiểm tra lại đúng cột năm nay vs năm trước, từng chữ số, dấu ngoặc đơn và trả về lại JSON đầy đủ của bảng này.\n"
+        )
+    return header
+
+
+def _parse_vlm_tt200_payload(
+    raw_payload: Any,
+    bang: str,
+    default_pages: tuple[int, ...],
+) -> dict[str, Any]:
+    if isinstance(raw_payload, dict):
+        if "tables" in raw_payload and isinstance(raw_payload["tables"], dict) and bang in raw_payload["tables"]:
+            tbl = raw_payload["tables"][bang]
+            meta = dict(tbl.get("metadata") or {})
+            rows = list(tbl.get("rows") or [])
+        else:
+            meta = dict(raw_payload.get("metadata") or {})
+            rows = list(raw_payload.get("rows") or [])
+    elif isinstance(raw_payload, list):
+        meta = {}
+        rows = list(raw_payload)
+    else:
+        meta = {}
+        rows = []
+
+    if not meta.get("trang_pdf"):
+        meta["trang_pdf"] = list(default_pages)
+    return {"metadata": meta, "rows": rows}
+
+
+def _merge_tt200_table(
+    existing_table: dict[str, Any],
+    new_table: dict[str, Any],
+    bang: str,
+) -> dict[str, Any]:
+    merged_meta = dict(existing_table.get("metadata") or {})
+    for k, v in (new_table.get("metadata") or {}).items():
+        if v not in (None, "", []):
+            merged_meta[k] = v
+
+    rows_by_code: dict[str, dict[str, Any]] = {}
+    uncoded: list[dict[str, Any]] = []
+    for row in existing_table.get("rows") or []:
+        code = normalize_tt200_code(row.get("ma_so"), bang)
+        if not code:
+            uncoded.append(row)
+        else:
+            rows_by_code[code] = dict(row)
+
+    for row in new_table.get("rows") or []:
+        code = normalize_tt200_code(row.get("ma_so"), bang)
+        if not code:
+            uncoded.append(row)
+        else:
+            rows_by_code[code] = dict(row)
+
+    return {"metadata": merged_meta, "rows": list(rows_by_code.values()) + uncoded}
+
+
+def _audit_to_legacy_check(audit: dict[str, Any]) -> dict[str, Any]:
+    hard_fails = audit.get("hard_fails") or []
+    id_err = next(
+        (f for f in hard_fails if f.get("rule_id") in {"CDKT_270_EQ_300_PLUS_400", "CDKT_440_EQ_300_PLUS_400", "CDKT_270_EQ_440"}),
+        None,
+    )
+    sign_ok = not any(
+        f.get("rule_id") in {"INPUT_SIGN_INCONSISTENT", "KQKD_MIXED_COST_SIGN"}
+        for f in hard_fails
+    )
+    return {
+        "hop_le": bool(audit.get("hop_le")),
+        "identity_ok": id_err is None and bool(audit.get("core_metrics", {}).get("tong_tai_san")),
+        "delta_dong": id_err.get("delta_dong") if id_err else 0,
+        "sign_ok": sign_ok,
+        "loi": [f["thong_diep"] for f in hard_fails],
+    }
+
+
+def _invoke_tt200_caller(
+    vlm_caller: Callable[..., Any],
+    pages: list[tuple[int, Path]],
+    prompt: str,
+    model_name: str | None,
+    base_url: str | None,
+    reasoning_effort: str | None = "low",
+) -> Any:
+    caller_kwargs: dict[str, Any] = {"model_name": model_name or DEFAULT_VLM_MODEL}
+    if vlm_caller is _default_gemini_caller:
+        caller_kwargs["base_url"] = base_url
+        caller_kwargs["system_prompt"] = VLM_TT200_SYSTEM_PROMPT
+        caller_kwargs["parse_as_array"] = False
+        caller_kwargs["reasoning_effort"] = reasoning_effort
+    return vlm_caller(pages, prompt, **caller_kwargs)
+
+
+def _save_report_cache(cache_dir: Path, key: tuple[str, int], res: dict[str, Any]) -> Path:
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    target = cache_dir / f"{key[0]}_{key[1]}.json"
+    tmp = cache_dir / f"{key[0]}_{key[1]}.json.tmp"
+    tmp.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, target)
+    return target
+
+
+def _load_report_cache(
+    cache_dir: Path,
+    key: tuple[str, int],
+    *,
+    strict_dong_tol: int = 0,
+    soft_dong_round_tol: int = 2,
+) -> dict[str, Any] | None:
+    path = cache_dir / f"{key[0]}_{key[1]}.json"
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("report"), dict):
+        return None
+    # Tái chạy kiểm định offline để đồng bộ quy tắc mới nhất (0 API call)
+    data["audit"] = kiem_dinh_mot_bao_cao(
+        data["report"],
+        strict_dong_tol=strict_dong_tol,
+        soft_dong_round_tol=soft_dong_round_tol,
+    )
+    data["final"] = data["audit"]["core_metrics"]
+    data["final_check"] = _audit_to_legacy_check(data["audit"])
+    return data
+
+
+def _derive_year_from_next_year_comparative(
+    next_year_res: dict[str, Any],
+    *,
+    target_year: int = 2024,
+    strict_dong_tol: int = 0,
+    soft_dong_round_tol: int = 2,
+) -> dict[str, Any]:
+    """Tạo kết quả BCTC hợp nhất cho `target_year` (vd. FPT 2024) từ cột so sánh `nam_truoc` của năm N+1."""
+    src_report = next_year_res["report"]
+    ma_ck = str(src_report["ma_ck"]).strip().upper()
+    src_year = int(src_report["nam"])
+    src_pdf = str(next_year_res.get("standard_pdf_name") or f"{ma_ck}_{src_year}_BCTC_HN_KT.pdf")
+
+    derived_tables: dict[str, dict[str, Any]] = {}
+    for bang in ALL_TABLES:
+        src_tbl = (src_report.get("tables") or {}).get(bang)
+        if not isinstance(src_tbl, dict):
+            continue
+        src_meta = dict(src_tbl.get("metadata") or {})
+        src_prev_hdr = str(src_meta.get("tieu_de_cot_nam_truoc") or f"Năm {target_year}")
+        derived_meta = dict(src_meta)
+        derived_meta["tieu_de_cot_nam_nay"] = f"{target_year} (cột so sánh BCTC hợp nhất {src_year}: {src_prev_hdr})"
+        derived_meta["tieu_de_cot_nam_truoc"] = ""
+
+        derived_rows: list[dict[str, Any]] = []
+        for row in src_tbl.get("rows") or []:
+            if not isinstance(row, dict):
+                continue
+            prev_text = row.get("nam_truoc_text")
+            prev_so = row.get("nam_truoc_so")
+            if prev_text in (None, "") and prev_so is None:
+                continue
+            derived_rows.append(
+                {
+                    "ma_so": row.get("ma_so"),
+                    "ten_dong_goc": row.get("ten_dong_goc", ""),
+                    "nam_nay_text": prev_text if prev_text is not None else str(prev_so),
+                    "nam_nay_so": prev_so,
+                    "nam_truoc_text": "",
+                    "nam_truoc_so": None,
+                    "don_vi": row.get("don_vi") or src_meta.get("don_vi_goc") or "dong",
+                    "trang_pdf": row.get("trang_pdf"),
+                }
+            )
+        derived_tables[bang] = {"metadata": derived_meta, "rows": derived_rows}
+
+    derived_report = {
+        "ma_ck": ma_ck,
+        "nam": target_year,
+        "tables": derived_tables,
+    }
+    derived_audit = kiem_dinh_mot_bao_cao(
+        derived_report,
+        kiem_tra_cot_nam_truoc=False,
+        strict_dong_tol=strict_dong_tol,
+        soft_dong_round_tol=soft_dong_round_tol,
+    )
+    # Ghi rõ metadata nguồn so sánh trên từng chỉ tiêu
+    for rec in (derived_audit.get("core_metrics") or {}).values():
+        rec["cot_nam"] = f"{target_year} (cột so sánh BCTC hợp nhất {src_year})"
+
+    return {
+        "ma_ck": ma_ck,
+        "nam": target_year,
+        "standard_pdf_name": src_pdf,
+        "derived_from_report": f"{ma_ck}_{src_year}",
+        "derived_note": (
+            f"Trích từ cột so sánh năm trước của {src_pdf} vì "
+            f"{ma_ck}_{target_year}_BCTC_HN_KT.pdf là BCTC riêng (B01-DN)."
+        ),
+        "reprompted": False,
+        "reprompt_rounds": 0,
+        "reprompt_history": [],
+        "zero_shot_report": derived_report,
+        "zero_shot_audit": derived_audit,
+        "report": derived_report,
+        "audit": derived_audit,
+        "zero_shot": derived_audit["core_metrics"],
+        "zero_shot_check": _audit_to_legacy_check(derived_audit),
+        "final": derived_audit["core_metrics"],
+        "final_check": _audit_to_legacy_check(derived_audit),
+    }
+
+
+def extract_single_report_tt200(
+    spec: ReportSpec,
+    rendered_pages: list[tuple[int, Path]],
+    vlm_caller: Callable[..., Any] = _default_gemini_caller,
+    max_reprompt_rounds: int = 2,
+    model_name: str | None = None,
+    base_url: str | None = None,
+    strict_dong_tol: int = 0,
+    soft_dong_round_tol: int = 2,
+) -> dict[str, Any]:
+    """Trích xuất BCTC đầy đủ 3 bảng TT200 + Targeted Re-prompt + Lazy drill-down VCSH."""
+    import copy
+
+    tables_r0: dict[str, dict[str, Any]] = {}
+    for bang in ALL_TABLES:
+        bang_pages = _pages_for_table(spec, rendered_pages, bang)
+        prompt = _build_tt200_table_prompt(spec, bang, vcsh_drilldown=False)
+        raw_payload = _invoke_tt200_caller(
+            vlm_caller, bang_pages, prompt, model_name, base_url, reasoning_effort="low"
+        )
+        tables_r0[bang] = _parse_vlm_tt200_payload(
+            raw_payload,
+            bang,
+            getattr(spec, _TABLE_PAGE_ATTR[bang]),
+        )
+
+    zero_shot_report = {"ma_ck": spec.ma_ck, "nam": spec.nam, "tables": tables_r0}
+    zero_shot_audit = kiem_dinh_mot_bao_cao(
+        zero_shot_report,
+        strict_dong_tol=strict_dong_tol,
+        soft_dong_round_tol=soft_dong_round_tol,
+    )
+
+    current_report = copy.deepcopy(zero_shot_report)
+    current_audit = zero_shot_audit
+    reprompt_history: list[dict[str, Any]] = []
+
+    round_idx = 0
+    while not current_audit["hop_le"] and round_idx < max_reprompt_rounds:
+        round_idx += 1
+        target_tables = current_audit["bang_can_reprompt"] or list(ALL_TABLES)
+        vcsh_drill = bool(current_audit["can_doc_sau_vcsh"])
+
+        for bang in target_tables:
+            bang_issues = [
+                f for f in current_audit["hard_fails"]
+                if f.get("bang") == bang
+                or (
+                    f.get("bang") == "lien_bao_cao"
+                    and any(str(c).startswith(f"{bang}:") for c in f.get("ma_so_lien_quan") or [])
+                )
+            ]
+            if not bang_issues:
+                bang_issues = list(current_audit["hard_fails"])
+
+            bang_pages = _pages_for_table(spec, rendered_pages, bang)
+            use_vcsh = bang == "cdkt" and vcsh_drill
+            prompt = _build_tt200_table_prompt(
+                spec,
+                bang,
+                vcsh_drilldown=use_vcsh,
+                feedback_issues=bang_issues,
+            )
+            reprompt_history.append(
+                {
+                    "round": round_idx,
+                    "bang": bang,
+                    "pages": [p for p, _ in bang_pages],
+                    "vcsh_drilldown": use_vcsh,
+                    "hard_fails_before": [f["rule_id"] for f in bang_issues],
+                }
+            )
+            raw_payload = _invoke_tt200_caller(
+                vlm_caller, bang_pages, prompt, model_name, base_url, reasoning_effort="medium"
+            )
+            new_table = _parse_vlm_tt200_payload(
+                raw_payload,
+                bang,
+                getattr(spec, _TABLE_PAGE_ATTR[bang]),
+            )
+            current_report["tables"][bang] = _merge_tt200_table(
+                current_report["tables"][bang],
+                new_table,
+                bang,
+            )
+
+        current_audit = kiem_dinh_mot_bao_cao(
+            current_report,
+            strict_dong_tol=strict_dong_tol,
+            soft_dong_round_tol=soft_dong_round_tol,
+        )
+
+    return {
+        "ma_ck": spec.ma_ck,
+        "nam": spec.nam,
+        "standard_pdf_name": spec.standard_pdf_name,
+        "reprompted": len(reprompt_history) > 0,
+        "reprompt_rounds": round_idx,
+        "reprompt_history": reprompt_history,
+        "zero_shot_report": zero_shot_report,
+        "zero_shot_audit": zero_shot_audit,
+        "report": current_report,
+        "audit": current_audit,
+        # Tương thích trực tiếp với xuat_ban_nhap_v2() và cham_ablation_vlm()
+        "zero_shot": zero_shot_audit["core_metrics"],
+        "zero_shot_check": _audit_to_legacy_check(zero_shot_audit),
+        "final": current_audit["core_metrics"],
+        "final_check": _audit_to_legacy_check(current_audit),
+    }
+
+
+def extract_batch_tt200(
+    specs: list[ReportSpec] | tuple[ReportSpec, ...],
+    pages_by_key: dict[tuple[str, int], list[tuple[int, Path]]],
+    vlm_caller: Callable[..., Any] = _default_gemini_caller,
+    max_reprompt_rounds: int = 2,
+    model_name: str | None = None,
+    base_url: str | None = None,
+    strict_dong_tol: int = 0,
+    soft_dong_round_tol: int = 2,
+    cache_dir: Path | None = None,
+    max_workers: int = 1,
+    on_report_done: Callable[[dict[str, Any], bool], None] | None = None,
+) -> dict[str, Any]:
+    """Chạy `extract_single_report_tt200` (hỗ trợ cache resume + chạy song song), sau đó kiểm định liên năm & re-prompt lỗi swap cột."""
+    results_by_key: dict[tuple[str, int], dict[str, Any]] = {}
+    spec_by_key: dict[tuple[str, int], ReportSpec] = {}
+    pending_specs: list[ReportSpec] = []
+
+    for spec in specs:
+        key = (spec.ma_ck, spec.nam)
+        spec_by_key[key] = spec
+        if cache_dir is not None:
+            cached = _load_report_cache(
+                cache_dir,
+                key,
+                strict_dong_tol=strict_dong_tol,
+                soft_dong_round_tol=soft_dong_round_tol,
+            )
+            if cached is not None:
+                results_by_key[key] = cached
+                if on_report_done is not None:
+                    on_report_done(cached, True)
+                continue
+        pending_specs.append(spec)
+
+    def _run_one(spec: ReportSpec) -> tuple[tuple[str, int], dict[str, Any]]:
+        key = (spec.ma_ck, spec.nam)
+        rendered = pages_by_key.get(key, [])
+        res = extract_single_report_tt200(
+            spec=spec,
+            rendered_pages=rendered,
+            vlm_caller=vlm_caller,
+            max_reprompt_rounds=max_reprompt_rounds,
+            model_name=model_name,
+            base_url=base_url,
+            strict_dong_tol=strict_dong_tol,
+            soft_dong_round_tol=soft_dong_round_tol,
+        )
+        if cache_dir is not None:
+            _save_report_cache(cache_dir, key, res)
+        return key, res
+
+    if max_workers > 1 and len(pending_specs) > 1:
+        with ThreadPoolExecutor(max_workers=max_workers) as pool:
+            futs = [pool.submit(_run_one, spec) for spec in pending_specs]
+            for fut in as_completed(futs):
+                key, res = fut.result()
+                results_by_key[key] = res
+                if on_report_done is not None:
+                    on_report_done(res, False)
+    else:
+        for spec in pending_specs:
+            key, res = _run_one(spec)
+            results_by_key[key] = res
+            if on_report_done is not None:
+                on_report_done(res, False)
+
+    # Sắp xếp ổn định theo (ma_ck, nam)
+    ordered_keys = sorted(results_by_key.keys())
+    batch_audit = kiem_dinh_bo_bctc(
+        [results_by_key[k]["report"] for k in ordered_keys],
+        strict_dong_tol=strict_dong_tol,
+        soft_dong_round_tol=soft_dong_round_tol,
+    )
+
+    # Nếu phát hiện lỗi liên năm HARD_FAIL (như CROSS_YEAR_COLUMN_SWAP) -> targeted re-prompt tối đa 1 vòng
+    cross_year_hard = [
+        f for f in batch_audit["hard_fails"]
+        if f.get("tier") == "lien_nam" and f.get("severity") == "HARD_FAIL"
+    ]
+    if cross_year_hard:
+        targets: dict[tuple[str, int, str], list[dict[str, Any]]] = {}
+        for f in cross_year_hard:
+            bang = str(f.get("bang") or "")
+            if bang in ALL_TABLES:
+                tkey = (str(f["ma_ck"]), int(f["nam"]), bang)
+                targets.setdefault(tkey, []).append(f)
+
+        updated_keys: set[tuple[str, int]] = set()
+        for (ma_ck, nam, bang), issues in targets.items():
+            key = (ma_ck, nam)
+            if key not in results_by_key or key not in spec_by_key:
+                continue
+            spec = spec_by_key[key]
+            res = results_by_key[key]
+            bang_pages = _pages_for_table(spec, pages_by_key.get(key, []), bang)
+            prompt = _build_tt200_table_prompt(
+                spec,
+                bang,
+                vcsh_drilldown=False,
+                feedback_issues=issues,
+            )
+            res["reprompted"] = True
+            res["reprompt_history"].append(
+                {
+                    "round": res["reprompt_rounds"] + 1,
+                    "bang": bang,
+                    "pages": [p for p, _ in bang_pages],
+                    "vcsh_drilldown": False,
+                    "hard_fails_before": [i["rule_id"] for i in issues],
+                }
+            )
+            raw_payload = _invoke_tt200_caller(
+                vlm_caller, bang_pages, prompt, model_name, base_url, reasoning_effort="medium"
+            )
+            new_table = _parse_vlm_tt200_payload(
+                raw_payload,
+                bang,
+                getattr(spec, _TABLE_PAGE_ATTR[bang]),
+            )
+            res["report"]["tables"][bang] = _merge_tt200_table(
+                res["report"]["tables"][bang],
+                new_table,
+                bang,
+            )
+            res["audit"] = kiem_dinh_mot_bao_cao(
+                res["report"],
+                strict_dong_tol=strict_dong_tol,
+                soft_dong_round_tol=soft_dong_round_tol,
+            )
+            res["final"] = res["audit"]["core_metrics"]
+            res["final_check"] = _audit_to_legacy_check(res["audit"])
+            updated_keys.add(key)
+
+        if cache_dir is not None:
+            for key in updated_keys:
+                _save_report_cache(cache_dir, key, results_by_key[key])
+
+        batch_audit = kiem_dinh_bo_bctc(
+            [results_by_key[k]["report"] for k in ordered_keys],
+            strict_dong_tol=strict_dong_tol,
+            soft_dong_round_tol=soft_dong_round_tol,
+        )
+
+    return {
+        "results": [results_by_key[k] for k in ordered_keys],
+        "batch_audit": batch_audit,
+    }
+
+
+def xuat_bao_cao_co_kiem_dinh(
+    batch_audit: dict[str, Any],
+    out_csv_path: Path = DEFAULT_AUDIT_FLAGS_CSV,
+) -> Path:
+    """Xuất tệp cờ kiểm định (`data/v2/audit_flags_draft.csv`) để người QA rà đúng điểm cần xem."""
+    out_csv_path.parent.mkdir(parents=True, exist_ok=True)
+    fieldnames = [
+        "ma_ck",
+        "nam",
+        "tier",
+        "severity",
+        "rule_id",
+        "bang",
+        "cot",
+        "ma_so_lien_quan",
+        "chi_tieu_bi_anh_huong",
+        "delta_dong",
+        "thong_diep",
+    ]
+    rows: list[dict[str, Any]] = []
+    for issue in batch_audit.get("all_issues") or []:
+        rows.append(
+            {
+                "ma_ck": issue.get("ma_ck", ""),
+                "nam": issue.get("nam", ""),
+                "tier": issue.get("tier", ""),
+                "severity": issue.get("severity", ""),
+                "rule_id": issue.get("rule_id", ""),
+                "bang": issue.get("bang", ""),
+                "cot": issue.get("cot", ""),
+                "ma_so_lien_quan": ";".join(str(x) for x in issue.get("ma_so_lien_quan") or []),
+                "chi_tieu_bi_anh_huong": ";".join(str(x) for x in issue.get("chi_tieu_bi_anh_huong") or []),
+                "delta_dong": "" if issue.get("delta_dong") is None else issue.get("delta_dong"),
+                "thong_diep": issue.get("thong_diep", ""),
+            }
+        )
+
+    with out_csv_path.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows)
+    return out_csv_path
+
+
 def _load_v1_report_metadata(v1_nguon_path: Path) -> dict[tuple[str, int], dict[str, str]]:
     """Đọc siêu dữ liệu `ten_tai_lieu`, `duong_dan`, `ngay_cong_bo` từ `data/v1/nguon.csv` (chỉ đọc)."""
     meta: dict[tuple[str, int], dict[str, str]] = {}
@@ -885,12 +1749,19 @@ def xuat_ban_nhap_v2(
     extraction_results: list[dict[str, Any]],
     v1_dir: Path = DEFAULT_V1_DIR,
     v2_dir: Path = DEFAULT_V2_DIR,
+    metrics: tuple[str, ...] | None = None,
 ) -> tuple[Path, Path]:
-    """Ghép 48 ô v1 (chỉ đọc) + 48 ô CĐKT nháp mới xuất `data/v2/so_lieu_draft.csv` và `nguon_draft.csv`."""
+    """Ghép 48 ô v1 (chỉ đọc) + các ô mới xuất `data/v2/so_lieu_draft.csv` và `nguon_draft.csv`.
+
+    - Mặc định `metrics=None` xuất 4 chỉ tiêu CĐKT gốc (`CDKT_METRICS`) để bảo toàn tương thích `v2` (96 ô).
+    - Khi truyền `metrics=EXTENDED_METRICS_19`, xuất trọn bộ 19 chỉ tiêu TT200 (ưu tiên số liệu mới nhất,
+      fallback `v1` cho các ô `v1` nếu kết quả VLM chưa có).
+    """
     v2_dir.mkdir(parents=True, exist_ok=True)
     so_lieu_draft = v2_dir / "so_lieu_draft.csv"
     nguon_draft = v2_dir / "nguon_draft.csv"
 
+    target_metrics = tuple(metrics) if metrics is not None else CDKT_METRICS
     v1_so_path = v1_dir / "so_lieu.csv"
     v1_ng_path = v1_dir / "nguon.csv"
     report_meta = _load_v1_report_metadata(v1_ng_path)
@@ -898,6 +1769,7 @@ def xuat_ban_nhap_v2(
 
     so_rows: list[dict[str, Any]] = []
     ng_rows: list[dict[str, Any]] = []
+    existing_keys: set[tuple[str, int, str]] = set()
 
     # 1. Kế thừa nguyên vẹn 48 ô v1 (chỉ đọc từ data/v1/)
     if v1_so_path.is_file():
@@ -906,6 +1778,13 @@ def xuat_ban_nhap_v2(
                 row_copy = dict(row)
                 row_copy["ban_du_lieu"] = "v2_draft"
                 so_rows.append(row_copy)
+                existing_keys.add(
+                    (
+                        str(row_copy["ma_ck"]).strip().upper(),
+                        int(row_copy["nam"]),
+                        str(row_copy["chi_tieu"]).strip(),
+                    )
+                )
 
     if v1_ng_path.is_file():
         with v1_ng_path.open(encoding="utf-8-sig", newline="") as handle:
@@ -915,7 +1794,7 @@ def xuat_ban_nhap_v2(
                 row_copy["tep_pdf_cuc_bo"] = pdf_name_map.get(key, f"{key[0]}_{key[1]}_BCTC_HN_KT.pdf")
                 ng_rows.append(row_copy)
 
-    # 2. Bổ sung 48 ô CĐKT nháp từ VLM
+    # 2. Bổ sung các chỉ tiêu mới từ VLM (không trùng ô v1 đã kế thừa)
     for res in extraction_results:
         ma_ck = res["ma_ck"]
         nam = int(res["nam"])
@@ -924,7 +1803,9 @@ def xuat_ban_nhap_v2(
         final_map = res.get("final") or {}
         check = res.get("final_check") or {}
 
-        for ma_ct in CDKT_METRICS:
+        for ma_ct in target_metrics:
+            if (ma_ck.strip().upper(), nam, ma_ct) in existing_keys:
+                continue
             ma_nguon = f"{ma_ck}_{nam}_{ma_ct}"
             rec = final_map.get(ma_ct)
             if rec and rec.get("gia_tri_dong") is not None:
@@ -1018,6 +1899,245 @@ def xuat_ban_nhap_v2(
         writer.writerows(ng_rows)
 
     return so_lieu_draft, nguon_draft
+
+
+def xuat_bo_du_lieu_v3(
+    extraction_results: list[dict[str, Any]],
+    batch_audit: dict[str, Any],
+    *,
+    out_dir: Path = DEFAULT_V3_DIR,
+    v2_dir: Path = DEFAULT_V2_DIR,
+    danh_muc_path: Path = DEFAULT_DANH_MUC,
+    metrics: tuple[str, ...] = EXTENDED_METRICS_19,
+) -> dict[str, Any]:
+    """Xuất trọn bộ dữ liệu `data/v3/` (12 mã × 3 năm × 19 chỉ tiêu = 684 ô) kèm đối chiếu vàng `data/v2/so_lieu.csv`."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    so_path = out_dir / "so_lieu.csv"
+    ng_path = out_dir / "nguon.csv"
+    dm_path = out_dir / "danh_muc.csv"
+    flags_path = out_dir / "audit_flags.csv"
+    summary_path = out_dir / "vlm_extraction_summary.json"
+
+    # Đọc metadata từ data/v2/nguon.csv (chỉ đọc)
+    v2_meta = _load_v1_report_metadata(v2_dir / "nguon.csv")
+    # Đọc giá trị vàng data/v2/so_lieu.csv để đối chiếu chéo 96 ô lõi
+    v2_gold: dict[tuple[str, int, str], int] = {}
+    v2_so_path = v2_dir / "so_lieu.csv"
+    if v2_so_path.is_file():
+        with v2_so_path.open(encoding="utf-8-sig", newline="") as handle:
+            for row in csv.DictReader(handle):
+                if str(row.get("trang_thai") or "").strip() == "hop_le" and str(row.get("gia_tri_dong") or "").strip() != "":
+                    v2_gold[(str(row["ma_ck"]).strip().upper(), int(row["nam"]), str(row["chi_tieu"]).strip())] = int(
+                        round(float(row["gia_tri_dong"]))
+                    )
+
+    # Gom hard_fails theo (ma_ck, nam) từ batch_audit (gồm cả liên năm)
+    hard_fails_by_report: dict[tuple[str, int], list[dict[str, Any]]] = {}
+    for f in batch_audit.get("hard_fails") or []:
+        key = (str(f.get("ma_ck") or "").strip().upper(), int(f.get("nam") or 0))
+        hard_fails_by_report.setdefault(key, []).append(f)
+
+    so_rows: list[dict[str, Any]] = []
+    ng_rows: list[dict[str, Any]] = []
+    v2_matches = 0
+    v2_mismatches: list[dict[str, Any]] = []
+    populated_cells = 0
+    hop_le_cells = 0
+    missing_cells: list[str] = []
+    derived_reports: list[str] = []
+
+    ordered_results = sorted(extraction_results, key=lambda r: (str(r["ma_ck"]).upper(), int(r["nam"])))
+    for res in ordered_results:
+        ma_ck = str(res["ma_ck"]).strip().upper()
+        nam = int(res["nam"])
+        key = (ma_ck, nam)
+        meta = v2_meta.get(key, {})
+        std_pdf = str(res.get("standard_pdf_name") or f"{ma_ck}_{nam}_BCTC_HN_KT.pdf")
+        final_map = res.get("final") or {}
+        rep_hard_fails = hard_fails_by_report.get(key, [])
+        derived_note = str(res.get("derived_note") or "")
+        if res.get("derived_from_report"):
+            derived_reports.append(f"{ma_ck}_{nam}")
+
+        ten_tai_lieu = meta.get("ten_tai_lieu") or f"BCTC hợp nhất kiểm toán {nam} - {ma_ck}"
+        if res.get("derived_from_report"):
+            ten_tai_lieu = f"BCTC hợp nhất kiểm toán {nam} - {ma_ck} (cột so sánh từ {res['derived_from_report']})"
+
+        for ma_ct in metrics:
+            ma_nguon = f"{ma_ck}_{nam}_{ma_ct}"
+            rec = final_map.get(ma_ct)
+            if rec and rec.get("gia_tri_dong") is not None:
+                val = int(rec["gia_tri_dong"])
+                populated_cells += 1
+                is_clean = len(rep_hard_fails) == 0
+                if is_clean:
+                    hop_le_cells += 1
+                trang_thai = "hop_le" if is_clean else "can_kiem_tay"
+                ly_do = "" if is_clean else "; ".join(
+                    f"[{f.get('rule_id')}] {f.get('thong_diep')}" for f in rep_hard_fails[:5]
+                )
+                if derived_note and is_clean:
+                    ly_do = ""
+                so_rows.append(
+                    {
+                        "ma_ck": ma_ck,
+                        "nam": nam,
+                        "pham_vi": "hop_nhat",
+                        "chi_tieu": ma_ct,
+                        "gia_tri_goc": val,
+                        "don_vi_goc": "dong",
+                        "gia_tri_dong": val,
+                        "trang_thai": trang_thai,
+                        "ly_do_thieu": ly_do,
+                        "ma_nguon": ma_nguon,
+                        "ban_du_lieu": "v3",
+                    }
+                )
+                ng_rows.append(
+                    {
+                        "ma_nguon": ma_nguon,
+                        "ma_ck": ma_ck,
+                        "nam": nam,
+                        "chi_tieu": ma_ct,
+                        "ten_tai_lieu": ten_tai_lieu,
+                        "duong_dan": meta.get("duong_dan", ""),
+                        "tep_pdf_cuc_bo": std_pdf,
+                        "trang_pdf": rec.get("trang_pdf") or "",
+                        "ten_bang": rec.get("ten_bang") or METRIC_DISPLAY_INFO[ma_ct][0],
+                        "ten_dong": rec.get("ten_dong_goc") or METRIC_DISPLAY_INFO[ma_ct][1],
+                        "cot_nam": rec.get("cot_nam") or "Số cuối năm",
+                        "don_vi_goc": "dong",
+                        "ngay_cong_bo": meta.get("ngay_cong_bo", ""),
+                    }
+                )
+                gold_key = (ma_ck, nam, ma_ct)
+                if gold_key in v2_gold:
+                    gold_val = v2_gold[gold_key]
+                    if val == gold_val:
+                        v2_matches += 1
+                    else:
+                        v2_mismatches.append(
+                            {
+                                "ma_ck": ma_ck,
+                                "nam": nam,
+                                "chi_tieu": ma_ct,
+                                "v3_dong": val,
+                                "v2_gold_dong": gold_val,
+                                "delta_dong": val - gold_val,
+                            }
+                        )
+            else:
+                missing_cells.append(ma_nguon)
+                so_rows.append(
+                    {
+                        "ma_ck": ma_ck,
+                        "nam": nam,
+                        "pham_vi": "hop_nhat",
+                        "chi_tieu": ma_ct,
+                        "gia_tri_goc": "",
+                        "don_vi_goc": "dong",
+                        "gia_tri_dong": "",
+                        "trang_thai": "thieu_vlm",
+                        "ly_do_thieu": "VLM chưa đọc được chỉ tiêu này, cần kiểm tra trực tiếp trên PNG",
+                        "ma_nguon": ma_nguon,
+                        "ban_du_lieu": "v3",
+                    }
+                )
+                ng_rows.append(
+                    {
+                        "ma_nguon": ma_nguon,
+                        "ma_ck": ma_ck,
+                        "nam": nam,
+                        "chi_tieu": ma_ct,
+                        "ten_tai_lieu": ten_tai_lieu,
+                        "duong_dan": meta.get("duong_dan", ""),
+                        "tep_pdf_cuc_bo": std_pdf,
+                        "trang_pdf": "",
+                        "ten_bang": METRIC_DISPLAY_INFO[ma_ct][0],
+                        "ten_dong": METRIC_DISPLAY_INFO[ma_ct][1],
+                        "cot_nam": "Số cuối năm",
+                        "don_vi_goc": "dong",
+                        "ngay_cong_bo": meta.get("ngay_cong_bo", ""),
+                    }
+                )
+
+    so_fields = [
+        "ma_ck", "nam", "pham_vi", "chi_tieu", "gia_tri_goc", "don_vi_goc",
+        "gia_tri_dong", "trang_thai", "ly_do_thieu", "ma_nguon", "ban_du_lieu",
+    ]
+    ng_fields = [
+        "ma_nguon", "ma_ck", "nam", "chi_tieu", "ten_tai_lieu", "duong_dan",
+        "tep_pdf_cuc_bo", "trang_pdf", "ten_bang", "ten_dong", "cot_nam",
+        "don_vi_goc", "ngay_cong_bo",
+    ]
+    with so_path.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=so_fields)
+        writer.writeheader()
+        writer.writerows(so_rows)
+
+    with ng_path.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=ng_fields)
+        writer.writeheader()
+        writer.writerows(ng_rows)
+
+    # Xuất data/v3/danh_muc.csv (12 mã + 19 chỉ tiêu từ data/danh_muc.csv)
+    dm_fields = ["loai", "ma_chuan", "ten_hien_thi", "ten_goi_khac", "don_vi_chuan", "ghi_chu"]
+    dm_rows: list[dict[str, str]] = []
+    for ticker in ALL_12_TICKERS:
+        ten_ht, alias, ghi_chu = ALL_TICKER_METADATA[ticker]
+        dm_rows.append(
+            {
+                "loai": "cong_ty",
+                "ma_chuan": ticker,
+                "ten_hien_thi": ten_ht,
+                "ten_goi_khac": alias,
+                "don_vi_chuan": "dong",
+                "ghi_chu": ghi_chu,
+            }
+        )
+    if danh_muc_path.is_file():
+        with danh_muc_path.open(encoding="utf-8-sig", newline="") as handle:
+            for row in csv.DictReader(handle):
+                if str(row.get("loai") or "").strip() == "chi_tieu":
+                    dm_rows.append({k: str(row.get(k) or "") for k in dm_fields})
+    with dm_path.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=dm_fields)
+        writer.writeheader()
+        writer.writerows(dm_rows)
+
+    xuat_bao_cao_co_kiem_dinh(batch_audit, flags_path)
+
+    # Thống kê đối chiếu v2 gold (chỉ đếm các cặp có trong batch này)
+    present_keys = {(str(r["ma_ck"]).upper(), int(r["nam"])) for r in ordered_results}
+    v2_gold_checked = sum(1 for (m, y, c) in v2_gold if (m, y) in present_keys and c in metrics)
+    summary = {
+        "total_reports": len(ordered_results),
+        "derived_reports": derived_reports,
+        "skipped_separate_reports": {f"{m}_{y}": msg for (m, y), msg in SKIPPED_SEPARATE_REPORTS.items()},
+        "expected_cells": len(ordered_results) * len(metrics),
+        "populated_cells": populated_cells,
+        "hop_le_cells": hop_le_cells,
+        "missing_cells_count": len(missing_cells),
+        "missing_cells": missing_cells[:50],
+        "hard_fails_count": len(batch_audit.get("hard_fails") or []),
+        "restatement_flags_count": len(batch_audit.get("restatement_flags") or []),
+        "soft_warnings_count": len(batch_audit.get("soft_warnings") or []),
+        "rounding_notes_count": len(batch_audit.get("rounding_notes") or []),
+        "v2_gold_checked": v2_gold_checked,
+        "v2_gold_exact_matches": v2_matches,
+        "v2_gold_mismatches_count": len(v2_mismatches),
+        "v2_gold_mismatches": v2_mismatches,
+        "usage_totals": get_usage_totals(),
+    }
+    summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {
+        "so_lieu_path": so_path,
+        "nguon_path": ng_path,
+        "danh_muc_path": dm_path,
+        "flags_path": flags_path,
+        "summary_path": summary_path,
+        "summary": summary,
+    }
 
 
 def cham_ablation_vlm(
@@ -1171,21 +2291,43 @@ def main() -> None:
     parser.add_argument("--extract", action="store_true", help="Render PNG + gọi VLM trích xuất & xuất log + data/v2/*_draft.csv.")
     parser.add_argument("--skip-draft-csv", action="store_true", help="Khi chạy --extract, chỉ ghi log runs JSON để chấm Ablation mà không ghi đè data/v2/*_draft.csv.")
     parser.add_argument("--eval-ablation", action="store_true", help="Chấm Ablation Zero-shot vs Constraint Re-prompt xuất data/vlm_extraction_eval.csv.")
+    parser.add_argument("--full-tt200", action="store_true", help="Chạy pipeline kiểm định TT200 5 tầng (đọc cả 2 cột + targeted re-prompt + lazy VCSH).")
+    parser.add_argument("--benchmark-rules", action="store_true", help="Chạy thí nghiệm tiêm 10 lỗi VLM offline so sánh 3 luật cũ vs TT200 5 tầng.")
     parser.add_argument("--include-v1", action="store_true", help="Trích thêm cả 4 chỉ tiêu BCKQKD/BCLCTT (tổng 96 ô) để đối chiếu.")
     parser.add_argument("--dpi", type=int, default=200, help="Độ phân giải render PNG (mặc định: 200).")
     parser.add_argument("--model", default=default_model, help=f"Tên model VLM (mặc định: {default_model}).")
     parser.add_argument("--base-url", default=default_base_url, help="Base URL OpenAI-compatible (bỏ trống để dùng Google Gemini SDK).")
     parser.add_argument("--tickers", nargs="*", help="Lọc chạy thử theo mã (vd: --tickers MWG DGW).")
+    parser.add_argument("--all-pdfs", action="store_true", help="Dùng toàn bộ 35 PDF hợp nhất (12 mã trong BCTC_REPORTS + EXTENDED_BCTC_REPORTS; bỏ qua BCTC riêng).")
+    parser.add_argument("--out-v3", action="store_true", help="Xuất trọn bộ data/v3/ (so_lieu.csv, nguon.csv, danh_muc.csv, audit_flags.csv, vlm_extraction_summary.json).")
+    parser.add_argument("--resume", action="store_true", help="Bật cache theo từng báo cáo tại data/tmp_pages/tt200_cache/ để không gọi lại API cho PDF đã trích.")
+    parser.add_argument("--workers", type=int, default=1, help="Số luồng gọi VLM song song (mặc định: 1).")
     parser.add_argument("--no-embeddings", action="store_true", help="Tắt multilingual-e5-small khi đối chiếu tên dòng.")
     args = parser.parse_args()
+
+    if args.benchmark_rules:
+        bench = chay_kiem_thu_tiem_loi()
+        print(
+            f"=== SO SANH PHAT HIEN LOI (SYNTHETIC FAULT INJECTION, {bench['tong_kich_ban']} KICH BAN) ==="
+        )
+        print(f"Bo 3 luat cu     : {bench['bo_3_luat_cu_bat']}/{bench['tong_kich_ban']} ({bench['bo_3_luat_cu_pct']:.2f}%)")
+        print(f"Bo TT200 5 tang  : {bench['tt200_5_tang_bat']}/{bench['tong_kich_ban']} ({bench['tt200_5_tang_pct']:.2f}%)")
+        print("-" * 100)
+        for s in bench["chi_tiet"]:
+            old_tag = "BAT " if s["bo_3_luat_cu_bat"] else "LOT "
+            new_tag = "BAT " if s["tt200_5_tang_bat"] else "LOT "
+            rules = ", ".join(s["rule_ids_phat_hien"])
+            print(f"[{s['id']}] cu={old_tag} | tt200={new_tag} | {s['kich_ban_loi']} -> {rules}")
+        return
 
     if args.check_api:
         info = kiem_tra_ket_noi_api(model_name=args.model, base_url=args.base_url or None)
         print(json.dumps(info, ensure_ascii=False, indent=2))
         return
 
+    report_pool = discover_all_pdf_reports() if (args.all_pdfs or args.out_v3) else list(BCTC_REPORTS)
     selected_reports = [
-        r for r in BCTC_REPORTS
+        r for r in report_pool
         if not args.tickers or r.ma_ck in {t.upper() for t in args.tickers}
     ]
 
@@ -1193,11 +2335,89 @@ def main() -> None:
         total_pngs = 0
         for spec in selected_reports:
             pdf_path = resolve_pdf_path(spec)
-            pages = list(spec.cdkt_pages) + (list(spec.kqkd_pages) + list(spec.lctt_pages) if args.include_v1 else [])
+            pages = list(spec.cdkt_pages) + (list(spec.kqkd_pages) + list(spec.lctt_pages) if (args.include_v1 or args.full_tt200) else [])
             rendered = render_pdf_pages(pdf_path, pages, DEFAULT_TMP_PAGES_DIR, f"{spec.ma_ck}_{spec.nam}", dpi=args.dpi)
             total_pngs += len(rendered)
             print(f"[OK] {spec.ma_ck} {spec.nam}: rendered {len(rendered)} trang -> {DEFAULT_TMP_PAGES_DIR}")
         print(f"Hoàn tất render {total_pngs} ảnh PNG.")
+        return
+
+    if args.full_tt200:
+        reset_usage_totals()
+        cache_dir = DEFAULT_TT200_CACHE_DIR if args.resume else None
+        pages_by_key: dict[tuple[str, int], list[tuple[int, Path]]] = {}
+        for spec in selected_reports:
+            key = (spec.ma_ck, spec.nam)
+            # Bỏ qua render nếu báo cáo đã có trong cache và không cần render ngay
+            if cache_dir is not None and (cache_dir / f"{spec.ma_ck}_{spec.nam}.json").is_file():
+                existing_pngs = [
+                    (p, DEFAULT_TMP_PAGES_DIR / f"{spec.ma_ck}_{spec.nam}_p{p:02d}.png")
+                    for p in (*spec.cdkt_pages, *spec.kqkd_pages, *spec.lctt_pages)
+                ]
+                pages_by_key[key] = [(p, path) for p, path in existing_pngs if path.is_file()]
+                continue
+            pdf_path = resolve_pdf_path(spec)
+            pages = list(spec.cdkt_pages) + list(spec.kqkd_pages) + list(spec.lctt_pages)
+            pages_by_key[key] = render_pdf_pages(
+                pdf_path, pages, DEFAULT_TMP_PAGES_DIR, f"{spec.ma_ck}_{spec.nam}", dpi=args.dpi
+            )
+
+        print_lock = threading.Lock()
+
+        def _log_done(res: dict[str, Any], from_cache: bool) -> None:
+            tag = "CACHE" if from_cache else "LIVE "
+            aud = res.get("audit") or {}
+            hf = len(aud.get("hard_fails") or [])
+            cm = len(res.get("final") or {})
+            with print_lock:
+                print(
+                    f"[{tag}] {res['ma_ck']} {res['nam']}: metrics={cm}/19 | "
+                    f"hard_fails={hf} | reprompts={res.get('reprompt_rounds', 0)} | "
+                    f"usage={get_usage_totals()}",
+                    flush=True,
+                )
+
+        batch_out = extract_batch_tt200(
+            specs=selected_reports,
+            pages_by_key=pages_by_key,
+            model_name=args.model,
+            base_url=args.base_url or None,
+            cache_dir=cache_dir,
+            max_workers=max(1, int(args.workers)),
+            on_report_done=_log_done,
+        )
+
+        # Tự động tổng hợp FPT 2024 từ cột so sánh năm trước của FPT 2025 (vì FPT_2024 PDF là BCTC riêng)
+        results_by_key = {(str(r["ma_ck"]).upper(), int(r["nam"])): r for r in batch_out["results"]}
+        if ("FPT", 2025) in results_by_key and ("FPT", 2024) not in results_by_key:
+            fpt_2024_res = _derive_year_from_next_year_comparative(results_by_key[("FPT", 2025)], target_year=2024)
+            results_by_key[("FPT", 2024)] = fpt_2024_res
+            ordered_reports = [results_by_key[k]["report"] for k in sorted(results_by_key.keys())]
+            batch_out["results"] = [results_by_key[k] for k in sorted(results_by_key.keys())]
+            batch_out["batch_audit"] = kiem_dinh_bo_bctc(ordered_reports)
+            print(
+                f"[DERIV] FPT 2024 từ FPT 2025 comparative: metrics={len(fpt_2024_res['final'])}/19 | "
+                f"hard_fails={len(fpt_2024_res['audit']['hard_fails'])}",
+                flush=True,
+            )
+
+        DEFAULT_FULL_EXTRACTED_JSON.parent.mkdir(parents=True, exist_ok=True)
+        DEFAULT_FULL_EXTRACTED_JSON.write_text(
+            json.dumps(batch_out, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        print(f"[DONE] Đã lưu kết quả TT200 tại {DEFAULT_FULL_EXTRACTED_JSON}")
+        print(f"[USAGE] {json.dumps(get_usage_totals(), ensure_ascii=False)}")
+        if args.out_v3:
+            v3_out = xuat_bo_du_lieu_v3(batch_out["results"], batch_out["batch_audit"])
+            print(f"[DONE] Đã xuất data/v3/ tại {v3_out['so_lieu_path']}")
+            print(f"[V3 SUMMARY] {json.dumps(v3_out['summary'], ensure_ascii=False)}")
+        else:
+            flags_path = xuat_bao_cao_co_kiem_dinh(batch_out["batch_audit"])
+            print(f"[DONE] Đã xuất cờ kiểm định tại {flags_path}")
+            if not args.skip_draft_csv:
+                so_path, ng_path = xuat_ban_nhap_v2(batch_out["results"])
+                print(f"[DONE] Đã xuất bản nháp giao Hưng: {so_path} và {ng_path}")
         return
 
     if args.extract:

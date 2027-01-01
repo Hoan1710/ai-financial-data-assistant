@@ -185,8 +185,16 @@ class TestEvalAndDataIntegrity(unittest.TestCase):
 
         pdf_dir = ROOT_DIR / "data" / "BCTC_raw_pdf"
         pdfs = sorted(pdf_dir.glob("*.pdf"))
-        self.assertEqual(len(pdfs), 12)
+        self.assertGreaterEqual(len(pdfs), 12)
         self.assertFalse(any(p.name.lower().endswith(".pdf.pdf") for p in pdfs))
+        pdf_pattern = re.compile(r"^[A-Z0-9]{2,5}_\d{4}_BCTC_HN_KT\.pdf$")
+        for p in pdfs:
+            self.assertRegex(p.name, pdf_pattern, f"Tên tệp PDF chưa chuẩn hóa: {p.name}")
+        pdf_names = {p.name for p in pdfs}
+        for core_ma in ("MWG", "FRT", "PNJ", "DGW"):
+            for core_nam in (2023, 2024, 2025):
+                expected = f"{core_ma}_{core_nam}_BCTC_HN_KT.pdf"
+                self.assertIn(expected, pdf_names, f"Thiếu PDF cốt lõi v2: {expected}")
 
         log_text = (ROOT_DIR / "data" / "lich_su_cap_nhat.md").read_text(encoding="utf-8")
         for rel in (

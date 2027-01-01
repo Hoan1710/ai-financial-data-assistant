@@ -11,3 +11,14 @@ chi_tieu,tong_tai_san,Tổng tài sản,Tổng cộng tài sản; Tổng tài s�
 chi_tieu,no_phai_tra,Nợ phải trả,Tổng nợ; Nợ phải trả; Total Liabilities,dong,CĐKT hợp nhất - Mã số 300
 chi_tieu,von_chu_so_huu,Vốn chủ sở hữu,VCSH; Vốn chủ; Equity; Total Equity,dong,CĐKT hợp nhất - Mã số 400
 chi_tieu,hang_ton_kho,Hàng tồn kho,Tồn kho; Hàng tồn kho thuần; Inventory,dong,CĐKT hợp nhất - Mã số 140
+chi_tieu,tai_san_ngan_han,Tài sản ngắn hạn,TSNH; Tài sản lưu động; Tài sản ngắn hạn; Current Assets; Short-term Assets,dong,CĐKT hợp nhất - Mã số 100
+chi_tieu,tien_va_tuong_duong_tien,Tiền và các khoản tương đương tiền,Tiền và tương đương tiền; Tiền mặt và tương đương tiền; Tiền mặt; Cash; Cash and Cash Equivalents,dong,CĐKT hợp nhất - Mã số 110
+chi_tieu,dau_tu_tc_ngan_han,Đầu tư tài chính ngắn hạn,ĐTTC ngắn hạn; Đầu tư ngắn hạn; Tiền gửi có kỳ hạn ngắn hạn; Short-term Financial Investments; Short-term Investments,dong,CĐKT hợp nhất - Mã số 120
+chi_tieu,no_ngan_han,Nợ ngắn hạn,NNH; Nợ phải trả ngắn hạn; Current Liabilities; Short-term Liabilities,dong,CĐKT hợp nhất - Mã số 310
+chi_tieu,vay_ngan_han,Vay và nợ thuê tài chính ngắn hạn,Vay ngắn hạn; Nợ vay ngắn hạn; Vay nợ ngắn hạn; Short-term Debt; Short-term Borrowings,dong,CĐKT hợp nhất - Mã số 320 (0 hợp lệ nếu không có vay ngắn hạn)
+chi_tieu,vay_dai_han,Vay và nợ thuê tài chính dài hạn,Vay dài hạn; Nợ vay dài hạn; Vay nợ dài hạn; Long-term Debt; Long-term Borrowings,dong,CĐKT hợp nhất - Mã số 338 (0 hợp lệ nếu không có vay dài hạn)
+chi_tieu,gia_von_hang_ban,Giá vốn hàng bán,Giá vốn; GVHB; Giá vốn hàng bán và dịch vụ cung cấp; COGS; Cost of Goods Sold; Cost of Sales,dong,BCKQKD hợp nhất - Mã số 11 (chuẩn hóa không âm >= 0)
+chi_tieu,chi_phi_lai_vay,Chi phí lãi vay,Lãi vay; Chi phí lãi vay; Interest Expense; Interest Expenses,dong,"BCKQKD hợp nhất - Mã số 23 (chi tiết trong Mã 22, chuẩn hóa không âm >= 0, không cộng trùng KQKD 30)"
+chi_tieu,loi_nhuan_truoc_thue,Lợi nhuận trước thuế,LNTT; Tổng lợi nhuận kế toán trước thuế; Lợi nhuận kế toán trước thuế; EBT; PBT; Profit Before Tax,dong,BCKQKD hợp nhất - Mã số 50 (giữ nguyên dấu thực tế)
+chi_tieu,khau_hao_tscd,Khấu hao TSCĐ và BĐSĐT,Khấu hao; Khấu hao TSCĐ; Khấu hao tài sản cố định; D&A; Depreciation; Depreciation and Amortization,dong,BCLCTT hợp nhất - Mã số 02 (chuẩn hóa không âm >= 0)
+chi_tieu,mua_sam_tscd,Tiền chi mua sắm và xây dựng TSCĐ,Mua sắm TSCĐ; Chi mua sắm TSCĐ; CapEx; Capital Expenditure; Capital Expenditures,dong,BCLCTT hợp nhất - Mã số 21 (giữ nguyên dấu âm dòng tiền chi ra <= 0; FCF = tien_thuan_hdkd + mua_sam_tscd)

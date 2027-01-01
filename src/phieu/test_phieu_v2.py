@@ -253,5 +253,108 @@ class TestCauChotGroundedNLG(unittest.TestCase):
         self.assertIn("52,89%", html)
 
 
+class TestAutoChartSVGUpgradeE(unittest.TestCase):
+    def test_four_chart_types_scalar_none_and_xss_escape(self):
+        from .tao_bieu_do_dong import ve_bieu_do_svg
+
+        # 1. Scalar lookup -> None
+        scalar = {
+            "trang_thai": "tra_loi",
+            "yeu_cau": {"don_vi_hien_thi": "ty_dong"},
+            "bang": [{"ma": "DGW", "nam": 2025, "gia_tri_dong": 554_897_159_618}],
+        }
+        self.assertIsNone(ve_bieu_do_svg(scalar))
+
+        # 2. Stacked Bar 100% (Nợ phải trả + VCSH)
+        stacked = {
+            "trang_thai": "tra_loi",
+            "yeu_cau": {"don_vi_hien_thi": "ty_dong"},
+            "bang": [
+                {"ma": "MWG", "nam": 2025, "no_phai_tra_dong": 40_000_000_000_000, "von_chu_so_huu_dong": 30_000_000_000_000},
+                {"ma": "PNJ", "nam": 2025, "no_phai_tra_dong": 7_000_000_000_000, "von_chu_so_huu_dong": 13_000_000_000_000},
+            ],
+        }
+        c_stk = ve_bieu_do_svg(stacked)
+        self.assertIsNotNone(c_stk)
+        self.assertEqual(c_stk["loai"], "stacked_bar_100")
+        self.assertIn("<svg", c_stk["svg"])
+
+        # 3. Line Multi (nhiều năm)
+        line = {
+            "trang_thai": "tra_loi",
+            "yeu_cau": {"don_vi_hien_thi": "ty_dong"},
+            "bang": [
+                {"ma": "MWG", "nam": 2023, "doanh_thu_thuan_dong": 118_000_000_000_000},
+                {"ma": "MWG", "nam": 2024, "doanh_thu_thuan_dong": 134_000_000_000_000},
+                {"ma": "MWG", "nam": 2025, "doanh_thu_thuan_dong": 156_000_000_000_000},
+            ],
+        }
+        c_ln = ve_bieu_do_svg(line)
+        self.assertIsNotNone(c_ln)
+        self.assertEqual(c_ln["loai"], "line_multi")
+        self.assertIn("<path", c_ln["svg"])
+
+        # 4. Scatter Quadrant (>= 3 mã, 2 cột khác thang đo)
+        scatter = {
+            "trang_thai": "tra_loi",
+            "yeu_cau": {"don_vi_hien_thi": "ty_dong"},
+            "bang": [
+                {"ma": "MWG", "nam": 2025, "roe_pct": 21.0, "no_tren_vcsh_lan": 1.2},
+                {"ma": "FRT", "nam": 2025, "roe_pct": 18.0, "no_tren_vcsh_lan": 5.5},
+                {"ma": "PNJ", "nam": 2025, "roe_pct": 22.0, "no_tren_vcsh_lan": 0.5},
+            ],
+        }
+        c_sc = ve_bieu_do_svg(scatter)
+        self.assertIsNotNone(c_sc)
+        self.assertEqual(c_sc["loai"], "scatter_quadrant")
+        self.assertIn("<circle", c_sc["svg"])
+
+        # 5. Grouped Bar + XSS escaping + negative value
+        bar = {
+            "trang_thai": "tra_loi",
+            "yeu_cau": {"don_vi_hien_thi": "ty_dong"},
+            "bang": [
+                {"ma": "<script>", "nam": 2025, "tien_thuan_hdkd_dong": -42_000_000_000},
+                {"ma": "MWG", "nam": 2025, "tien_thuan_hdkd_dong": 8_000_000_000_000},
+            ],
+        }
+        c_bar = ve_bieu_do_svg(bar)
+        self.assertIsNotNone(c_bar)
+        self.assertEqual(c_bar["loai"], "bar_grouped")
+        self.assertNotIn("<script>", c_bar["svg"].lower())
+        self.assertIn("&lt;SCRIPT&gt;", c_bar["svg"])
+
+    def test_html_sheet_embeds_svg_and_verifier_accepts_subtables(self):
+        kq = {
+            "trang_thai": "tra_loi",
+            "thong_bao": "Đã thực thi 2 ý phân tích.",
+            "yeu_cau": {"phep_tinh": "da_y", "don_vi_hien_thi": "ty_dong"},
+            "ban_du_lieu": "v2",
+            "thoi_diem_utc": "2026-12-31T00:00:00+00:00",
+            "bang": [
+                {"ma": "MWG", "nam": 2025, "doanh_thu_thuan_dong": 156_000_000_000_000},
+                {"ma": "PNJ", "nam": 2025, "doanh_thu_thuan_dong": 35_000_000_000_000},
+            ],
+            "cac_bang_phu": [
+                {"tieu_de": "Ý 1", "cau_hoi": "Q1", "bang": [{"ma": "MWG", "nam": 2025, "doanh_thu_thuan_dong": 156_000_000_000_000}]},
+                {"tieu_de": "Ý 2", "cau_hoi": "Q2", "bang": [{"ma": "DGW", "nam": 2025, "loi_nhuan_sau_thue_dong": 554_897_159_618}]},
+            ],
+            "cac_ma_da_kiem": ["MWG", "PNJ", "DGW"],
+            "thieu_du_lieu": [],
+            "khong_du_dieu_kien": [],
+            "do_phu": {"du": 3, "tong": 3},
+            "so_lieu_da_dung": [],
+            "nguon": [],
+            "buoc_tinh": [],
+            "don_vi": {"tien": "VND", "ty_le": "phan_tram", "chenh_ty_le": "diem_phan_tram"},
+        }
+        html = tao_html(kq, "Phân tích đa ý MWG, PNJ và DGW")
+        self.assertIn("<svg", html)
+        self.assertIn("bieu-do-box", html)
+        self.assertIn("bang-phu-box", html)
+        check = verify_commentary_numbers(["DGW đạt 554,90 tỷ đồng."], kq)
+        self.assertTrue(check["hop_le"], check)
+
+
 if __name__ == "__main__":
     unittest.main()

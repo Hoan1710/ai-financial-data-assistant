@@ -22,6 +22,17 @@ TEN_CHI_TIEU = {
     "no_phai_tra": "Nợ phải trả",
     "von_chu_so_huu": "Vốn chủ sở hữu",
     "hang_ton_kho": "Hàng tồn kho",
+    "tai_san_ngan_han": "Tài sản ngắn hạn",
+    "tien_va_tuong_duong_tien": "Tiền và các khoản tương đương tiền",
+    "dau_tu_tc_ngan_han": "Đầu tư tài chính ngắn hạn",
+    "no_ngan_han": "Nợ ngắn hạn",
+    "vay_ngan_han": "Vay và nợ thuê tài chính ngắn hạn",
+    "vay_dai_han": "Vay và nợ thuê tài chính dài hạn",
+    "gia_von_hang_ban": "Giá vốn hàng bán",
+    "chi_phi_lai_vay": "Chi phí lãi vay",
+    "loi_nhuan_truoc_thue": "Lợi nhuận trước thuế",
+    "khau_hao_tscd": "Khấu hao TSCĐ và BĐSĐT",
+    "mua_sam_tscd": "Tiền chi mua sắm và xây dựng TSCĐ",
 }
 
 NHAN_COT_NHAN_XET = {
@@ -60,6 +71,34 @@ NHAN_COT_NHAN_XET = {
     "loi_nhuan_sau_thue_dong": "Lợi nhuận sau thuế",
     "tien_thuan_hdkd_dong": "Tiền thuần từ HĐKD",
     "tien_kinh_doanh_dong": "Tiền thuần từ HĐKD",
+    "tai_san_ngan_han_dong": "Tài sản ngắn hạn",
+    "tien_va_tuong_duong_tien_dong": "Tiền và tương đương tiền",
+    "dau_tu_tc_ngan_han_dong": "Đầu tư tài chính ngắn hạn",
+    "no_ngan_han_dong": "Nợ ngắn hạn",
+    "vay_ngan_han_dong": "Vay ngắn hạn",
+    "vay_dai_han_dong": "Vay dài hạn",
+    "gia_von_hang_ban_dong": "Giá vốn hàng bán",
+    "chi_phi_lai_vay_dong": "Chi phí lãi vay",
+    "loi_nhuan_truoc_thue_dong": "Lợi nhuận trước thuế",
+    "khau_hao_tscd_dong": "Khấu hao TSCĐ",
+    "mua_sam_tscd_dong": "Mua sắm TSCĐ (CapEx)",
+    "thanh_toan_hien_hanh_lan": "hệ số thanh toán hiện hành",
+    "thanh_toan_nhanh_lan": "hệ số thanh toán nhanh",
+    "thanh_toan_tien_mat_lan": "hệ số thanh toán tiền mặt",
+    "von_luu_dong_rong_dong": "vốn lưu động ròng",
+    "vong_quay_ton_kho_lan": "vòng quay hàng tồn kho",
+    "so_ngay_ton_kho": "số ngày tồn kho (DIO)",
+    "tong_no_vay_dong": "tổng nợ vay",
+    "no_vay_tren_vcsh_lan": "tỷ lệ Nợ vay/VCSH",
+    "no_vay_rong_dong": "nợ vay ròng",
+    "ebit_dong": "EBIT",
+    "ebitda_dong": "EBITDA",
+    "bien_ebitda_pct": "biên EBITDA",
+    "kha_nang_tra_lai_lan": "khả năng trả lãi (ICR)",
+    "no_vay_tren_ebitda_lan": "Nợ vay/EBITDA",
+    "dong_tien_tu_do_dong": "dòng tiền tự do (FCF)",
+    "bien_fcf_pct": "biên FCF",
+    "thue_suat_hieu_dung_pct": "thuế suất hiệu dụng",
 }
 
 DON_VI_CHIA = {
@@ -151,6 +190,12 @@ def _thu_thap_so_hop_le(ket_qua: dict[str, Any]) -> list[float]:
         if isinstance(dong, dict):
             for v in dong.values():
                 them(v)
+    for bang_phu in ket_qua.get("cac_bang_phu") or []:
+        if isinstance(bang_phu, dict):
+            for dong in bang_phu.get("bang") or []:
+                if isinstance(dong, dict):
+                    for v in dong.values():
+                        them(v)
     for dong in ket_qua.get("so_lieu_da_dung") or []:
         if isinstance(dong, dict):
             for v in dong.values():

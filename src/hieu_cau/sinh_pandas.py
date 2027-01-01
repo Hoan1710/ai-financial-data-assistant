@@ -193,12 +193,24 @@ FEW_SHOT_M3: tuple[dict[str, str], ...] = (
 )
 
 
+def _xoa_khoi_think(raw_text: str) -> str:
+    """Loại bỏ khối suy luận `<think>...</think>` của Qwen3.5 trước khi parse JSON/text."""
+    if not isinstance(raw_text, str):
+        return ""
+    cleaned = re.sub(r"<think>[\s\S]*?</think>", "", raw_text, flags=re.IGNORECASE)
+    cleaned = re.sub(r"<think>[\s\S]*$", "", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"</think>", "", cleaned, flags=re.IGNORECASE)
+    return cleaned.strip()
+
+
 def _trich_json(raw_text: str) -> dict[str, Any]:
-    """Dọn thẻ markdown và trích xuất đối tượng JSON đầu tiên cân bằng ngoặc."""
+    """Dọn thẻ `<think>`/markdown và trích xuất đối tượng JSON đầu tiên cân bằng ngoặc."""
     if not isinstance(raw_text, str) or not raw_text.strip():
         raise ValueError("Đầu ra mô hình rỗng, không có JSON để phân tích.")
 
-    text = raw_text.strip()
+    text = _xoa_khoi_think(raw_text)
+    if not text:
+        raise ValueError("Đầu ra mô hình rỗng sau khi bỏ thẻ <think>.")
     # Thử parse trực tiếp trước khi dò ngoặc.
     try:
         parsed = json.loads(text)
@@ -381,17 +393,21 @@ def goi_ollama_chat(
     model: str | None = None,
     host: str | None = None,
     timeout: float = 120.0,
+    response_format: str | None = "json",
+    think: bool = False,
 ) -> str:
-    """Gọi Ollama HTTP API với `temperature=0`, `seed=42`, `format='json'`."""
+    """Gọi Ollama HTTP API với `temperature=0`, `seed=42`, `think=False` (tắt CoT Qwen3.5)."""
     base = _chuan_hoa_ollama_host(host)
     model_name = model or os.getenv("VNFIN_OLLAMA_MODEL") or OLLAMA_MODEL_MAC_DINH
-    payload = {
+    payload: dict[str, Any] = {
         "model": model_name,
         "stream": False,
-        "format": "json",
+        "think": bool(think),
         "options": {"temperature": 0, "seed": 42, "top_p": 1},
         "messages": messages,
     }
+    if response_format:
+        payload["format"] = response_format
     with requests.Session() as sess:
         if _la_loopback(base):
             sess.trust_env = False
@@ -629,17 +645,31 @@ def sinh_pandas_llm_api(
     )
 
 
-_CO_NAM_RE = re.compile(r"\b(?:2023|2024|2025)\b")
-_CO_MA_HOAC_TAP_RE = re.compile(
-    r"\b(?:mwg|frt|pnj|dgw|the gioi di dong|fpt retail|digiworld|top\s*\d|4 ma|cac ma|ma nao|cong ty nao|doanh nghiep nao|nhung ma nao)\b",
+_CO_NAM_RE = re.compile(r"\b(?:19|20)\d{2}\b")
+_CO_TAP_MA_RE = re.compile(
+    r"\b(?:top\s*\d|\d+\s*ma|cac ma|tat ca|toan bo|danh muc|ma nao|cong ty nao|doanh nghiep nao|nhung ma nao)\b",
     re.IGNORECASE,
 )
+
+
+def _co_ma_hoac_tap(norm_text: str, ma_hop_le: list[str] | tuple[str, ...] | None = None) -> bool:
+    if _CO_TAP_MA_RE.search(norm_text):
+        return True
+    from .doc_cau_hoi import CONG_TY_TEN_GOI_KHAC, MA_MAC_DINH
+
+    valid = {str(m).strip().upper() for m in (ma_hop_le or MA_MAC_DINH) if str(m).strip()}
+    for code in sorted(valid):
+        phrases = (code.lower(),) + tuple(CONG_TY_TEN_GOI_KHAC.get(code, ()))
+        if any(re.search(r"\b" + re.escape(p) + r"\b", norm_text) for p in phrases):
+            return True
+    return False
 
 
 def _du_thong_tin_chong_hoi_lai_nham(
     cau_hoi: str,
     ma_dang_chon: list[str] | None,
     schema_hint: list[str] | None,
+    ma_hop_le: list[str] | tuple[str, ...] | None = None,
 ) -> bool:
     if not schema_hint:
         return False
@@ -647,13 +677,13 @@ def _du_thong_tin_chong_hoi_lai_nham(
         return False
     if ma_dang_chon:
         return True
-    # Chuan hoa bo dau nhe de bat ca "cong ty nao", "4 ma"
     import unicodedata
+
     norm = "".join(
         c for c in unicodedata.normalize("NFD", cau_hoi.lower().replace("đ", "d"))
         if not unicodedata.combining(c)
     )
-    return bool(_CO_MA_HOAC_TAP_RE.search(norm))
+    return _co_ma_hoac_tap(norm, ma_hop_le=ma_hop_le)
 
 
 def sinh_pandas_qlora_local(

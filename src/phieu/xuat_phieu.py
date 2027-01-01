@@ -21,6 +21,7 @@ from .loi_nhan_xet import (
     tao_nhan_xet,
     verify_commentary_numbers,
 )
+from .tao_bieu_do_dong import ve_bieu_do_svg
 
 
 NHAN_CO_BAN = {
@@ -41,6 +42,23 @@ NHAN_CO_BAN = {
     "no_phai_tra_dong": "Nợ phải trả",
     "von_chu_so_huu_dong": "Vốn chủ sở hữu",
     "hang_ton_kho_dong": "Hàng tồn kho",
+    "tai_san_ngan_han_dong": "Tài sản ngắn hạn",
+    "tien_va_tuong_duong_tien_dong": "Tiền và tương đương tiền",
+    "dau_tu_tc_ngan_han_dong": "Đầu tư tài chính ngắn hạn",
+    "no_ngan_han_dong": "Nợ ngắn hạn",
+    "vay_ngan_han_dong": "Vay ngắn hạn",
+    "vay_dai_han_dong": "Vay dài hạn",
+    "gia_von_hang_ban_dong": "Giá vốn hàng bán",
+    "chi_phi_lai_vay_dong": "Chi phí lãi vay",
+    "loi_nhuan_truoc_thue_dong": "Lợi nhuận trước thuế",
+    "khau_hao_tscd_dong": "Khấu hao TSCĐ",
+    "mua_sam_tscd_dong": "Mua sắm TSCĐ (CapEx)",
+    "von_luu_dong_rong_dong": "Vốn lưu động ròng",
+    "tong_no_vay_dong": "Tổng nợ vay",
+    "no_vay_rong_dong": "Nợ vay ròng",
+    "ebit_dong": "EBIT",
+    "ebitda_dong": "EBITDA",
+    "dong_tien_tu_do_dong": "Dòng tiền tự do (FCF)",
     "bien_goc_pct": "Tỷ lệ lãi gộp gốc (%)",
     "bien_sau_pct": "Tỷ lệ lãi gộp sau (%)",
     "chenh_bien_diem_pct": "Chênh tỷ lệ (đpt)",
@@ -50,7 +68,18 @@ NHAN_CO_BAN = {
     "bien_lai_gop_pct": "Biên lãi gộp (%)",
     "bien_lnst_pct": "Biên LNST (%)",
     "bien_rong_pct": "Biên lợi nhuận ròng (%)",
+    "bien_ebitda_pct": "Biên EBITDA (%)",
+    "bien_fcf_pct": "Biên FCF (%)",
+    "thue_suat_hieu_dung_pct": "Thuế suất hiệu dụng (%)",
     "no_tren_vcsh_lan": "Nợ / VCSH (lần)",
+    "no_vay_tren_vcsh_lan": "Nợ vay / VCSH (lần)",
+    "thanh_toan_hien_hanh_lan": "Thanh toán hiện hành (lần)",
+    "thanh_toan_nhanh_lan": "Thanh toán nhanh (lần)",
+    "thanh_toan_tien_mat_lan": "Thanh toán tiền mặt (lần)",
+    "vong_quay_ton_kho_lan": "Vòng quay HTK (lần)",
+    "so_ngay_ton_kho": "Số ngày tồn kho (ngày)",
+    "kha_nang_tra_lai_lan": "Khả năng trả lãi ICR (lần)",
+    "no_vay_tren_ebitda_lan": "Nợ vay / EBITDA (lần)",
     "cfo_tren_lnst_lan": "CFO / LNST (lần)",
     "ton_kho_tren_tts_pct": "Hàng tồn kho / Tổng tài sản (%)",
     "ghi_chu": "Ghi chú",
@@ -262,6 +291,45 @@ def tao_html(ket_qua, cau_hoi="", *, luc_xuat=None):
     )
     phu = k.get("do_phu", {})
     mau = Template(Path(__file__).with_name("mau_phieu.html").read_text(encoding="utf-8"))
+    bang_chinh_html = _bang([_nhan_cot(c, don_vi) for c in nhan], dong)
+    cac_bang_phu = k.get("cac_bang_phu") or []
+    if cac_bang_phu:
+        phu_html_parts = []
+        for bp in cac_bang_phu:
+            if not isinstance(bp, dict):
+                continue
+            bp_rows = [r for r in (bp.get("bang") or []) if isinstance(r, dict)]
+            bp_title = _e(bp.get("tieu_de") or "Bảng phụ")
+            bp_q = _e(bp.get("cau_hoi_viet_lai") or bp.get("cau_hoi") or "")
+            if bp_rows:
+                bp_cols = list(bp_rows[0].keys())
+                bp_body = [
+                    [
+                        ('<span style="white-space:nowrap">' + _e(_dinh_dang_o_bang(c, r.get(c), don_vi)) + "</span>")
+                        if isinstance(r.get(c), (int, float))
+                        else _e(_dinh_dang_o_bang(c, r.get(c), don_vi))
+                        for c in bp_cols
+                    ]
+                    for r in bp_rows
+                ]
+                bp_tbl = _bang([_nhan_cot(c, don_vi) for c in bp_cols], bp_body)
+            else:
+                bp_tbl = f"<p>{_e(bp.get('thong_bao') or 'Không có dữ liệu thỏa điều kiện.')}</p>"
+            phu_html_parts.append(
+                f'<section class="bang-phu-box"><h3>{bp_title}</h3>'
+                + (f"<p><small>{bp_q}</small></p>" if bp_q else "")
+                + bp_tbl
+                + "</section>"
+            )
+        bang_chinh_html = "".join(phu_html_parts)
+
+    bieu_do_info = ve_bieu_do_svg(k, cau_hoi)
+    bieu_do_html = (
+        f'<div class="bieu-do-box">{bieu_do_info["svg"]}</div>'
+        if bieu_do_info and bieu_do_info.get("svg")
+        else ""
+    )
+
     return mau.substitute(
         tieu_de=_e(cau_hoi or yc.get("phep_tinh", "Câu hỏi cần làm rõ")),
         pham_vi=_e(
@@ -278,7 +346,8 @@ def tao_html(ket_qua, cau_hoi="", *, luc_xuat=None):
         do_phu=_e(f"Đủ số để kiểm tra: {phu.get('du', 0)}/{phu.get('tong', 0)} mã đã chọn."),
         thong_bao=_e(k.get("thong_bao", "")),
         nhan_xet=_danh_sach(cac_cau_nx),
-        bang=_bang([_nhan_cot(c, don_vi) for c in nhan], dong),
+        bang=bang_chinh_html,
+        bieu_do=bieu_do_html,
         thieu=_danh_sach(thieu) if thieu else "<p>Không ghi nhận ô thiếu hoặc giới hạn tính toán trong kết quả nhận được.</p>",
         chu_thich_don_vi=_e(
             f"Tiền hiển thị theo {ten_dv}, làm tròn 2 chữ số thập phân (riêng đồng là số nguyên). "

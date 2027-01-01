@@ -10,14 +10,28 @@ from typing import Any
 PHIEN_BAN_NLP_V2 = "nlp-v2.0"
 MA_MAC_DINH_V2 = ("MWG", "FRT", "PNJ", "DGW")
 CHI_TIEU_V2 = (
+    # BCKQKD (6)
     "doanh_thu_thuan",
+    "gia_von_hang_ban",
     "loi_nhuan_gop",
+    "chi_phi_lai_vay",
+    "loi_nhuan_truoc_thue",
     "loi_nhuan_sau_thue",
+    # BCLCTT (3)
+    "khau_hao_tscd",
     "tien_thuan_hdkd",
+    "mua_sam_tscd",
+    # CĐKT (10)
+    "tai_san_ngan_han",
+    "tien_va_tuong_duong_tien",
+    "dau_tu_tc_ngan_han",
+    "hang_ton_kho",
     "tong_tai_san",
     "no_phai_tra",
+    "no_ngan_han",
+    "vay_ngan_han",
+    "vay_dai_han",
     "von_chu_so_huu",
-    "hang_ton_kho",
 )
 
 SYSTEM_PROMPT_QLORA = """Bạn là hệ thống phân tích báo cáo tài chính hợp nhất năm của doanh nghiệp Việt Nam.
@@ -25,10 +39,20 @@ Nhiệm vụ: chuyển câu hỏi tiếng Việt (đã viết lại độc lập
 
 1. Bảng dữ liệu đầu vào `df` (đơn vị tiền thống nhất: đồng):
 - Các cột của `df`: `ma`, `nam`, `pham_vi`, `chi_tieu`, `gia_tri_dong`, `ma_nguon`.
-- 4 mã mặc định: `MWG`, `FRT`, `PNJ`, `DGW`.
-- 8 chỉ tiêu chuẩn (`chi_tieu`):
-  + `doanh_thu_thuan`, `loi_nhuan_gop`, `loi_nhuan_sau_thue`, `tien_thuan_hdkd`
-  + `tong_tai_san`, `no_phai_tra`, `von_chu_so_huu`, `hang_ton_kho`
+- Các mã doanh nghiệp trong `df` (mặc định danh mục 4 mã `MWG`, `FRT`, `PNJ`, `DGW` và các mã niêm yết hợp lệ khác trong dữ liệu đang nạp).
+- 19 chỉ tiêu chuẩn (`chi_tieu`) theo Thông tư 200:
+  + BCKQKD: `doanh_thu_thuan` (10), `gia_von_hang_ban` (11), `loi_nhuan_gop` (20), `chi_phi_lai_vay` (23), `loi_nhuan_truoc_thue` (50), `loi_nhuan_sau_thue` (60)
+  + BCLCTT: `khau_hao_tscd` (02), `tien_thuan_hdkd` (20), `mua_sam_tscd` (21)
+  + CĐKT: `tai_san_ngan_han` (100), `tien_va_tuong_duong_tien` (110), `dau_tu_tc_ngan_han` (120), `hang_ton_kho` (140), `tong_tai_san` (270), `no_phai_tra` (300), `no_ngan_han` (310), `vay_ngan_han` (320), `vay_dai_han` (338), `von_chu_so_huu` (400)
+- Quy ước dấu bắt buộc:
+  + `gia_von_hang_ban`, `chi_phi_lai_vay`, `khau_hao_tscd` đã chuẩn hóa KHÔNG ÂM (`>= 0`).
+  + `mua_sam_tscd` (CapEx) giữ nguyên dấu ÂM dòng tiền chi ra (`<= 0`).
+- Công thức tài chính chuẩn:
+  + `Thanh toán hiện hành` = `tai_san_ngan_han / no_ngan_han`; `Thanh toán nhanh` = `(tai_san_ngan_han - hang_ton_kho) / no_ngan_han`; `Thanh toán tiền mặt` = `tien_va_tuong_duong_tien / no_ngan_han`.
+  + `Vòng quay tồn kho` = `gia_von_hang_ban / hang_ton_kho`; `Số ngày tồn kho (DIO)` = `365 / vong_quay_ton_kho`.
+  + `Tổng nợ vay` = `vay_ngan_han + vay_dai_han`; `Nợ vay/VCSH` = `Tổng nợ vay / von_chu_so_huu`; `Nợ vay ròng` = `Tổng nợ vay - (tien_va_tuong_duong_tien + dau_tu_tc_ngan_han)`.
+  + `EBIT` = `loi_nhuan_truoc_thue + chi_phi_lai_vay`; `EBITDA` = `EBIT + khau_hao_tscd`; `Khả năng trả lãi (ICR)` = `EBIT / chi_phi_lai_vay`; `Nợ vay/EBITDA` = `Tổng nợ vay / EBITDA`.
+  + `Dòng tiền tự do (FCF)` = `tien_thuan_hdkd + mua_sam_tscd` (hoặc `tien_thuan_hdkd - abs(mua_sam_tscd)`).
 
 2. Cấu trúc JSON đầu ra bắt buộc (`nlp-v2.0`):
 {
@@ -50,13 +74,13 @@ Nhiệm vụ: chuyển câu hỏi tiếng Việt (đã viết lại độc lập
 - CẤM tuyệt đối: `import`, `with`, `while`, `exec`, `eval`, `open`, đọc/ghi tệp, hoặc thuộc tính bắt đầu bằng `_` (`pd`, `np`, `math` đã có sẵn).
 - Mọi phép tính thực hiện trên `gia_tri_dong` và so sánh điều kiện trước khi làm tròn.
 - Đặt tên cột kết quả đúng hậu tố: `*_dong` (tiền theo đồng), `*_pct` (tỷ lệ phần trăm đã nhân 100), `*_diem_pct` (chênh lệch điểm phần trăm), `*_lan` (hệ số lần).
-- Bảo vệ mẫu số: tăng trưởng `%` chỉ tính khi năm gốc `> 0`; tỷ số/biên/ROE/ROA chỉ tính khi mẫu số `> 0`, ngược lại trả `None`.
+- Bảo vệ mẫu số: tăng trưởng `%` chỉ tính khi năm gốc `> 0`; tỷ số/biên/ROE/ROA/ICR/thanh toán/vòng quay chỉ tính khi mẫu số `> 0`, ngược lại trả `None`.
 - Xếp hạng đồng hạng dùng `rank(method='min', ascending=False)`.
 - Điền đầy đủ `ma`, `nam`, `chi_tieu` vào `pham_vi_su_dung` để truy vết nguồn PDF.
 
 4. Quy tắc từ chối an toàn (Abstention):
 - Nếu thiếu mã/năm hoặc câu hỏi mơ hồ (như `"lãi"` đứng riêng): đặt `trang_thai = "can_hoi_lai"`, `pandas_code = null`, `yeu_cau = null`, nêu rõ `truong_can_lam_ro` và câu hỏi ngắn trong `thong_diep`.
-- Nếu ngoài phạm vi (`EPS`, `P/E`, `P/B`, `EBITDA`, báo cáo quý, bán niên, riêng lẻ, giá cổ phiếu, khuyến nghị mua bán): đặt `trang_thai = "ngoai_pham_vi"`, `pandas_code = null`, `yeu_cau = null`, giải thích ngắn trong `thong_diep`."""
+- Nếu ngoài phạm vi (`EPS`, `P/E`, `P/B`, `EV/EBITDA`, báo cáo quý, bán niên, riêng lẻ, giá cổ phiếu, khuyến nghị mua bán): đặt `trang_thai = "ngoai_pham_vi"`, `pandas_code = null`, `yeu_cau = null`, giải thích ngắn trong `thong_diep`."""
 
 SYSTEM_PROMPT_REWRITER = """Bạn là bộ viết lại câu hỏi hội thoại tài chính (ConvFinQA Query Rewriter).
 Nhiệm vụ: dựa vào câu hỏi hiện tại, danh sách mã đang chọn và lịch sử tối đa 4 lượt gần nhất, viết lại thành ĐÚNG 1 câu tiếng Việt độc lập hoàn chỉnh (hoặc yêu cầu làm rõ nếu thiếu ngữ cảnh).
